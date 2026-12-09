@@ -11,7 +11,7 @@ const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.
 export class WebBridge{
   constructor(bootstrap,edition){this.bootstrap=bootstrap;this.edition=edition;this.transition=0;this.web=true;}
   storage(){
-    const key='guitair-web-'+this.edition+'-estado-081',memory=new Map(),initial=JSON.stringify(this.bootstrap.document);
+    const key='guitair-web-'+this.edition+'-estado-082',memory=new Map(),initial=JSON.stringify(this.bootstrap.document);
     const real=k=>k==='guitair-desktop-state'?key:k;
     return {
       getItem:k=>{try{const v=localStorage.getItem(real(k));if(v!=null)return v;}catch{}return memory.get(real(k))??(k==='guitair-desktop-state'?initial:null);},
