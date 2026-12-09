@@ -1,6 +1,6 @@
 // Arranque de la edición web: carga la edición pedida y la consola actual de GuitAIr.
 window.addEventListener('error',e=>window.desktopStartupError=String(e.error||e.message));window.addEventListener('unhandledrejection',e=>window.desktopStartupError=String(e.reason));
-import {WebBridge} from './web-bridge.js?v=c60e117c9c';
+import {WebBridge} from './web-bridge.js?v=5b9e88494d';
 const edition=document.documentElement.dataset.edition||'electric';
 const bootstrap=await (await fetch(`./ediciones/${edition}.json`,{cache:'no-cache'})).json();
 const realFetch=window.fetch.bind(window);
@@ -9,4 +9,4 @@ window.fetch=(input,init)=>{const url=typeof input==='string'?input:input?.url||
   return realFetch(input,init);};
 window.guitairWeb=true;
 window.desktopBridge=new WebBridge(bootstrap,edition);
-await import('./desktop-main.js?v=c60e117c9c');
+await import('./desktop-main.js?v=5b9e88494d');
