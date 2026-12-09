@@ -24,8 +24,19 @@ export class PedalAudio {
 
   static async devices() {
     if (!navigator.mediaDevices?.enumerateDevices) return { inputs: [], outputs: [] };
-    const all = await navigator.mediaDevices.enumerateDevices();
-    return { inputs: all.filter(d => d.kind === 'audioinput'), outputs: all.filter(d => d.kind === 'audiooutput') };
+    let all = await navigator.mediaDevices.enumerateDevices();
+    // Safari y Chrome ocultan nombres (y en Safari las interfaces) hasta conceder el permiso de entrada.
+    if (!all.some(d => d.kind === 'audioinput' && d.label) && navigator.mediaDevices.getUserMedia) {
+      try {
+        const probe = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        probe.getTracks().forEach(t => t.stop());
+        all = await navigator.mediaDevices.enumerateDevices();
+      } catch (e) { throw new Error('Permite el acceso a la entrada de audio en el navegador para ver tu interfaz (Safari: Ajustes del sitio › Micrófono).'); }
+    }
+    const inputs = all.filter(d => d.kind === 'audioinput'), outputs = all.filter(d => d.kind === 'audiooutput');
+    // Safari no lista salidas: se usa la salida del sistema (Ajustes del Sistema › Sonido › Salida).
+    if (!outputs.length) outputs.push({ deviceId: '', label: 'Salida del sistema (elígela en Ajustes › Sonido)', kind: 'audiooutput' });
+    return { inputs, outputs };
   }
   devices() { return PedalAudio.devices(); }
 
@@ -54,7 +65,11 @@ export class PedalAudio {
       this.status('starting', 'Preparando motor C++ y entrada de audio…');
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) throw new Error('Tu navegador no admite Web Audio.');
-      const context = this.context = new Context({ sampleRate: rate, latencyHint });
+      // Usar la frecuencia real del dispositivo (p. ej. Scarlett a 44,1 kHz en el Mac). Forzar otra puede dejar la entrada muda en Safari.
+      let context;
+      try { context = new Context({ latencyHint }); } catch { context = new Context({ sampleRate: rate, latencyHint }); }
+      if (![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
+      this.context = context;
       await context.suspend();
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
@@ -68,7 +83,7 @@ export class PedalAudio {
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       const constraints = { audio: {
         deviceId: inputId ? { exact: inputId } : undefined,
-        channelCount: { ideal: 2 }, sampleRate: { ideal: context.sampleRate },
+        channelCount: { ideal: 2 },
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       }};
       const stream = this.stream = demoUrl ? null : await navigator.mediaDevices.getUserMedia(constraints);
@@ -80,9 +95,11 @@ export class PedalAudio {
       }
       if (this.epoch !== epoch) { stream?.getTracks().forEach(track => track.stop()); throw new Error('Inicio de audio cancelado.'); }
       if (outputId && outputId !== 'default') {
-        if (!context.setSinkId) throw new Error('Tu navegador no permite elegir salida. Selecciona la salida predeterminada del sistema.');
-        await context.setSinkId(outputId);
+        if (context.setSinkId) { try { await context.setSinkId(outputId); } catch { this.outputNote = 'No se pudo elegir esa salida; suena por la salida del sistema.'; } }
+        else this.outputNote = 'Este navegador usa la salida del sistema: elige tu interfaz en Ajustes del Sistema › Sonido › Salida.';
       }
+      const track = stream?.getAudioTracks()[0];
+      this.inputInfo = track ? { label: track.label, ...(track.getSettings?.() || {}) } : null;
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       const node = this.node = new AudioWorkletNode(context, 'pedalera-dsp', {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
@@ -132,7 +149,8 @@ export class PedalAudio {
       this.latency = { baseMs: base, outputMs: output,
         totalEstimatedMs: base !== null && output !== null ? base + output : null,
         quantumFrames: null, hint: latencyHint };
-      this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
+      const info = this.inputInfo, inputText = info ? `${info.label || 'Entrada'} · ${info.channelCount || '?'} canal(es) · ${(context.sampleRate / 1000).toLocaleString('es')} kHz` : '';
+      this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : ['Audio activo', inputText, this.outputNote].filter(Boolean).join(' · '));
     } catch (error) {
       await this.stop();
       let message = error?.message || 'No se pudo iniciar el audio.';
