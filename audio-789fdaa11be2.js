@@ -1,0 +1,202 @@
+import {BapSpectrum} from './spectrum-528d075e4380.js';
+const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
+const normalizeAction = name => String(name).replace(/[_ -]/g, '').toLowerCase();
+
+export class PedalAudio {
+  constructor({ onMetrics = null, onStatus = null } = {}) {
+    this.onMetrics = onMetrics;
+    this.onStatus = onStatus;
+    this.context = null;
+    this.node = null;
+    this.stream = null;
+    this.source = null;
+    this.params = {};
+    this.starting = false;
+    this.stopping = false;
+    this.epoch = 0;
+    this.cancelReady = null;
+    this.latency = { baseMs: null, outputMs: null, totalEstimatedMs: null, quantumFrames: null, hint: null };
+  }
+
+  get running() { return this.context?.state === 'running' && Boolean(this.node); }
+  status(state, message) { this.onStatus?.({ state, message }); }
+
+  static async devices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return { inputs: [], outputs: [] };
+    const all = await navigator.mediaDevices.enumerateDevices();
+    return { inputs: all.filter(d => d.kind === 'audioinput'), outputs: all.filter(d => d.kind === 'audiooutput') };
+  }
+  devices() { return PedalAudio.devices(); }
+
+  async start(options = {}) {
+    if (this.starting) throw new Error('El audio se está iniciando.');
+    if (this.running) return;
+    const demoUrl = options.demoUrl ? new URL(options.demoUrl, import.meta.url) : null;
+    if (demoUrl && demoUrl.origin !== new URL(import.meta.url).origin) throw new Error('La demo debe estar incluida en GuitAIr.');
+    if (!globalThis.isSecureContext || (!demoUrl && !navigator.mediaDevices?.getUserMedia)) {
+      throw new Error('El audio requiere HTTPS o localhost y permiso de micrófono.');
+    }
+    const rate = Number(options.rate ?? options.sampleRate ?? 48000);
+    if (![44100, 48000, 96000].includes(rate)) throw new Error('Selecciona 44100, 48000 o 96000 Hz.');
+    const inputId = options.inputId ?? options.inputDeviceId ?? '';
+    const outputId = options.outputId ?? options.outputDeviceId ?? '';
+    const channel = Number(options.channel ?? 0);
+    if (![0, 1, 2].includes(channel)) throw new Error('Canal inválido: selecciona 1, 2 o estéreo.');
+    const latencyHint=options.latencyHint??'interactive';
+    if(!['interactive','balanced','playback'].includes(latencyHint))throw new Error('Selecciona un modo de latencia válido.');
+    this.starting = true;
+    const disposing = this.stop();
+    const epoch = this.epoch;
+    try {
+      await disposing;
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      this.status('starting', 'Preparando motor C++ y entrada de audio…');
+      const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!Context) throw new Error('Tu navegador no admite Web Audio.');
+      const context = this.context = new Context({ sampleRate: rate, latencyHint });
+      await context.suspend();
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
+      if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
+      const [response] = await Promise.all([
+        fetch(new URL('./pedal-dsp.wasm?v=0.3.0', import.meta.url)),
+        context.audioWorklet.addModule(new URL('./worklet.js?v=0.3.0', import.meta.url)),
+      ]);
+      if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');
+      const module = await WebAssembly.compile(await response.arrayBuffer());
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      const constraints = { audio: {
+        deviceId: inputId ? { exact: inputId } : undefined,
+        channelCount: { ideal: 2 }, sampleRate: { ideal: context.sampleRate },
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+      }};
+      const stream = this.stream = demoUrl ? null : await navigator.mediaDevices.getUserMedia(constraints);
+      let demoBuffer = null;
+      if (demoUrl) {
+        const response = await fetch(demoUrl);
+        if (!response.ok) throw new Error('No se pudo cargar la guitarra de demostración.');
+        demoBuffer = await context.decodeAudioData(await response.arrayBuffer());
+      }
+      if (this.epoch !== epoch) { stream?.getTracks().forEach(track => track.stop()); throw new Error('Inicio de audio cancelado.'); }
+      if (outputId && outputId !== 'default') {
+        if (!context.setSinkId) throw new Error('Tu navegador no permite elegir salida. Selecciona la salida predeterminada del sistema.');
+        await context.setSinkId(outputId);
+      }
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      const node = this.node = new AudioWorkletNode(context, 'pedalera-dsp', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
+        processorOptions: { module, channel, params: this.params },
+      });
+      const ready = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('El motor de audio no respondió.')), 20000);
+        this.cancelReady = () => { clearTimeout(timeout); reject(new Error('Inicio de audio cancelado.')); };
+        node.port.onmessage = ({ data }) => {
+          if (data.type === 'ready') { clearTimeout(timeout); this.cancelReady = null; resolve(); }
+          if (data.type === 'metrics') {
+            if(data.metrics.render_quantum_frames)this.latency.quantumFrames=data.metrics.render_quantum_frames;
+            this.onMetrics?.({ ...data.metrics, baseLatencyMs: this.latency.baseMs,
+              outputLatencyMs: this.latency.outputMs });
+          }
+        };
+        node.onprocessorerror = () => {
+          clearTimeout(timeout);
+          reject(new Error('El procesador de audio se detuvo.'));
+          this.fail('El procesador de audio se detuvo. Vuelve a iniciar el audio.');
+        };
+      });
+      await ready;
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      this.source = demoBuffer ? context.createBufferSource() : context.createMediaStreamSource(stream);
+      this.demoMode = Boolean(demoBuffer);
+      if (demoBuffer) { this.source.buffer = demoBuffer; this.source.loop = true; this.source.loopStart = Math.max(0, Math.min(demoBuffer.duration || 0, Number(options.demoLoopStart) || 0)); }
+      this.inputChannel = channel;
+      this.source.connect(node).connect(context.destination);
+      for (const track of stream?.getAudioTracks() || []) track.addEventListener('ended', () => {
+        if (!this.stopping && this.epoch === epoch) this.fail('La entrada de audio se desconectó.');
+      });
+      context.onstatechange = () => {
+        if (this.stopping || this.epoch !== epoch) return;
+        if (context.state === 'running') this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
+        else if (context.state === 'suspended' || context.state === 'interrupted') {
+          this.status(context.state, 'Audio interrumpido. Pulsa Iniciar para reconectar.');
+        }
+      };
+      await context.resume();
+      if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      if (demoBuffer) this.source.start();
+      const base = Number.isFinite(context.baseLatency) ? context.baseLatency * 1000 : null;
+      const output = Number.isFinite(context.outputLatency) ? context.outputLatency * 1000 : null;
+      this.latency = { baseMs: base, outputMs: output,
+        totalEstimatedMs: base !== null && output !== null ? base + output : null,
+        quantumFrames: null, hint: latencyHint };
+      this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
+    } catch (error) {
+      await this.stop();
+      let message = error?.message || 'No se pudo iniciar el audio.';
+      if (error?.name === 'NotAllowedError') message = 'Permiso de micrófono denegado. Autorízalo en el navegador y vuelve a iniciar.';
+      if (error?.name === 'NotFoundError') message = 'No se encontró una entrada de audio. Conecta tu interfaz y vuelve a iniciar.';
+      if (error?.name === 'NotReadableError') message = 'La entrada está ocupada o no puede abrirse. Revisa la interfaz y otras aplicaciones.';
+      this.status('error', message);
+      throw new Error(message, { cause: error });
+    } finally { this.starting = false; }
+  }
+
+  async stop() {
+    this.soundcheckTap?.close();
+    this.stopping = true;
+    ++this.epoch;
+    const context = this.context;
+    this.cancelReady?.();
+    this.cancelReady = null;
+    this.context = null;
+    if (context) context.onstatechange = null;
+    if (this.node) {
+      try { this.node.port.postMessage({ type: 'stop' }); } catch { /* Release resources even after a port failure. */ }
+      this.node.disconnect(); this.node.port.close();
+    }
+    try { this.source?.stop?.(); } catch { /* A source may already have ended. */ }
+    this.source?.disconnect();
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.node = this.source = this.stream = null;
+    this.demoMode = false;
+    this.latency = { baseMs: null, outputMs: null, totalEstimatedMs: null, quantumFrames: null, hint: null };
+    if (context && context.state !== 'closed') await context.close();
+    this.stopping = false;
+    this.status('stopped', 'Audio detenido');
+  }
+
+  async fail(message) { await this.stop(); this.status('error', message); }
+  createSoundcheckTap() {
+    if (!this.running || !this.source) throw new Error('Inicia el audio antes de medir.');
+    this.soundcheckTap?.close();
+    const source = this.source, context = this.context;
+    const splitter = context.createChannelSplitter(2);
+    source.connect(splitter);
+    const channels = this.inputChannel === 2 ? [0, 1] : [this.inputChannel || 0];
+    const taps = channels.map(channel => {
+      const analyser = context.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0;
+      splitter.connect(analyser, channel);
+      return {analyser, wave:new Float32Array(4096)};
+    });
+    const spectrum = new BapSpectrum(context.sampleRate);
+    let closed = false;
+    const tap = {sampleRate:context.sampleRate, read:() => {
+      if (closed || !this.running || this.context !== context) throw new Error('La entrada de audio cambió; repite la prueba.');
+      for(const t of taps)t.analyser.getFloatTimeDomainData(t.wave);
+      return spectrum.measure(taps.map(t=>t.wave));
+    }, close:()=>{if(closed)return;closed=true;try{source.disconnect(splitter);}catch{} splitter.disconnect();for(const t of taps)t.analyser.disconnect();if(this.soundcheckTap===tap)this.soundcheckTap=null;}};
+    this.soundcheckTap=tap; return tap;
+  }
+  set(params) {
+    const candidate = { ...this.params, ...params, ...(params.order ? { order: [...params.order] } : {}) };
+    this.node?.port.postMessage({ type: 'params', params: candidate });
+    this.params = candidate;
+  }
+  action(name) {
+    const action = ACTIONS.findIndex(item => normalizeAction(item) === normalizeAction(name));
+    if (action < 0) throw new Error(`Acción desconocida: ${name}`);
+    if (!this.running) throw new Error('Inicia el audio para usar SOLO y el looper.');
+    this.node.port.postMessage({ type: 'action', action });
+  }
+}

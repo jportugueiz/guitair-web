@@ -1,0 +1,25 @@
+GuitAIr by BENZAI · presentation assets · 2026-11-16
+
+Brand, typography and console skins are reused from the user's Benzai Audio
+console reference (33593f9). Metal, keycap and encoder renders are reused from
+the user's Benzai Plugins / BAP laboratory. The Inter font license is preserved
+in Inter-LICENSE.txt.
+
+footswitch.png and screw.png are newly rendered in Blender 4.5.3 LTS / Cycles.
+The editable scene and reproducible script are retained in the Pedalera project:
+design/benzai-pedalera-hardware.blend
+scripts/render_pedalera_hardware.py
+design/hardware-render-manifest.json
+
+These assets decorate native interactive controls; labels and meters are real
+UI data. The application does not play prerecorded or simulated meter signals.
+
+guitair-logo.svg and guitair-icon.svg are original self-contained vector paths.
+The G uses three rounded metallic traces and luminous cyan terminal dots on
+the left, following the Benzai family language. The exact original GuitAIr
+silver/cyan lettering paths are retained unchanged. There are no embedded
+fonts or bitmap dependencies in either production logo.
+Transparent PNG previews, provenance and the reproducible renderer are retained
+under design/ and scripts/render_guitair_logo.mjs.
+An unused physical-chip G alternative is preserved only under
+design/alternatives; no production logo references that generated image.

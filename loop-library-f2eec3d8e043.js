@@ -1,0 +1,33 @@
+import {encodeLoopWav,decodeLoopWav} from './wav-564d898c1b15.js';
+const digest=async samples=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',samples))].map(x=>x.toString(16).padStart(2,'0')).join('');
+export class LoopLibrary{
+  constructor(){this.database=null;}
+  async open(){if(this.database)return this.database;if(!globalThis.indexedDB)throw new Error('Este navegador no ofrece guardado de loops. Exporta WAV para conservarlos.');
+    return this.database=await new Promise((resolve,reject)=>{const r=indexedDB.open('guitair-loop-library',1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta',{keyPath:'id'});r.result.createObjectStore('audio',{keyPath:'id'});};r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();this.database=null;};resolve(r.result);};r.onerror=()=>reject(new Error('No se pudo abrir la biblioteca de loops.'));r.onblocked=()=>reject(new Error('Cierra otras pestañas de GuitAIr y vuelve a intentar.'));});
+  }
+  async list(){const db=await this.open();return new Promise((resolve,reject)=>{const r=db.transaction('meta').objectStore('meta').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.created_at.localeCompare(a.created_at)));r.onerror=()=>reject(r.error);});}
+  async save(name,{samples,rate},bpm){
+    encodeLoopWav({samples,rate});name=String(name).trim();if(!name||name.length>80||!Number.isFinite(bpm)||bpm<30||bpm>300)throw new Error('Usa un nombre de 1–80 caracteres y tempo válido.');
+    const buffer=samples.slice().buffer,meta={id:crypto.randomUUID(),name,rate,frames:samples.length/2,bpm,bytes:buffer.byteLength,sha256:await digest(buffer),created_at:new Date().toISOString()},db=await this.open();
+    return new Promise((resolve,reject)=>{const tx=db.transaction(['meta','audio'],'readwrite'),r=tx.objectStore('meta').getAll();let reason=null;r.onsuccess=()=>{if(r.result.length>=24||r.result.reduce((n,m)=>n+m.bytes,buffer.byteLength)>256*1024*1024){reason='Biblioteca llena. Exporta y elimina algún loop antes de guardar.';tx.abort();return;}tx.objectStore('meta').add(meta);tx.objectStore('audio').add({id:meta.id,buffer});};tx.oncomplete=()=>resolve(meta);tx.onabort=tx.onerror=()=>reject(new Error(reason||'No se guardó el loop: almacenamiento no disponible o cuota agotada. Exporta WAV.'));});
+  }
+  async get(id){const db=await this.open(),record=await new Promise((resolve,reject)=>{const tx=db.transaction(['meta','audio']),m=tx.objectStore('meta').get(id),a=tx.objectStore('audio').get(id);tx.oncomplete=()=>resolve({meta:m.result,audio:a.result});tx.onerror=()=>reject(tx.error);});
+    const {meta,audio}=record;if(!meta||!audio||audio.buffer.byteLength!==meta.bytes||await digest(audio.buffer)!==meta.sha256)throw new Error('El loop no existe o no supera la comprobación de integridad.');return {...meta,samples:new Float32Array(audio.buffer)};
+  }
+  async remove(id){const db=await this.open();return new Promise((resolve,reject)=>{const tx=db.transaction(['meta','audio'],'readwrite');tx.objectStore('meta').delete(id);tx.objectStore('audio').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+}
+export function mountLoopLibrary({audio,store,notify}){
+  const $=id=>document.getElementById(id),library=new LoopLibrary();let busy=false;
+  const status=text=>{$('loop-library-status').textContent=text;};
+  async function refresh(){try{const list=await library.list(),selected=$('saved-loops').value;$('saved-loops').replaceChildren(new Option('Selecciona un loop guardado',''));for(const m of list)$('saved-loops').add(new Option(`${m.name} · ${(m.frames/m.rate).toFixed(1)} s · ${m.rate/1000} kHz · ${m.bpm} BPM`,m.id));if(list.some(m=>m.id===selected))$('saved-loops').value=selected;status(`${list.length} loops guardados en este navegador. Exporta WAV como respaldo.`);}catch(e){status(e.message);}}
+  async function task(fn){if(busy)return;busy=true;for(const id of ['loop-save','loop-load','loop-export','loop-delete','loop-import'])$(id).disabled=true;try{await fn();}catch(e){status(e.message);notify(e.message,'error');}finally{busy=false;for(const id of ['loop-save','loop-load','loop-export','loop-delete','loop-import'])$(id).disabled=false;}}
+  const progress=p=>status(`Transfiriendo loop · ${Math.round(p*100)} %`);
+  function download(record){const url=URL.createObjectURL(new Blob([encodeLoopWav(record)],{type:'audio/wav'})),a=document.createElement('a');a.href=url;a.download=(record.name||'GuitAIr-loop').replace(/[^\p{L}\p{N} _-]/gu,'_')+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  $('loop-save').addEventListener('click',()=>task(async()=>{const name=$('loop-save-name').value.trim();if(!name)throw new Error('Escribe un nombre para guardar el loop.');status('Preparando captura del loop…');const data=await audio.exportLoop(progress),m=await library.save(name,data,store.params.bpm);await refresh();$('saved-loops').value=m.id;status(`«${name}» guardado y comprobado. El loop queda detenido; pulsa PLAY cuando quieras.`);}));
+  $('loop-load').addEventListener('click',()=>task(async()=>{const record=await library.get($('saved-loops').value);if(store.concert)throw new Error('Sal de modo concierto para reemplazar el loop.');await audio.importLoop(record,progress);if($('loop-restore-tempo').checked)store.apply({bpm:record.bpm},'Tempo del loop recuperado');status(`«${record.name}» recuperado. Pulsa PLAY; no se inicia automáticamente.`);}));
+  $('loop-export').addEventListener('click',()=>task(async()=>{const id=$('saved-loops').value,record=id?await library.get(id):{...await audio.exportLoop(progress),name:$('loop-save-name').value};download(record);status('WAV float32 exportado, sin recortar las muestras.');}));
+  $('loop-delete').addEventListener('click',()=>task(async()=>{const id=$('saved-loops').value;if(!id)throw new Error('Selecciona un loop guardado.');if(!confirm('¿Eliminar este loop de la biblioteca del navegador? Conserva antes un WAV si lo necesitas.'))return;await library.remove(id);await refresh();}));
+  $('loop-import').addEventListener('click',()=>$('loop-import-file').click());
+  $('loop-import-file').addEventListener('change',event=>task(async()=>{try{const file=event.target.files[0];if(!file)return;if(file.size>64*1024*1024)throw new Error('WAV demasiado grande.');const data=decodeLoopWav(await file.arrayBuffer()),meta=await library.save(file.name.replace(/\.wav$/i,''),data,store.params.bpm);await refresh();$('saved-loops').value=meta.id;status('WAV importado en la biblioteca. Cárgalo con audio a la misma frecuencia.');}finally{event.target.value='';}}));
+  $('loop-refresh').addEventListener('click',refresh);refresh();return {library,refresh};
+}

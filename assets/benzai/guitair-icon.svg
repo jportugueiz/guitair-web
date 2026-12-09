@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="guitair-icon-title">
+  <title id="guitair-icon-title">GuitAIr · G de líneas y puntos</title>
+  <defs>
+  <linearGradient id="guitair-silver" x1="0" y1="20" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset=".25" stop-color="#e6edf2"/>
+    <stop offset=".46" stop-color="#98a6b2"/>
+    <stop offset=".51" stop-color="#f8fdff"/>
+    <stop offset=".76" stop-color="#b9c5cf"/>
+    <stop offset="1" stop-color="#ecf5fc"/>
+  </linearGradient>
+  <linearGradient id="guitair-cyan" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#d9ffff"/>
+    <stop offset=".28" stop-color="#7ceaff"/>
+    <stop offset=".58" stop-color="#31bde9"/>
+    <stop offset="1" stop-color="#0c759f"/>
+  </linearGradient>
+  <linearGradient id="guitair-trace" x1="0" y1="0" x2="1" y2=".8">
+    <stop stop-color="#d5faff"/>
+    <stop offset=".46" stop-color="#88c4dc"/>
+    <stop offset="1" stop-color="#1d8fb6"/>
+  </linearGradient>
+  <filter id="guitair-depth" x="-10%" y="-12%" width="125%" height="135%" color-interpolation-filters="sRGB">
+    <feDropShadow dx="0" dy="1.15" stdDeviation=".7" flood-color="#000914" flood-opacity=".8"/>
+  </filter>
+  <filter id="guitair-terminal-glow" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB">
+    <feDropShadow dx="0" dy="0" stdDeviation="1.15" flood-color="#29ceff" flood-opacity=".65"/>
+  </filter>
+</defs>
+  <g id="guitair-monogram" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#guitair-depth)">
+  <path d="M118 42 C104 24 84 20 64 27 C42 34 29 53 32 77 C35 101 54 117 78 117 C98 117 115 107 121 91 L121 83 L84 83"
+        stroke="url(#guitair-silver)" stroke-width="6.2"/>
+  <path d="M110 49 C99 36 83 32 68 38 C51 44 43 59 46 76 C49 93 61 103 78 103 C91 103 101 97 108 88 L108 73 L84 73"
+        stroke="url(#guitair-trace)" stroke-width="5.6"/>
+  <path d="M101 57 C94 49 82 46 72 50 C61 55 56 64 58 75 C60 84 67 91 78 91"
+        stroke="url(#guitair-cyan)" stroke-width="5"/>
+
+  <g stroke="none" filter="url(#guitair-terminal-glow)">
+    <circle cx="118" cy="42" r="3.5" fill="#61e9ff"/>
+    <circle cx="110" cy="49" r="3.5" fill="#9cf2ff"/>
+    <circle cx="101" cy="57" r="3.5" fill="#e8fcff"/>
+  </g>
+</g>
+</svg>
