@@ -1,0 +1,342 @@
+/* Original BENZAI hardware skin. Real raster materials; controls remain native and accessible. */
+.effect-chain{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:16px!important;padding:14px;background:linear-gradient(145deg,#1b1c1f,#07090b);border:2px solid #65666a;border-radius:18px;box-shadow:inset 0 2px 6px #000,0 4px 12px #0008}
+.effect-card{position:relative!important;display:flex!important;flex-direction:column;min-width:0!important;min-height:270px;padding:15px 13px 10px!important;border:0!important;border-radius:16px!important;background:#45454a url('./assets/hardware2030/chassis.png') center/100% 100% no-repeat!important;box-shadow:0 7px 9px #0009!important;isolation:isolate;overflow:hidden!important}
+.effect-card:before{content:'';position:absolute;inset:13px;border-radius:11px;background:var(--pedal-paint,#64717c);mix-blend-mode:color;pointer-events:none;z-index:0}
+.effect-card>*{position:relative;z-index:1}.effect-card.disabled{opacity:1!important;filter:none!important}.effect-card.selected{outline:2px solid #6dd8ef;outline-offset:2px}
+.effect-card[data-pedal=comp]{grid-area:1/1/2/3;--pedal-paint:#c02941}.effect-card[data-pedal=mod]{grid-area:1/3/2/5;--pedal-paint:#168bad}.effect-card[data-pedal=eq]{grid-area:1/5/2/7;--pedal-paint:#c2c5c8}
+.effect-card[data-pedal=delay]{grid-area:2/1/3/4;--pedal-paint:#3b4a4f;min-height:235px}.effect-card[data-pedal=reverb]{grid-area:2/4/3/7;--pedal-paint:#07849e;min-height:235px}
+.effect-main{display:flex!important;flex-direction:column;align-items:center;gap:4px;width:100%;min-height:0!important;padding:9px 4px 5px!important;text-align:center!important;background:transparent!important;box-shadow:none!important;border:0!important;transform:none!important}
+.pedal-brand{font:800 13px Arial,sans-serif;letter-spacing:.23em;color:#f1f0e9;text-shadow:0 1px 1px #000;line-height:18px}.effect-name{font-size:clamp(14px,1.45vw,24px)!important;letter-spacing:.045em;color:#fff!important;font-weight:800!important;text-shadow:0 2px 2px #0008}
+.effect-subtitle{font-size:9px!important;letter-spacing:.15em!important;color:#d5dce0!important}.effect-card-top{position:absolute!important;top:6px;left:3px;right:3px;display:flex!important;justify-content:space-between}
+.effect-number{font:11px monospace!important;color:#e6edf4!important}.effect-led{width:9px!important;height:9px!important;background:#1c252a!important;box-shadow:inset 0 1px 3px #000!important}.effect-card.enabled .effect-led{background:#66edb0!important;box-shadow:0 0 7px #1bff91!important}
+.effect-value{display:block!important;margin-top:5px!important;padding:7px 11px!important;min-height:28px;max-width:100%;background:linear-gradient(#030506,#132117)!important;border:1px solid #07090a;border-radius:4px;color:#bded95!important;box-shadow:inset 0 2px 5px #000;font:12px monospace!important;letter-spacing:.025em!important}
+.effect-knobs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;padding:8px 2px 4px!important;margin-top:auto}
+.quick-parameter{display:flex!important;flex-direction:column;align-items:center;gap:3px;min-width:0!important}.quick-parameter label{font:700 10px Arial,sans-serif!important;color:#f0eeee!important;letter-spacing:.03em!important;text-shadow:0 1px 2px #000}
+.quick-parameter output{font:11px monospace!important;color:#e1eaf0!important;min-height:17px;white-space:nowrap}
+.hardware-knob-rotor{background-image:url('./assets/hardware2030/knob.png')!important;background-size:contain!important;inset:4px!important;overflow:visible!important;filter:drop-shadow(0 3px 2px #000a)}
+.hardware-knob-center{display:none!important}.hardware-knob-marker:before{top:15%!important;height:21%!important;width:2px!important;background:#f8f5dc!important;box-shadow:0 1px 1px #000!important}
+.hardware-knob,.hardware-knob:hover,.hardware-knob.is-turning{transform:none!important}.hardware-knob:after{opacity:.35!important}.hardware-knob:focus-within{outline:2px solid #67dff4;outline-offset:1px}
+.hardware-knob--compact{width:clamp(48px,4.5vw,70px)!important;height:clamp(48px,4.5vw,70px)!important}.hardware-knob-scale{opacity:.6!important}
+.effect-bottom{margin-top:auto!important;display:flex!important;align-items:end;justify-content:center;min-height:69px;padding:3px!important;border-top:0!important;background:none!important;position:relative!important}
+.effect-toggle{position:relative!important;display:flex!important;align-items:start!important;justify-content:center!important;min-width:98px!important;height:68px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#eff5f5!important;font:700 10px Arial,sans-serif!important;transform:none!important}
+.effect-toggle:before{content:'';position:absolute;top:13px;left:calc(50% - 24px);width:48px;height:48px;background:url('./assets/benzai/footswitch.png') center/contain no-repeat;filter:drop-shadow(0 3px 2px #0009)}.effect-toggle:active:before{transform:translateY(1px)}
+.effect-toggle:focus-visible{outline:2px solid #67dff4;outline-offset:2px}.effect-order{position:absolute;right:0;bottom:12px;display:flex;gap:3px}.effect-order button{min-width:26px!important;min-height:28px!important;background:#12171db8!important;border:1px solid #87909b66!important}
+.pedal-option{align-self:center;font:700 10px monospace;letter-spacing:.03em;color:#dceaf0;background:#0b141c9c;border:1px solid #cadbe057;padding:4px 8px;border-radius:4px;min-height:27px;cursor:pointer}.pedal-option[aria-pressed=true]{color:#a7f6db;border-color:#8fdbbc}
+.pedal-geq{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin:8px 5px 4px;min-height:116px}.pedal-geq-band{display:flex;flex-direction:column;align-items:center;font:10px monospace;color:#eef0ef;text-shadow:0 1px 1px #000;gap:3px;min-width:0}
+.pedal-geq-band input{writing-mode:vertical-lr;direction:rtl;width:20px;height:85px;appearance:none;background:transparent;cursor:ns-resize}.pedal-geq-band input::-webkit-slider-runnable-track{width:6px;background:#090b0d;border:1px solid #54565a;border-radius:3px;box-shadow:inset 0 1px 3px #000}.pedal-geq-band input::-webkit-slider-thumb{appearance:none;width:22px;height:28px;margin-left:-9px;background:url('./assets/benzai/fader.png') center/contain no-repeat;border:0;border-radius:2px;filter:drop-shadow(0 2px 2px #000)}.pedal-geq-band output{font-size:10px}
+#live-dock{padding:10px 16px;background:linear-gradient(#2c3035,#121519);border-top:2px solid #686d73;box-shadow:0 -5px 12px #0008;display:grid;grid-template-columns:minmax(250px,.75fr) minmax(410px,1.25fr);gap:9px;flex-shrink:0}
+#live-dock>.scene-controls{grid-column:1/-1;margin:0!important;padding:7px 10px!important}#live-dock .performance-deck,#live-dock .looper{margin:0!important}
+.guitair-live .main-stage>.live-advanced{display:none!important}.guitair-live .scene-header{padding:10px 15px!important;min-height:55px!important}.guitair-live .scene-header p,.guitair-live .breadcrumb{display:none}.guitair-live .scene-title-row h1{font-size:24px!important}
+.guitair-live .parameter-group:not([open]){display:none}.guitair-live #graphic-eq-panel{display:none!important}.guitair-live .meter-panel{padding:9px 12px!important;margin-bottom:10px!important}.guitair-live .hardware-vu{height:51px!important}.guitair-live .hardware-vu-window{height:51px!important}.guitair-live .hardware-vu-footer{display:none!important}.guitair-live .compressor-meter{padding:5px!important}
+.guitair-live #live-dock .scene-controls>.section-title,.guitair-live #live-dock .scene-controls>p{display:none}.guitair-live #scene-switches{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0!important}.guitair-live #scene-switches button{font-size:16px!important;min-height:45px!important;justify-content:center;font-weight:800;letter-spacing:.04em}
+.guitair-live #live-dock .performance-deck{padding:0!important}.guitair-live #live-dock .performance-deck>.section-title,.guitair-live #live-dock .metronome-card{display:none!important}.guitair-live #live-dock .performance-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important}
+.guitair-live #live-dock .performance-controls>button{grid-area:auto!important;min-height:64px!important;height:64px!important;padding:7px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;border-radius:8px!important;transform:none!important}
+.guitair-live #live-dock .performance-controls>button:after{display:none!important}.guitair-live #live-dock .performance-controls .solo-tag,.guitair-live #live-dock .performance-controls .solo-details,.guitair-live #live-dock .performance-controls small:not(.tempo-text small){display:none!important}.guitair-live .solo-pedal strong{font-size:22px!important}.guitair-live .bypass-pedal strong{font-size:15px!important}.guitair-live #live-dock .tempo-text strong{font-size:22px!important}
+.guitair-live #live-dock .looper{padding:6px 10px!important}.guitair-live #live-dock .loop-timeline,.guitair-live #live-dock #quantize-button,.guitair-live #live-dock [data-loop=Clear],.guitair-live #live-dock .section-eyebrow{display:none!important}.guitair-live #live-dock .looper-top{margin:0!important;padding:0!important;align-items:center}.guitair-live #live-dock .loop-state{font-size:10px!important}.guitair-live #live-dock .loop-time strong{font-size:18px!important}.guitair-live #live-dock .looper-bottom{margin-top:3px!important}.guitair-live #live-dock .transport-button{min-height:39px!important;min-width:58px!important;padding:4px 8px!important;transform:none!important}.guitair-live #live-dock .transport-button svg{width:14px!important;height:14px!important}.guitair-live #live-dock .transport-button small{font-size:11px!important}
+body:not(.guitair-live) #live-dock{max-height:38vh;overflow:auto}.guitair-live .app-header{padding-top:7px!important;padding-bottom:7px!important;min-height:67px!important}.guitair-live .engine-bar{min-height:57px!important;padding-top:7px!important;padding-bottom:7px!important}.guitair-live .console-navigation{min-height:54px!important;padding-top:7px!important;padding-bottom:7px!important}
+.guitair-live #live-view-toggle{border-color:#6fdfef;color:#9de7ef}.guitair-live .effect-card[data-pedal=eq] .effect-knobs{display:none!important}
+@media(max-width:1150px){.effect-chain{gap:9px!important;padding:9px}.effect-card{padding:12px 8px 8px!important}.effect-name{font-size:15px!important}.effect-order{display:none}.guitair-live #live-dock{padding:7px;gap:6px;grid-template-columns:minmax(210px,.75fr) minmax(335px,1.25fr)}}
+@media(max-width:760px){.effect-chain{grid-template-columns:repeat(2,minmax(0,1fr))!important}.effect-card[data-pedal]{grid-area:auto!important;grid-column:span 1}.effect-card[data-pedal=eq]{grid-column:span 2}.guitair-live #live-dock{grid-template-columns:1fr;max-height:35vh;overflow:auto}.guitair-live #scene-switches button{font-size:12px!important;min-height:40px!important}.guitair-live #live-dock .performance-controls>button{height:50px!important;min-height:50px!important}}
+.guitair-live #live-dock .performance-deck>:not(.performance-controls){display:none!important}
+.effect-card{border:14px solid transparent!important;border-image-source:url('./assets/hardware2030/chassis.png')!important;border-image-slice:85 fill!important;border-image-width:14px!important;border-image-repeat:stretch!important;background:#303337!important;padding:3px 3px 0!important}
+.quick-parameter .hardware-knob{width:min(100%,64px)!important;height:auto!important;aspect-ratio:1}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.effect-card,.hardware-knob{transition:none!important}}
+/* The performance dock never scrolls away while playing. */
+body.guitair-live{height:100dvh;overflow:hidden}
+.guitair-live .app-shell{height:100dvh;min-height:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;padding-bottom:0}
+.guitair-live .workspace{min-height:0;overflow:auto;align-items:start;width:100%}
+.guitair-live #live-dock{min-height:0;max-height:36dvh;overflow:auto}
+.guitair-live .main-stage{gap:10px}
+.guitair-live .effect-chain{overflow:visible}
+.guitair-live .effect-order{display:none}
+.guitair-live .effect-main{cursor:pointer}
+.guitair-live .utility-pedals{display:contents}
+.guitair-live .performance-controls .utility-pedals>button{min-height:64px;height:64px;padding:6px 10px;transform:none}
+.guitair-live .performance-controls .utility-pedals>button:after{display:none}
+@media(min-width:1100px){.guitair-live .workspace{grid-template-columns:minmax(0,1fr) 265px}.guitair-live .library{display:none}}
+/* A broad target surrounds the physical switch: the whole pad is clickable. */
+.effect-bottom{min-height:100px!important;padding:7px 0 0!important}
+.effect-toggle{width:100%!important;min-width:0!important;height:92px!important;min-height:92px!important;padding:8px 10px!important;align-items:flex-start!important;border:1px solid #b6c4ce55!important;border-radius:10px!important;background:linear-gradient(#1118209c,#060a0eb8)!important;font:800 14px Arial,sans-serif!important;letter-spacing:.06em;touch-action:manipulation}
+.effect-toggle:before{top:29px!important;left:calc(50% - 29px)!important;width:58px!important;height:58px!important}
+.effect-card.enabled .effect-toggle{border-color:#5ee5ac!important;color:#b4ffdb!important;box-shadow:inset 0 0 0 1px #55e1a72b!important}
+.effect-toggle:hover{border-color:#d0e8f2!important;background:linear-gradient(#253542b8,#0c141cd9)!important}
+#audio-button{min-height:54px!important;min-width:165px!important;font-size:16px!important;font-weight:800!important;touch-action:manipulation}
+/* Direct view gives all five pedals the full width, rather than two tall rows. */
+.guitair-live .workspace{grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+.guitair-live .workspace>.inspector,.guitair-live .workspace>.library{display:none!important}
+.guitair-live .app-header{min-height:58px!important;padding-block:4px!important}
+.guitair-live .brand .model-plaque small{display:none}
+.guitair-live .guitair-logo{max-height:46px;width:auto}
+.guitair-live .engine-bar{min-height:60px!important;margin-bottom:5px!important}
+.guitair-live .console-navigation{min-height:52px!important;margin-bottom:8px!important}
+.guitair-live .scene-header{min-height:36px!important;padding:4px 12px!important}
+.guitair-live .scene-title-row h1{font-size:20px!important}
+.guitair-live .meter-panel{padding:5px 12px!important;margin:0!important;min-height:45px!important}
+.guitair-live .meter-panel .hardware-vu,.guitair-live .meter-scale,.guitair-live .meter-panel .compressor-meter small{display:none!important}
+.guitair-live .meter-panel .meter-track{display:block!important;height:7px!important;margin-top:4px}
+.guitair-live .main-stage{gap:8px!important}
+.guitair-live .effect-chain{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:14px!important;padding:10px!important}
+.guitair-live .effect-card[data-pedal]{grid-area:auto!important;min-height:320px!important}
+.guitair-live .effect-main{padding:5px 2px!important;gap:3px!important}
+.guitair-live .effect-name{font-size:17px!important}
+.guitair-live .effect-subtitle{display:none!important}
+.guitair-live .effect-value{font-size:11px!important;margin-top:3px!important;padding:5px 7px!important;min-height:24px!important}
+.guitair-live .effect-knobs{padding:10px 0 4px!important}
+.guitair-live .quick-parameter label{font-size:11px!important}
+.guitair-live .quick-parameter .hardware-knob{width:min(100%,60px)!important}
+.guitair-live .pedal-geq{margin:8px 0 4px;min-height:110px}
+.guitair-live .chain-route{margin-top:5px!important}
+.guitair-live #live-dock{padding:7px 10px!important;gap:7px!important;max-height:none}
+.guitair-live #live-dock>.scene-controls{padding:4px!important}
+.guitair-live .section-title{margin-bottom:7px!important}
+@media(max-width:1199px){.guitair-live .effect-chain{gap:8px!important;padding:8px!important}.guitair-live .effect-card{border-width:10px!important;border-image-width:10px!important}.guitair-live .effect-name{font-size:14px!important}.guitair-live .quick-parameter label{font-size:10px!important}}
+.guitair-live .app-shell{box-sizing:border-box!important;grid-template-rows:58px 64px 60px minmax(0,1fr) 155px!important;overflow:hidden}
+.guitair-live .app-header,.guitair-live .engine-bar,.guitair-live .console-navigation{min-height:0!important;height:100%!important;margin:0!important;box-sizing:border-box!important}
+.guitair-live .app-header .brand{min-height:0!important;height:50px!important}
+.guitair-live .app-header .model-plaque{min-height:0!important;height:50px!important;padding:0!important}
+.guitair-live .app-header .guitair-logo{display:block!important;width:205px!important;height:48px!important;max-height:48px!important}
+.guitair-live .scene-header{display:none!important}
+.guitair-live #live-dock{box-sizing:border-box!important;overflow:hidden;grid-template-rows:51px minmax(0,1fr)}
+.guitair-live .effect-card[data-pedal]{min-height:0!important;height:300px!important;box-sizing:border-box!important;border-width:10px!important;border-image-width:10px!important}
+.guitair-live .effect-bottom{min-height:92px!important;padding-top:0!important}
+.guitair-live .effect-knobs{padding:3px 0!important}
+.guitair-live .effect-main{padding:3px 0!important;gap:1px!important}
+.guitair-live .effect-name{font-size:16px!important}
+.guitair-live .quick-parameter .hardware-knob{width:min(100%,52px)!important}
+.guitair-live .pedal-geq{min-height:91px!important;margin:3px 0!important}
+.guitair-live .pedal-geq-band input{height:65px!important}
+.guitair-live .effect-value{padding:3px 6px!important;min-height:20px!important}
+.guitair-live .chain-route{display:none!important}
+.guitair-live .effect-card[data-pedal]{height:320px!important}
+.guitair-live .effect-main{flex-shrink:0!important;min-height:72px!important}
+.guitair-live .effect-bottom,.guitair-live .pedal-option,.guitair-live .pedal-geq{flex-shrink:0!important}
+@media(max-height:780px){.guitair-live .app-shell{grid-template-rows:46px 58px 50px minmax(0,1fr) 145px!important}.guitair-live .app-header .brand,.guitair-live .app-header .model-plaque{height:42px!important}.guitair-live .app-header .guitair-logo{height:40px!important}.guitair-live .meter-panel{min-height:40px!important;padding-block:3px!important}.guitair-live .main-stage{gap:4px!important}.guitair-live .effect-chain{padding:7px!important}.guitair-live #live-dock{grid-template-rows:47px minmax(0,1fr)}}
+/* Give the transport its entire available width during a show. */
+.guitair-live #live-dock{grid-template-columns:minmax(330px, .7fr) minmax(0,1.3fr)!important}
+.guitair-live #live-dock .performance-controls{height:100%;align-items:stretch!important}
+.guitair-live #live-dock .performance-controls>button,.guitair-live #live-dock .utility-pedals>button{height:100%!important;min-height:64px!important;margin:0!important;padding:8px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:5px!important;box-sizing:border-box!important}
+.guitair-live #live-dock .bypass-pedal strong{font-size:20px!important;line-height:1.2!important;margin:0!important;padding:0!important;position:static!important}
+.guitair-live #live-dock .bypass-pedal>.small-dot{position:static!important;order:2;margin:0!important}
+.guitair-live #live-dock .looper{display:flex!important;flex-direction:column;gap:3px;min-width:0;padding:3px 6px!important;box-sizing:border-box}
+.guitair-live #live-dock #loop-state{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+.guitair-live #live-dock .looper-top{height:18px!important;min-height:18px!important;justify-content:flex-end!important}
+.guitair-live #live-dock .loop-time{gap:5px!important}
+.guitair-live #live-dock .loop-time strong{font-size:15px!important}
+.guitair-live #live-dock .loop-time>span{font-size:11px!important}
+.guitair-live #live-dock .looper-bottom{display:block!important;margin:0!important;flex:1;min-height:0}
+.guitair-live #live-dock .looper-transport{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(48px,.52fr))!important;gap:7px!important;width:100%!important;height:100%;flex-wrap:nowrap!important}
+.guitair-live #live-dock .transport-divider{display:none!important}
+.guitair-live #live-dock .looper-transport>button{width:100%!important;min-width:0!important;height:100%!important;min-height:50px!important;margin:0!important;padding:4px!important;box-sizing:border-box;touch-action:manipulation}
+.guitair-live #live-dock .transport-button small{font-size:14px!important;font-weight:800!important;line-height:1.2}
+.guitair-live #live-dock .transport-button svg{width:18px!important;height:18px!important}
+.effect-chain[hidden]{display:none!important}
+.guitar-bank-controls{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+.guitar-bank-controls .button{min-height:36px;padding:6px 12px;font-size:11px;font-weight:800}
+.guitar-bank-controls [aria-pressed=true]{border-color:#7fe7f3;color:#bcecf4;background:#173b50}
+.guitar-bank-controls .guitar-tool:first-of-type{margin-left:auto}
+.guitair-live .main-stage>section:has(>#effect-chain)>.section-title{display:none}
+.guitar-type{align-self:center;max-width:100%;min-height:30px;background:#0d171b;color:#cae9d1;border:1px solid #65767d;border-radius:4px;font:700 11px monospace;padding:3px 8px}
+#guitar-effect-chain .effect-knobs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#guitar-effect-chain [data-pedal=pitch] .effect-knobs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#guitar-effect-chain [data-pedal=cab] .effect-knobs{grid-template-columns:1fr!important}
+#guitar-effect-chain .effect-main{cursor:pointer}
+#guitar-effect-chain [data-pedal=drive]{--pedal-paint:#a87632}
+#guitar-effect-chain [data-pedal=wah]{--pedal-paint:#295336}
+#guitar-effect-chain [data-pedal=pitch]{--pedal-paint:#594277}
+#guitar-effect-chain [data-pedal=amp]{--pedal-paint:#73583b}
+#guitar-effect-chain [data-pedal=cab]{--pedal-paint:#252a32}
+
+/* Editing has a narrower center pane: wrap pedals rather than shrinking labels. */
+body:not(.guitair-live) #guitar-effect-chain{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body:not(.guitair-live) #guitar-effect-chain .effect-card{grid-area:auto!important;min-height:345px!important}
+
+/* Advanced master output EQ: no added controls on the live pedalboard. */
+.guitair-live .master31-tab{display:none!important}
+.master-eq31{padding:20px;scroll-margin-top:14px}
+.master-eq31 p{font-size:12px;color:#b8c6d0;line-height:1.6}
+.master31-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:15px 0}
+.master31-actions label{display:flex;align-items:center;gap:10px;font-weight:700}
+.master31-actions input{width:26px;height:26px;accent-color:#52c7df}
+.master31-actions #master31-state{color:#8fdfc9;font:12px monospace}
+.master31-bands{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:8px}
+.master31-band{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 3px;background:linear-gradient(#2c3239,#141a20);border:1px solid #64727a66;border-radius:6px;min-width:0}
+.master31-band label{font-size:13px;font-weight:700;color:#e0edf4}
+.master31-band small{font-size:9px;margin-left:3px;color:#99a6b1}
+.master31-band input{writing-mode:vertical-lr;direction:rtl;appearance:none;width:40px;height:130px;background:transparent;cursor:ns-resize}
+.master31-band input::-webkit-slider-runnable-track{width:7px;background:#05080b;border:1px solid #59636b;border-radius:3px}
+.master31-band input::-webkit-slider-thumb{appearance:none;width:34px;height:25px;margin-left:-14px;background:url('./assets/benzai/fader.png') center/contain no-repeat;border:0;filter:drop-shadow(0 2px 2px #000)}
+.master31-band input:focus-visible{outline:2px solid #6ee4f3}
+.master31-band output{font:11px monospace;color:#c5e6f2;white-space:nowrap}
+/* GuitAIr LED console — functional light, clear hierarchy, stable live targets. */
+:root{--tech-cyan:#54e8f5;--tech-ice:#c2faff;--tech-violet:#aa9cff;--tech-edge:#38616d;--tech-black:#03090e}
+body{background:radial-gradient(ellipse at 30% 0,#142832 0,transparent 55%),#05090e!important;color:#dceef5}
+.app-header{background:linear-gradient(105deg,#111e27,#080e16 65%,#0c1824)!important;border-bottom:1px solid #31515d!important;box-shadow:0 6px 20px #0008}
+.engine-bar,.console-navigation,.panel,#live-dock{background:linear-gradient(145deg,#13202b,#080e16 70%)!important;border:1px solid #34515d!important;box-shadow:inset 0 1px #a3f6ff12,0 6px 22px #0008!important}
+.console-navigation{border-radius:10px!important}
+.button,.icon-button,.transport-button,.console-tab,.preset-button,.scene-switch,.pedal-option,.guitar-type{border-radius:7px!important;background:linear-gradient(160deg,#1a2b38,#0b131d)!important;border:1px solid #3c5c6b!important;box-shadow:inset 0 1px #c7f9ff14,0 3px 7px #0007!important;color:#d7edf5!important;transform:none!important}
+.button:hover,.console-tab:hover,.transport-button:hover{border-color:#7de6f4!important;color:#eaffff!important}
+.button.primary,.console-tab.selected,.guitar-bank-controls [aria-pressed=true],.preset-button.active{background:linear-gradient(145deg,#164559,#112634)!important;border-color:#64d9ed!important;color:#d9ffff!important;box-shadow:inset 0 0 18px #4bc7ef16,0 0 12px #44d7ff16!important}
+.effect-chain{border:1px solid #36525d!important;border-radius:14px!important;padding:10px!important;background:linear-gradient(150deg,#12212b,#050b12)!important;box-shadow:inset 0 2px 9px #0009,0 7px 24px #0007!important;gap:12px!important}
+.effect-card{--fx-light:#68e8ec;border:1px solid #4b6370!important;border-image:none!important;border-radius:12px!important;background:radial-gradient(ellipse at 50% 0,#21445166,transparent 60%),linear-gradient(145deg,#243440,#0c141d 80%)!important;padding:10px 10px 8px!important;box-shadow:inset 0 1px #deffff33,inset 0 -2px #000,0 7px 12px #0008!important}
+.effect-card:before{inset:0!important;background:none!important;mix-blend-mode:normal!important;border-radius:12px;box-shadow:inset 0 0 30px #3adef006;pointer-events:none}
+.effect-card:after{content:'';position:absolute;top:0;left:15%;right:15%;height:2px;background:var(--fx-light);opacity:.22;box-shadow:0 0 10px var(--fx-light);pointer-events:none}
+.effect-card.enabled:after{opacity:1}.effect-card.enabled{border-color:#548794!important}.effect-card.selected{outline:1px solid #a0f6ff!important;outline-offset:2px!important}
+.effect-card[data-pedal=comp]{--fx-light:#ffb67b}.effect-card[data-pedal=mod]{--fx-light:#c3a3ff}.effect-card[data-pedal=delay]{--fx-light:#73d9ff}.effect-card[data-pedal=reverb]{--fx-light:#80edd8}
+.effect-card[data-pedal=drive]{--fx-light:#ffb273}.effect-card[data-pedal=wah]{--fx-light:#b0f798}.effect-card[data-pedal=pitch]{--fx-light:#c2a6ff}.effect-card[data-pedal=amp]{--fx-light:#f6bf75}
+.effect-main{gap:4px!important}.pedal-brand{font:700 9px Arial,sans-serif!important;letter-spacing:.32em!important;color:#95b5c5!important}.effect-name{font-size:16px!important;letter-spacing:.09em!important;text-shadow:none!important}.effect-number{color:var(--fx-light)!important}.effect-card-top{top:1px!important}
+.effect-value{width:100%!important;min-height:28px!important;box-sizing:border-box;background:#030b11!important;border:1px solid #254c59!important;border-radius:5px!important;box-shadow:inset 0 2px 9px #000,0 0 9px #4ce5ed0a!important;color:var(--fx-light)!important;font:12px Consolas,monospace!important;text-shadow:0 0 8px color-mix(in srgb,var(--fx-light) 45%,transparent)!important;letter-spacing:.04em!important}
+.quick-parameter label{color:#92aebe!important;font-size:9px!important;letter-spacing:.12em!important;text-shadow:none!important}.quick-parameter output{color:#d2f8ff!important;font:11px Consolas,monospace!important}
+.hardware-knob-rotor{background-image:none!important;background:radial-gradient(circle at 34% 25%,#425666,#182731 48%,#071018 73%)!important;border:1px solid #6b8393!important;box-shadow:inset 0 1px 2px #e4fbff55,inset 0 -3px 5px #000,0 2px 5px #000!important;filter:none!important}
+.hardware-knob:after{opacity:1!important;--knob-accent:#66e5f4;filter:drop-shadow(0 0 3px #5feaff66)}
+.hardware-knob-marker:before{background:#c9fdff!important;box-shadow:0 0 5px #4fe8ff!important}.hardware-knob-scale{opacity:.35!important}
+.effect-toggle{height:82px!important;min-height:82px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;flex-direction:column!important;background:linear-gradient(160deg,#182732,#0a131d)!important;border:1px solid #45606f!important;border-radius:8px!important;font:800 12px Arial,sans-serif!important;letter-spacing:.1em!important;box-shadow:inset 0 1px #d5fcff1c,0 3px 5px #000!important}
+.effect-toggle:before{position:static!important;width:28px!important;height:28px!important;margin:0!important;background:radial-gradient(circle,#293d4b 0 30%,#101b25 32% 50%,#647785 53% 57%,#1b2b37 60% 70%,transparent 72%)!important;filter:none!important;order:1}
+.effect-card.enabled .effect-toggle{background:radial-gradient(ellipse at 50% 100%,#164a5066,transparent),#101e28!important;border-color:var(--fx-light)!important;color:#deffff!important;box-shadow:inset 0 0 14px #62f8ef0b,0 0 8px #63f8ff12!important}
+.effect-card.enabled .effect-toggle:before{box-shadow:0 0 12px #5ff9e833;border-radius:50%;background:radial-gradient(circle,#d7fff5 0 18%,#48e5ce 22% 31%,#11373c 34% 49%,#73d1d6 53% 57%,#1b2b37 60% 70%,transparent 72%)!important}
+.effect-bottom{min-height:86px!important;padding:3px 0 0!important}
+.hardware-vu-window,.hardware-vu{background:#030a10!important;border-color:#274853!important}.hardware-vu-rail{filter:drop-shadow(0 0 3px #55eddf50)}
+#scene-switches button{background:linear-gradient(#1b303f,#0d1924)!important;border:1px solid #355668!important;border-radius:7px!important;color:#b6cdd9!important;box-shadow:inset 0 1px #c9fcff14!important}
+#scene-switches button[aria-pressed=true]{background:linear-gradient(#155060,#122b3b)!important;border-color:#69e3f1!important;color:#e0ffff!important;box-shadow:inset 0 -2px #66e7f2,0 0 14px #48e9ef20!important}
+#live-dock .performance-controls>button,#live-dock .utility-pedals>button{background:linear-gradient(150deg,#1e3442,#0c1823)!important;border:1px solid #456371!important;border-radius:8px!important;box-shadow:inset 0 1px #e0fdff24,0 3px 7px #000!important}
+#live-dock .performance-controls>button[aria-pressed=true]{border-color:#ffcc6e!important;box-shadow:inset 0 0 24px #e7ac2c26,0 0 10px #ffcf5722!important}
+#live-dock .performance-controls>button:before{display:none!important}.transport-button[data-loop=Record]{color:#ffb1aa!important}.transport-button.is-active,.transport-button[aria-pressed=true]{border-color:#6befd5!important;color:#b9fff0!important}
+/* Interactive LED equalizers */
+.led-eq{background:radial-gradient(ellipse at 50% -30%,#15455788,transparent 75%),#02080e;border:1px solid #386575;border-radius:10px;box-shadow:inset 0 0 30px #000,0 0 18px #36d0ef09;overflow:hidden;isolation:isolate;position:relative}
+.led-eq:after{content:'';pointer-events:none;position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(0deg,transparent 0 3px,#00000020 3px 4px);opacity:.42}
+.led-eq-hud{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 5px;gap:10px;font:10px Consolas,monospace;letter-spacing:.08em;color:#77a2b5}
+.led-eq-badge{color:#bcf9ff;white-space:nowrap}.led-eq-badge i,.master31-bottom i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#69f5db;box-shadow:0 0 8px #4ffff0;margin-left:8px}
+.led-eq-hud output{font:600 16px Consolas,monospace;color:#c4fbff;text-shadow:0 0 10px #52dce866;white-space:nowrap}
+.led-eq-screen{display:block;width:100%;height:auto;touch-action:none;user-select:none;overflow:visible}
+.led-eq-grid line{stroke:#42677a;stroke-width:.65;opacity:.25}.led-eq-grid line.zero{stroke:#7cb2c4;opacity:.65;stroke-width:1}
+.led-eq-labels text{font:10px Consolas,monospace;fill:#6991a5}.led-eq-labels .freq{font-size:10px;fill:#8fb5c8}
+.led-eq-line{fill:none;stroke-width:2.7;stroke-linecap:round;pointer-events:none;filter:drop-shadow(0 0 3px #53ecff88)}
+.led-eq-aura{fill:none;stroke:#4ee5fa;stroke-width:11;opacity:.13;filter:blur(5px);pointer-events:none}
+.led-eq-column{stroke:#48def6;stroke-width:6;stroke-dasharray:2.5 4;opacity:.5;pointer-events:none}
+.led-eq-node{cursor:ns-resize;outline:none;touch-action:none}.led-eq-hit{fill:transparent;stroke:none}.led-eq-halo{fill:#52eaff;opacity:.1}.led-eq-dot{fill:#9ffaff;stroke:#d8ffff;stroke-width:1;filter:drop-shadow(0 0 4px #43e6ff)}
+.led-eq-node.selected .led-eq-halo,.led-eq-node:focus-visible .led-eq-halo{opacity:.24;stroke:#baffff;stroke-width:1}.led-eq-node.selected .led-eq-dot{fill:#fff;stroke:#6af3ff;stroke-width:2}
+.led-eq-node.unavailable{opacity:.3;cursor:not-allowed}.led-eq.is-locked .led-eq-line{opacity:.5}
+.led-eq-cursor{pointer-events:none}.led-eq-cursor line{stroke:#5de5ee;stroke-width:.8;stroke-dasharray:3 5;opacity:.35}.led-eq-cursor rect{fill:#102c38;stroke:#4d99ae;stroke-width:.7}.led-eq-cursor text{fill:#c4fbff;font:10px Consolas,monospace}
+.led-eq-footer{display:flex;justify-content:space-between;padding:0 18px 12px;color:#517d91;font:9px Consolas,monospace;letter-spacing:.15em}
+.master-eq31{padding:24px!important;border-color:#497985!important;background:radial-gradient(ellipse at 100% 0,#193a4966,transparent 65%),linear-gradient(145deg,#101e2a,#060d15)!important;scroll-margin-top:14px}
+.master31-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.tech-eyebrow{font:10px Consolas,monospace;letter-spacing:.19em;color:#6da7bb}.master31-heading h2{font:600 clamp(24px,2.4vw,36px) Arial,sans-serif;letter-spacing:-.025em;color:#e6faff;margin:9px 0 0}.master31-heading h2 span{font:20px Consolas,monospace;color:#6ee9f0;margin-left:14px;border-left:1px solid #406672;padding-left:14px}.master31-chip{font:9px Consolas,monospace;letter-spacing:.11em;color:#96b5c8;border:1px solid #355562;padding:10px;border-radius:5px}
+.master31-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:20px 0 16px}.master31-power{position:relative;display:flex;align-items:center;gap:11px;min-height:50px;padding:0 16px;border:1px solid #506675;border-radius:7px;background:#14232f;font:700 11px Arial,sans-serif;letter-spacing:.07em;cursor:pointer;box-sizing:border-box}
+.master31-power input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}.master31-power:focus-within{outline:2px solid #8fffff}.master31-power-icon{font-size:23px;color:#7696a6}.master-eq31.is-on .master31-power{border-color:#5cddde;background:#14313b}.master-eq31.is-on .master31-power-icon{color:#83fff3;text-shadow:0 0 8px #6ffffa88}#master31-state{font:9px Consolas,monospace;color:#a3d3d7;border-left:1px solid #446875;padding-left:11px}
+.master31-actions .button{min-height:50px;font:700 10px Arial,sans-serif;letter-spacing:.06em}#master31-live{margin-left:auto}.master31-bottom{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:16px 0 0;font:9px Consolas,monospace;letter-spacing:.08em;color:#7a9faf}.master31-bottom i{margin:0 7px 0 0}.master-eq31 .master31-note{font-size:10px;color:#7390a2;line-height:1.6;margin:12px 0 0}.master31-native{display:none!important}
+.led-eq--compact{border-radius:6px;margin:4px 0 6px;flex:1;min-height:100px}.led-eq--compact .led-eq-hud{padding:7px 8px 0;font-size:7px;letter-spacing:0}.led-eq--compact .led-eq-hud output{font-size:9px}.led-eq--compact .led-eq-hint,.led-eq--compact .led-eq-footer,.led-eq--compact .led-eq-cursor{display:none}.led-eq--compact .led-eq-screen{height:104px}.led-eq--compact .led-eq-dot{r:7;stroke-width:2}.led-eq--compact .led-eq-halo{r:14}.led-eq--compact .led-eq-hit{r:32}.led-eq--compact .led-eq-line{stroke-width:4}.led-eq--compact .led-eq-labels text{font-size:23px}.led-eq--compact .led-eq-grid line{stroke-width:2}.led-eq--compact .led-eq-labels text:not(.freq){display:none}
+#graphic-eq-panel .eq-fader,#graphic-eq-panel .eq-scale-labels{display:none!important}#graphic-eq-panel .eq-band-value{margin-top:8px}#graphic-eq-panel .led-eq{margin:16px 0}#graphic-eq-panel .eq-band{min-height:0!important}#graphic-eq-panel #graphic-eq-bands{margin:12px 0!important}
+.guitair-live .effect-card[data-pedal]{border-width:1px!important;border-image:none!important;height:325px!important;padding:10px 10px 8px!important}.guitair-live .effect-main{min-height:70px!important}.guitair-live .effect-toggle{height:80px!important;min-height:80px!important}.guitair-live .effect-bottom{min-height:85px!important}.guitair-live .effect-card[data-pedal=eq] .effect-knobs{display:none!important}
+@media(max-width:1050px){.master31-chip{display:none}.master31-heading h2{font-size:25px}.led-eq-hint{display:none}.master-eq31{padding:16px!important}.led-eq-hud{padding:12px}.master31-actions{gap:8px}.master31-power{font-size:10px}.led-eq-hud output{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.led-eq *{transition:none!important}}
+/* Mastering focus uses the full screen, never a narrow inspector column. */
+body.master31-focus .workspace{display:block!important;max-width:none!important}
+body.master31-focus .workspace>.library,body.master31-focus .workspace>.inspector,body.master31-focus .main-stage>*:not(#master-eq31-panel),body.master31-focus #live-dock{display:none!important}
+body.master31-focus .main-stage{width:100%;display:block!important}
+body.master31-focus .master-eq31{padding:20px 24px!important;scroll-margin-top:8px}
+body.master31-focus .led-eq-screen{height:clamp(230px,35vh,380px);width:100%}
+body.master31-focus .master31-actions{margin:15px 0 14px}
+body.master31-focus .master31-heading h2{font-size:30px}
+body.master31-focus .master31-bottom{padding-top:12px}
+body.master31-focus .led-eq-hud{padding-top:10px}
+body.master31-focus .master31-note{margin-bottom:0}
+/* Point faders: 48 px luminous grab target; one vertical axis for mouse/touch. */
+.point-fader{--point-position:50%;--point-fill:50%;position:relative;width:68px;height:150px;flex:none;isolation:isolate;touch-action:none;user-select:none;cursor:ns-resize;box-sizing:border-box;background:linear-gradient(90deg,#0b1521,#101f2b 50%,#0b1521);border:1px solid #365a69;border-radius:12px;box-shadow:inset 0 1px #a7faff14,inset 0 3px 9px #0008}
+.point-fader-ruler{position:absolute;inset:24px 7px;background:repeating-linear-gradient(0deg,#69b5cc50 0 1px,transparent 1px 9px);mask:linear-gradient(90deg,#000 0 5px,transparent 5px calc(100% - 5px),#000 calc(100% - 5px));pointer-events:none}
+.point-fader-track{position:absolute;top:24px;bottom:24px;left:calc(50% - 2px);width:4px;border-radius:5px;background:#091019;box-shadow:0 0 0 1px #4c6f7e66,inset 0 2px 3px #000;pointer-events:none}
+.point-fader-fill{position:absolute;bottom:0;left:0;right:0;height:var(--point-fill);border-radius:5px;background:linear-gradient(#b8ffff,#46dcee);box-shadow:0 0 9px #48eaf1a0;pointer-events:none}
+.point-fader-target{position:absolute;top:calc(24px + (100% - 48px)*var(--point-ratio,.5));left:calc(50% - 24px);width:48px;height:48px;transform:translateY(-50%);pointer-events:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#09222c 0 28%,#4dddeb33 30% 47%,#06141e 50% 62%,#57889b 64% 66%,#07131d 69% 72%,transparent 74%);filter:drop-shadow(0 0 5px #65eaff44)}
+.point-fader-glow{position:absolute;inset:8px;border:1px solid #88faff;border-radius:50%;box-shadow:0 0 10px #56edf399,inset 0 0 8px #4ae3f366;pointer-events:none}
+.point-fader-core{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#f1ffff,#a3f9ff 45%,#48d9e6 80%);box-shadow:0 0 8px #72f9ff;pointer-events:none}
+.point-fader-input{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;opacity:0!important;margin:0!important;padding:0!important;cursor:ns-resize;touch-action:none;appearance:auto!important;z-index:3!important;border:0!important}
+.point-fader:focus-within{outline:2px solid #acffff;outline-offset:3px}.point-fader.is-sliding{border-color:#b4ffff;box-shadow:inset 0 0 18px #4fefff16,0 0 16px #53eaff25}.point-fader.is-sliding .point-fader-core{background:#efffff;box-shadow:0 0 14px #6affff}
+.point-fader.is-disabled{opacity:.35;filter:grayscale(1);cursor:not-allowed}.point-fader.is-disabled input{cursor:not-allowed}
+.point-fader--compact{width:60px;height:104px;border-radius:9px}
+.parameter-row.has-point-fader{display:grid;grid-template-columns:minmax(0,1fr) 68px;grid-template-rows:1fr auto;gap:6px 15px;min-height:162px;padding:14px 0;align-items:center}
+.parameter-row.has-point-fader>.parameter-top{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;gap:12px}.parameter-row.has-point-fader>.parameter-scale{grid-column:1;grid-row:2}.parameter-row.has-point-fader>.point-fader{grid-column:2;grid-row:1/3}
+.parameter-row.has-point-fader .parameter-value{color:#c0faff;font:15px Consolas,monospace}.parameter-row.has-point-fader .parameter-value input{width:76px;font-size:15px;color:#c8ffff;background:#06131d;border:1px solid #3c6676;border-radius:5px;padding:6px}
+.quick-parameter .point-fader{margin:4px 0}.quick-parameter:has(.point-fader)>label{font-size:10px!important;line-height:1.3}.quick-parameter:has(.point-fader)>output{font-size:13px!important;min-height:21px!important}
+.guitair-live .effect-card[data-pedal]{height:380px!important}.guitair-live .effect-main{min-height:65px!important}.guitair-live .effect-knobs{gap:6px!important;align-items:start!important}.guitair-live .effect-bottom{flex-shrink:0!important}.guitair-live .effect-card[data-pedal=eq] .led-eq--compact{min-height:150px}.guitair-live .effect-card[data-pedal=eq] .led-eq-screen{height:145px}
+@media(pointer:coarse){.point-fader--compact{width:68px;height:124px}.point-fader-core{width:16px;height:16px}.guitair-live .effect-card[data-pedal]{height:410px!important}}
+@media(prefers-reduced-motion:reduce){.point-fader *{transition:none!important}}
+/* One live workspace: compact chrome, complete pedals, a single transport dock. */
+.performance-controls :is(.solo-pedal,.bypass-pedal,.tap-pedal)::before,
+.performance-controls :is(.solo-pedal,.bypass-pedal,.tap-pedal)::after{content:none!important;display:none!important;background:none!important}
+.performance-controls .pedal-foot,.performance-controls .solo-title small,.performance-controls .bypass-pedal>small{display:none!important}
+#live-dock{display:grid!important;grid-template-columns:minmax(300px,.72fr) minmax(0,1.28fr)!important;grid-template-rows:44px 84px!important;gap:7px!important;padding:7px 10px!important;max-height:none!important;overflow:visible!important}
+#live-dock>.scene-controls{grid-column:1/-1;margin:0!important;padding:0!important;background:none!important;border:0!important}
+#live-dock .scene-controls>.section-title,#live-dock .scene-controls>p,#live-dock .performance-deck>.section-title,#live-dock .metronome-card{display:none!important}
+#live-dock #scene-switches{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));height:100%;gap:7px;margin:0!important}
+#live-dock #scene-switches button{min-height:44px!important;height:44px!important;font-size:15px!important;justify-content:center!important}
+#live-dock .performance-deck{padding:0!important;margin:0!important;min-height:0!important}
+#live-dock .performance-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));height:100%;gap:7px!important;margin:0!important}
+#live-dock .utility-pedals{display:contents!important}
+#live-dock .performance-controls>button,#live-dock .utility-pedals>button{position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;height:84px!important;min-height:84px!important;min-width:0!important;padding:7px!important;gap:5px!important;overflow:hidden!important;transform:none!important}
+#live-dock .solo-title{font-size:22px!important;line-height:1!important}#live-dock .solo-summary{position:static!important;font:12px Consolas,monospace!important;margin:0!important}#live-dock .solo-summary span{font-size:9px!important}
+#live-dock .bypass-pedal strong{position:static!important;font-size:17px!important;margin:0!important}#live-dock .bypass-pedal .small-dot{position:static!important;order:2}#live-dock .tempo-text strong{font-size:23px!important}#live-dock .tap-text{font-size:10px!important;max-width:none!important}
+#live-dock .looper{margin:0!important;padding:3px 6px!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:3px!important}
+#live-dock .looper-top{height:16px!important;min-height:16px!important;margin:0!important;padding:0!important;justify-content:flex-end!important}#live-dock .looper-top .section-eyebrow,#live-dock #loop-state,#live-dock .loop-timeline,#live-dock #quantize-button,#live-dock [data-loop=Clear]{display:none!important}
+#live-dock .loop-time strong{font-size:15px!important}#live-dock .loop-time>span{font-size:11px!important}#live-dock .looper-bottom{display:block!important;flex:1!important;min-height:0!important;margin:0!important}
+#live-dock .looper-transport{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,48px)!important;gap:7px!important;height:100%;width:100%;flex-wrap:nowrap!important}#live-dock .transport-divider{display:none!important}
+#live-dock .looper-transport>button{height:100%!important;min-height:54px!important;min-width:0!important;width:100%!important;padding:4px!important;box-sizing:border-box!important}#live-dock .transport-button small{font-size:13px!important}#live-dock .transport-button svg{width:17px!important;height:17px!important}
+body.guitair-live .app-shell{height:100dvh!important;box-sizing:border-box!important;padding:0 12px 6px!important;grid-template-rows:40px 52px 46px minmax(0,1fr) 145px!important;gap:4px!important;overflow:hidden!important}
+.guitair-live .app-header{height:40px!important;min-height:40px!important;padding:0 7px!important;margin:0!important}.guitair-live .app-header .brand,.guitair-live .app-header .model-plaque{height:36px!important;min-height:0!important}.guitair-live .app-header .guitair-logo{height:34px!important;max-height:34px!important;width:auto!important}
+.guitair-live .engine-bar{height:52px!important;min-height:0!important;padding:3px 7px!important;margin:0!important}.guitair-live .engine-identity{min-height:0!important;padding:4px 12px!important}.guitair-live .engine-controls .button,.guitair-live #audio-button{min-height:42px!important;height:42px!important;padding:5px 12px!important;font-size:13px!important}
+.guitair-live .console-navigation{height:46px!important;min-height:0!important;margin:0!important;padding:4px 9px!important}.guitair-live .console-tab,.guitair-live .console-tools .button{min-height:34px!important;height:34px!important;padding:4px 12px!important;font-size:11px!important}
+.guitair-live .workspace{overflow:hidden!important;min-height:0!important;margin:0!important;padding:0!important}.guitair-live .main-stage{display:flex!important;flex-direction:column!important;min-height:0!important;height:100%!important;gap:5px!important}
+.guitair-live .meter-panel{flex:0 0 34px!important;min-height:0!important;height:34px!important;margin:0!important;padding:3px 9px!important}.guitair-live .main-stage>section:has(>#effect-chain){flex:1;min-height:0!important;display:flex;flex-direction:column;gap:5px}
+.guitair-live .guitar-bank-controls{flex:0 0 31px;margin:0!important;gap:7px!important}.guitair-live .guitar-bank-controls .button{height:31px!important;min-height:31px!important;padding:3px 10px!important;font-size:10px!important}
+.guitair-live .effect-chain{flex:1;min-height:0!important;height:100%!important;box-sizing:border-box!important;padding:7px!important;gap:10px!important;overflow:visible!important}
+.guitair-live .effect-card[data-pedal]{height:100%!important;min-height:0!important;padding:8px 9px 6px!important;border-width:1px!important;box-sizing:border-box!important}
+.guitair-live .effect-main{flex:0 0 57px!important;min-height:57px!important;padding:1px 0!important;gap:2px!important}.guitair-live .pedal-brand{font-size:8px!important}.guitair-live .effect-name{font-size:15px!important}.guitair-live .effect-value{min-height:20px!important;padding:2px 6px!important;font-size:11px!important}
+.guitair-live .effect-knobs{flex:1;min-height:0!important;align-content:center!important;padding:3px 0!important;margin:2px 0!important;gap:5px!important}.guitair-live .point-fader--compact{height:100px!important;width:60px!important}.guitair-live .quick-parameter{padding:0!important;gap:0!important}.guitair-live .quick-parameter output{font-size:12px!important;min-height:18px!important;padding:1px!important}
+.guitair-live .effect-bottom{flex:0 0 72px!important;min-height:72px!important;padding:2px 0 0!important}.guitair-live .effect-toggle{height:70px!important;min-height:70px!important;font-size:12px!important;gap:5px!important}.guitair-live .effect-toggle:before{width:22px!important;height:22px!important}
+.guitair-live .pedal-option,.guitair-live .guitar-type{min-height:24px!important;height:24px!important;padding:2px 7px!important;font-size:10px!important;margin:2px 0!important}
+.guitair-live .effect-card[data-pedal=eq] .led-eq--compact{min-height:90px!important;flex:1!important;margin:3px 0!important}.guitair-live .effect-card[data-pedal=eq] .led-eq-screen{height:clamp(80px,12vh,140px)!important}.guitair-live .led-eq--compact .led-eq-hud{padding:5px 7px 0!important}
+/* Full editing keeps the same compact dock; decorative hardware never returns. */
+body:not(.guitair-live) #live-dock{max-height:145px!important}
+@media(max-height:760px){.guitair-live .point-fader--compact{height:88px!important}.guitair-live .effect-main{flex-basis:52px!important;min-height:52px!important}.guitair-live .effect-knobs{padding:0!important}.guitair-live .quick-parameter label{font-size:9px!important}}
+/* Native signal LED telemetry, without decorative/fake activity. */
+.meter-channel>.meter-track,.meter-channel>.meter-scale{display:none!important}
+.meter-panel{background:radial-gradient(ellipse at 30% 0,#153d5055,transparent 65%),#050d16!important;border:1px solid #3b6e80!important;border-radius:10px!important;box-shadow:inset 0 1px #a1efff24,0 0 18px #40dcff0c!important}
+.meter-heading{font:700 10px Arial,sans-serif!important;letter-spacing:.14em!important;color:#8eb5c5!important}.meter-heading strong{font:700 20px Consolas,monospace!important;color:#bbfaff!important;text-shadow:0 0 10px #53d9ff44}.meter-heading strong small{font-size:9px!important;color:#6c9fb5!important}
+.hardware-vu{margin:6px 0 0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important}.hardware-vu-window{padding:6px 7px!important;border:1px solid #234f62!important;background:linear-gradient(#02070d,#071522)!important;border-radius:5px!important;box-shadow:inset 0 3px 9px #000!important}.hardware-vu-window:after{background:repeating-linear-gradient(0deg,transparent 0 3px,#0003 3px 4px)!important}
+.hardware-vu-scale{font:9px Consolas,monospace!important;color:#58869e!important;margin-bottom:5px!important}.hardware-vu-footer{font:9px Consolas,monospace!important;color:#5d93a6!important;margin-top:4px!important}
+.hardware-vu-rail{height:13px!important;gap:3px!important;padding:2px!important;border:0!important;background:#01050a!important;border-radius:3px!important;filter:none!important}.hardware-vu-segment{background:#102732!important;border:0!important;border-radius:1px!important;box-shadow:inset 0 1px #a6ebff08!important;transition:background 55ms,box-shadow 55ms!important}.hardware-vu-segment.is-lit{background:linear-gradient(#c8ffff,#49dcea 50%,#218ba4)!important;box-shadow:0 0 6px #54edff77,inset 0 1px #e7ffff!important}.hardware-vu-segment.amber.is-lit{background:linear-gradient(#fff3b0,#f9c66b,#bc6b22)!important;box-shadow:0 0 6px #ffd26966!important}.hardware-vu-segment.red.is-lit{background:linear-gradient(#ffe6e8,#ff6582,#b42145)!important;box-shadow:0 0 7px #ff426e99!important}
+.compressor-meter{border-left:1px solid #315867!important}.compressor-meter>div>span{font:700 9px Arial,sans-serif!important;letter-spacing:.08em!important;color:#8aabba!important}.compressor-meter strong{font:700 21px Consolas,monospace!important;color:#ffd78d!important;text-shadow:0 0 8px #ffc46a44}.compressor-meter small{color:#6e94a5!important;font-size:10px!important}.comp-meter-track{height:12px!important;border:1px solid #426373!important;border-radius:4px!important;background:repeating-linear-gradient(90deg,#0b1b26 0 7px,#03090e 7px 10px)!important}.comp-meter-track>span{background:repeating-linear-gradient(90deg,#ffd587 0 7px,#03090e 7px 10px)!important;box-shadow:0 0 8px #ffc26766!important}
+.guitair-live .meter-panel{height:48px!important;flex-basis:48px!important;padding:4px 10px!important;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr) minmax(170px,.55fr)!important;gap:12px!important}.guitair-live .meter-channel{display:grid!important;grid-template-columns:1fr;gap:2px!important}.guitair-live .meter-heading strong{font-size:16px!important}.guitair-live .meter-heading{font-size:9px!important;margin:0!important}
+.guitair-live .hardware-vu,.guitair-live .hardware-vu-window{height:14px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important}.guitair-live .hardware-vu-scale,.guitair-live .hardware-vu-footer{display:none!important}.guitair-live .hardware-vu-rail{height:12px!important;box-sizing:border-box!important;padding:1px!important;gap:3px!important}
+.guitair-live .compressor-meter{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;border-top:0!important;padding:0 0 0 10px!important;grid-column:auto!important}.guitair-live .compressor-meter>div:first-child{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important}.guitair-live .compressor-meter strong{font-size:15px!important}.guitair-live .compressor-meter small{display:none!important}.guitair-live .comp-meter-track{min-height:9px!important;height:9px!important;width:100%}
+.workspace-menu{position:relative;z-index:30;font:700 11px Arial,sans-serif}.workspace-menu>summary{list-style:none;cursor:pointer;padding:10px 14px;border:1px solid #5b9db1;border-radius:6px;background:#102b3c;color:#b9f4ff;white-space:nowrap}.workspace-menu[open]>summary{border-color:#87ffff}.workspace-menu-list{position:absolute;right:0;top:calc(100% + 8px);width:280px;display:grid;gap:5px;padding:10px;background:#071622;border:1px solid #4c899d;border-radius:9px;box-shadow:0 12px 35px #000c}.workspace-menu-list button{min-height:44px;padding:9px 12px;text-align:left;border:1px solid #284b5d;border-radius:5px;background:linear-gradient(#182e3d,#0c1c29);color:#c7f3ff;font-size:12px;cursor:pointer}.workspace-menu-list button:hover{border-color:#82efff;background:#163c50}
+body.section-focus .workspace{display:block!important}body.section-focus .workspace>.library,body.section-focus .workspace>.inspector,body.section-focus .main-stage>:not(.workspace-selected){display:none!important}body.section-focus .main-stage{display:block!important;width:100%}body.section-focus .workspace-selected{display:block!important;margin:0!important}body.section-focus .app-shell{padding-bottom:0!important}body.section-focus #live-dock{position:sticky;bottom:0;z-index:10}body.section-focus .workspace-selected .led-eq-screen{max-height:300px}body.section-focus .workspace-selected{scroll-margin-top:12px}
+.guitair-live .effect-bottom{flex-basis:82px!important;min-height:82px!important}.guitair-live .effect-toggle{height:80px!important;min-height:80px!important}
+input[type=checkbox],input[type=radio]{accent-color:#69e7ee}
+progress{accent-color:#66eaf3;border:1px solid #315769;border-radius:5px;background:#030b13;overflow:hidden}progress::-webkit-progress-bar{background:#030b13}progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#63e4ef 0 6px,#0a2633 6px 8px);box-shadow:0 0 8px #6afaff55}
+.guitair-live .effect-main{flex-basis:72px!important;min-height:72px!important;gap:2px!important}.guitair-live .pedal-brand{line-height:12px!important}.guitair-live .effect-name{line-height:18px!important}.guitair-live .effect-value{line-height:15px!important;min-height:21px!important;flex-shrink:0!important;margin-top:2px!important}.guitair-live .effect-subtitle{display:none!important}
+@media(max-height:740px){.guitair-live .effect-main{flex-basis:64px!important;min-height:64px!important}.guitair-live .point-fader--compact{height:82px!important}.guitair-live .effect-knobs{margin:0!important}}
+.console-navigation{position:relative!important;z-index:40!important;overflow:visible!important}.console-tools{position:relative;z-index:41}.workspace-menu{z-index:45}.workspace-menu-list{z-index:46}
+/* Keep each LCD entirely inside its header, including the narrowest desktop size. */
+.guitair-live .effect-main{flex:0 0 80px!important;min-height:80px!important}
+@media(max-height:740px){.guitair-live .effect-main{flex-basis:80px!important;min-height:80px!important}}
+/* Isolate graph typography from the console's global stroked icon style. */
+.led-eq-screen{stroke:none!important;stroke-width:0!important}.led-eq-labels text,.led-eq-cursor text{stroke:none!important;stroke-width:0!important;paint-order:normal;filter:none;text-shadow:none;font-weight:400}
+/* Folded sections keep navigation and transport on screen; only content scrolls. */
+body.section-focus,body.master31-focus{height:100dvh;overflow:hidden}
+body.section-focus .app-shell,body.master31-focus .app-shell{height:100dvh!important;box-sizing:border-box!important;display:grid!important;grid-template-rows:40px 52px 46px minmax(0,1fr) 145px!important;gap:4px!important;padding:0 12px 6px!important;overflow:hidden!important}
+body.master31-focus .app-shell{grid-template-rows:40px 52px 46px minmax(0,1fr)!important}
+:is(.section-focus,.master31-focus) .app-header{height:40px!important;min-height:40px!important;padding:0 7px!important;margin:0!important}:is(.section-focus,.master31-focus) .app-header .brand,:is(.section-focus,.master31-focus) .app-header .model-plaque{height:36px!important;min-height:0!important}:is(.section-focus,.master31-focus) .app-header .guitair-logo{height:34px!important;max-height:34px!important;width:auto!important}
+:is(.section-focus,.master31-focus) .engine-bar{height:52px!important;min-height:0!important;padding:3px 7px!important;margin:0!important}:is(.section-focus,.master31-focus) .engine-identity{min-height:0!important;padding:4px 12px!important}:is(.section-focus,.master31-focus) .engine-controls .button,:is(.section-focus,.master31-focus) #audio-button{min-height:42px!important;height:42px!important;padding:5px 12px!important;font-size:13px!important}
+:is(.section-focus,.master31-focus) .console-navigation{height:46px!important;min-height:0!important;margin:0!important;padding:4px 9px!important}:is(.section-focus,.master31-focus) .console-tab,:is(.section-focus,.master31-focus) .console-tools .button{min-height:34px!important;height:34px!important;padding:4px 10px!important;font-size:10px!important}
+:is(.section-focus,.master31-focus) .workspace{min-height:0!important;overflow:auto!important;padding:0!important;margin:0!important;scrollbar-color:#417385 #091622;scrollbar-width:thin}:is(.section-focus,.master31-focus) .main-stage{min-height:0!important}
+body.section-focus #live-dock{position:static!important;margin:0!important}
+body.section-focus #graphic-eq-panel{padding:14px 20px!important}body.section-focus .graphic-eq-header{margin:0!important;min-height:56px}body.section-focus .graphic-eq-header h2{font-size:21px!important;margin:4px 0!important}body.section-focus .graphic-eq-header p{font-size:11px!important;margin:4px 0!important}
+body.section-focus #graphic-eq-panel .led-eq{margin:10px 0!important}body.section-focus #graphic-eq-panel .led-eq-screen{height:180px!important;max-height:none!important}body.section-focus #graphic-eq-panel .led-eq-hud{padding:9px 14px 0!important}body.section-focus #graphic-eq-panel .led-eq-footer{padding-bottom:7px!important}
+body.section-focus #graphic-eq-bands{padding:8px!important;margin:8px 0!important;gap:6px!important}body.section-focus .eq-band{padding:0 3px!important;gap:5px!important}body.section-focus .eq-band>select{min-height:30px!important;font-size:11px!important}body.section-focus .eq-band-value{margin-top:3px!important}body.section-focus .graphic-eq-footer{padding:0!important;margin-top:8px!important}body.section-focus .graphic-eq-footer p{font-size:10px!important}
+body.section-focus .workspace-selected p{max-width:1100px;line-height:1.55}
+@media(max-height:740px){body.section-focus #graphic-eq-panel .led-eq-screen{height:140px!important}}
+/* Consistent LED toggles, without native gray checkbox blocks. */
+input[type=checkbox]:not(#param-master_eq31_enabled){appearance:none!important;position:relative!important;display:inline-block!important;box-sizing:border-box!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:26px!important;min-height:26px!important;padding:0!important;border:1px solid #416579!important;border-radius:15px!important;background:#081722!important;box-shadow:inset 0 2px 5px #0008!important;vertical-align:middle;cursor:pointer;flex-shrink:0}
+input[type=checkbox]:not(#param-master_eq31_enabled)::before{content:'';position:absolute;width:16px;height:16px;left:4px;top:4px;border-radius:50%;background:#658292;box-shadow:inset 0 1px #d3f8ff55}
+input[type=checkbox]:not(#param-master_eq31_enabled):checked{border-color:#75e8ec!important;background:#10343d!important}input[type=checkbox]:not(#param-master_eq31_enabled):checked::before{left:22px;background:#b7ffff;box-shadow:0 0 8px #62efff99}input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}input[type=checkbox]:focus-visible{outline:2px solid #a4ffff;outline-offset:3px}
+:is(.section-focus,.master31-focus) .model-plaque small{display:none!important}
+.led-eq--compact .led-eq-labels .freq{font-size:44px!important;letter-spacing:0;fill:#9dceda}
+/* Use the entire EQ8 editor width and maintain readable axis text. */
+body.section-focus #graphic-eq-panel .led-eq-labels text{font-size:20px!important}body.section-focus #graphic-eq-panel .led-eq-cursor text{font-size:16px!important}

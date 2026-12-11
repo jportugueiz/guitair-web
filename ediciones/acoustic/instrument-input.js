@@ -1,0 +1,156 @@
+import {centers,calibrate} from './instrument-fit.js';
+const targets={
+ electric:[[2,'Gretsch 6120 · 1959'],[3,'Fender Stratocaster SSS'],[4,'Gibson Les Paul Standard · 1959'],[5,'Fender Telecaster · primeros años 50'],[6,'Gibson ES-335']],
+ acoustic:[[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
+ bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
+};
+const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
+export function mountInputInstrument(anchor,{edition,store,apply}){
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
+ const box=document.createElement('details');box.className='ae-input-instrument';
+ const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
+ const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
+ box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
+  '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
+  '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
+  '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Pastilla de puente, tocado con dedos. Error espectral en tres notas reservadas: 3,10 → 2,41 dB. Fuente Karoryfer. Referencia Project16.</small>'+
+  '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
+  '<label>Toma de referencia <input class="ii-target" type="file" accept="audio/*"></label>'+
+  '<button class="ii-fit">Calibrar y comprobar</button><button class="ii-apply" disabled>Activar emulación calibrada</button>'+
+  '<button class="ii-bypass">'+originalLabel+'</button><span class="ii-status" role="status"></span></div>';
+ anchor.before(box);
+ const q=s=>box.querySelector(s),select=q('select'),status=s=>q('.ii-status').textContent=s;
+ for(const [id,label] of targets[edition])select.add(new Option(label,id));
+ const portrait=q('.ii-portrait'),thumb=portrait.querySelector('img');
+ const gallery=document.createElement('dialog');
+ gallery.className='ii-gallery';gallery.setAttribute('aria-labelledby','ii-gallery-name');
+ gallery.innerHTML='<header><h2 id="ii-gallery-name"></h2><button type="button">Cerrar</button></header><div class="ii-gallery-grid"></div>';
+ gallery.querySelector('h2').textContent=edition==='bass'?'Elige tu bajo':'Elige tu guitarra';
+ const direct=document.createElement('button');direct.type='button';direct.textContent=originalLabel;
+ const signal=document.createElement('p');signal.setAttribute('role','status');
+ const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar emulación';
+ let previousProfile=null;
+ const resume=document.createElement('button');resume.type='button';resume.hidden=true;
+ resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
+ gallery.append(signal,direct,resume,setup);
+ const settings=document.createElement('dialog');settings.className='ii-gallery';
+ const done=document.createElement('button');done.type='button';done.textContent='Cerrar';settings.append(done);document.body.append(settings);
+ done.onclick=()=>settings.close();
+ settings.onclose=()=>anchor.before(box);
+ setup.onclick=()=>{
+  gallery.close();
+  if(!anchor.closest('dialog')?.open){settings.append(box);settings.showModal();}
+  box.open=true;box.scrollIntoView({block:'center'});
+ };
+ function useOriginal(){
+  const voice=Number(store.params.instrument_voice);
+  if(voice)previousProfile={voice,gains:centers.map(f=>store.params['instrument_'+f+'_db'])};
+  return commit(0,previousProfile?.gains,'Entrada directa');
+ }
+ direct.onclick=()=>{if(useOriginal())gallery.close();};
+ gallery.querySelector('header button').onclick=()=>gallery.close();
+ document.body.append(gallery);
+ const choose=document.createElement('button');choose.type='button';select.hidden=true;select.after(choose);
+ choose.onclick=openGallery;
+ for(const [id,label] of targets[edition]){
+  const card=document.createElement('button');card.type='button';card.dataset.id=id;
+  const image=new Image();image.src=new URL('./assets/instruments/'+id+'.webp',import.meta.url);image.alt='';
+  const caption=document.createElement('span');caption.textContent=label;
+  card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
+  card.onclick=()=>{
+   if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
+   choose.textContent=label;gallery.close();
+   anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
+  };
+ }
+ function openGallery(){
+  syncActiveTarget();
+  for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===select.value));
+  const voice=Number(store.params.instrument_voice);
+  const active=voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===voice)?.[1];
+  resume.hidden=voice!==0||!previousProfile;
+  if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
+  signal.textContent=voice===0?'Señal original · emulación desactivada':'Emulación activa · '+(active||voice);
+  if(!gallery.open)gallery.showModal();
+  gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+ }
+ const photo=document.createElement('dialog');photo.className='ii-photo';photo.setAttribute('aria-labelledby','ii-photo-name');
+ photo.innerHTML='<header><h2 id="ii-photo-name"></h2><button type="button" autofocus>Cerrar</button></header><img alt="">';
+ document.body.append(photo);
+ const name=photo.querySelector('h2'),large=photo.querySelector('img');
+ portrait.onclick=()=>{
+  name.textContent=select.selectedOptions[0].textContent;large.src=thumb.src;large.alt=name.textContent+' · vista completa';
+  photo.showModal();
+ };
+ photo.querySelector('button').onclick=()=>photo.close();
+ photo.addEventListener('close',()=>portrait.focus({preventScroll:true}));
+ photo.addEventListener('click',event=>{
+  if(event.target!==photo)return;
+  const bounds=photo.getBoundingClientRect();
+  if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)photo.close();
+ });
+ thumb.onload=()=>{portrait.hidden=false;};
+ thumb.onerror=()=>{portrait.hidden=true;};
+ let result=null,request=0;
+ function clearResult(){request++;result=null;q('.ii-apply').disabled=true;}
+ function show(){
+  clearResult();
+  const target=select.selectedOptions[0];choose.textContent=target.textContent;
+  const next=new URL('./assets/instruments/'+target.value+'.webp',import.meta.url).href;
+  if(thumb.src!==next){portrait.hidden=true;thumb.src=next;}
+  portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
+  q('.ii-nominal').hidden=Number(select.value)!==2;
+  q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
+  q('.ii-description').textContent='Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  const active=Number(store.params.instrument_voice);
+  const current=targets[edition].find(([id])=>id===active);
+  const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
+  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?'Activo · calibración de usuario para '+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+ }
+ select.onchange=()=>{q('.ii-target').value='';show();};
+ for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
+ function commit(voice,gains,label){
+  const changes={instrument_voice:voice};
+  centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
+  try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
+ }
+ q('.ii-bypass').onclick=useOriginal;
+ q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
+ q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');
+ async function read(file){
+  if(!file||file.size>60*1024*1024)throw Error('Selecciona dos archivos de audio de hasta 60 MB.');
+  const ctx=new OfflineAudioContext(1,1,48000),audio=await ctx.decodeAudioData(await file.arrayBuffer());
+  const n=Math.min(audio.length,48000*20),mono=new Float32Array(n);
+  for(let ch=0;ch<audio.numberOfChannels;ch++){const data=audio.getChannelData(ch);for(let i=0;i<n;i++)mono[i]+=data[i]/audio.numberOfChannels;}
+  return mono;
+ }
+ q('.ii-fit').onclick=async()=>{
+  clearResult();const token=request;
+  try{
+   status('Analizando archivos en este equipo…');
+   const [source,target]=await Promise.all([read(q('.ii-source').files[0]),read(q('.ii-target').files[0])]);
+   if(token!==request)return;
+   const fit=await calibrate(source,target);
+   if(token!==request)return;
+   const improved=fit.after+.1<fit.before;
+   result=improved?fit:null;q('.ii-apply').disabled=!improved;
+   status('Desviación espectral en la mitad reservada: '+fit.before.toFixed(2)+' → '+fit.after.toFixed(2)+' dB. '+(improved?'Calibración lista.':'Sin mejora suficiente para aplicar.'));
+  }catch(err){if(token===request)status(err.message);}
+ };
+ q('.ii-apply').onclick=()=>{if(result)commit(Number(select.value),result.gains,'Activo · calibración personal de '+select.selectedOptions[0].textContent);};
+ let lastVoice;
+ function syncActiveTarget(){
+  const voice=Number(store.params.instrument_voice);
+  if(voice===lastVoice)return;
+  lastVoice=voice;
+  const target=voice===1?2:voice;
+  if(targets[edition].some(([id])=>id===target)&&Number(select.value)!==target){
+   select.value=String(target);
+   q('.ii-target').value='';
+  }
+  show();
+ }
+ box.addEventListener('toggle',()=>{if(box.open)syncActiveTarget();});
+ syncActiveTarget();
+ return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
+}

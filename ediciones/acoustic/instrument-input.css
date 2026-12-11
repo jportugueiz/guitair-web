@@ -1,0 +1,24 @@
+#amp-editor .ae-input-instrument .ae-mic-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#amp-editor .ae-input-instrument .ae-mic-body>label{min-width:0}
+#amp-editor .ae-input-instrument input[type=file]{width:100%;min-width:0;grid-column:1/-1}
+#amp-editor .ae-input-instrument .ii-portrait{position:relative;width:100%;height:clamp(140px,23vh,250px);padding:0;overflow:hidden;border:1px solid #556570;border-radius:8px;background:radial-gradient(ellipse at center,#293039,#0b1013);cursor:zoom-in}
+#amp-editor .ae-input-instrument .ii-portrait[hidden]{display:none}
+.ii-portrait img{width:100%;height:100%;object-fit:contain}
+.ii-portrait span{position:absolute;right:6px;bottom:5px;padding:3px 7px;background:#10191ee6;border-radius:4px;color:#e7f1f4;font:600 11px system-ui}
+.ii-photo{box-sizing:border-box;width:min(92vw,1000px);max-width:96vw;max-height:94dvh;margin:auto;padding:12px;color:#eaf3f7;background:#10161b;border:1px solid #586a76;border-radius:10px;box-shadow:0 18px 75px #000c}
+.ii-photo::backdrop{background:#020508e6}
+.ii-photo header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 9px}
+.ii-photo h2{margin:0;font:600 clamp(15px,2.5vw,22px) system-ui}
+.ii-photo button{padding:7px 12px;background:#25343d;border:1px solid #637782;border-radius:5px;color:#f4fafc;cursor:pointer}
+.ii-photo img{display:block;width:100%;height:min(75dvh,820px);object-fit:contain;background:#090d10}
+
+.ii-gallery{box-sizing:border-box;width:min(1160px,96vw);max-height:92dvh;padding:18px;border:1px solid #476570;border-radius:12px;background:#10181e;color:#eff8fa}
+.ii-gallery::backdrop{background:#05090cdb}
+.ii-gallery header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.ii-gallery header h2{margin:0;font:600 1.35rem system-ui}
+.ii-gallery button{cursor:pointer;color:inherit;background:#202a32;border:1px solid #455968;border-radius:7px;padding:8px}
+.ii-gallery-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ii-gallery-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;font:600 .92rem system-ui}
+.ii-gallery-grid img{width:100%;height:clamp(150px,47vh,420px);object-fit:contain;background:#191d20}
+.ii-gallery-grid button[aria-pressed=true],.ii-gallery button:focus-visible{outline:2px solid #80dffa}
+@media(max-width:700px){.ii-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ii-gallery-grid img{height:24dvh}}

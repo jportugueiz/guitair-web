@@ -1,0 +1,17 @@
+/* Preserve approved geometry and green/red status semantics. */
+body[data-instrument]{--edition-rgb:255,108,95;--blue:#ff8a79;--accent:#ff8a79;background:radial-gradient(ellipse at 30% 0,rgba(var(--edition-rgb),.08),transparent 55%),#0b0e12}
+body[data-instrument=bass]{--edition-rgb:255,177,74;--blue:#ffc16b;--accent:#ffc16b}
+.instrument-edition-badge{flex-shrink:0;color:var(--accent);font:700 10px/1.2 var(--mono);letter-spacing:.12em;padding:6px 10px;border:1px solid rgba(var(--edition-rgb),.35);border-radius:4px;background:linear-gradient(125deg,rgba(var(--edition-rgb),.09),#11151a);box-shadow:inset 0 1px #ffffff12}
+body[data-instrument] .console-navigation{border-top-color:rgba(var(--edition-rgb),.45)!important;background:linear-gradient(100deg,#20252c,#10151b 55%,rgba(var(--edition-rgb),.045))!important}
+body[data-instrument] .model-number{color:var(--accent)!important;text-shadow:0 0 12px rgba(var(--edition-rgb),.3)}
+body[data-instrument] .effect-card{background:repeating-linear-gradient(0deg,#ffffff02 0px,#ffffff02 1px,transparent 1px,transparent 4px),linear-gradient(145deg,#252b32,#11171d 62%,#1d232a)!important;border-color:#4d5964!important}
+body[data-instrument] .effect-card.enabled{border-top-color:var(--accent)!important;box-shadow:inset 0 1px rgba(var(--edition-rgb),.25),0 5px 12px #0008!important}
+body[data-instrument] .effect-name{letter-spacing:.07em!important;text-shadow:0 2px 1px #000}
+body[data-instrument] .effect-card .pedal-brand{color:var(--accent)!important}
+body[data-instrument] .guitar-bank-controls [aria-pressed=true]{border-color:rgba(var(--edition-rgb),.7)!important;color:var(--accent)!important;background:linear-gradient(#2e3034,#151a20)!important}
+body[data-instrument] .effect-toggle[aria-pressed=true]{color:#caffdf!important;border-color:#63cd98!important;background:linear-gradient(#193c2d,#10231c)!important}
+body[data-instrument] .point-fader-target{border-color:rgba(var(--edition-rgb),.7)!important;box-shadow:0 0 10px rgba(var(--edition-rgb),.2),inset 0 1px #ffffff60!important}
+body[data-instrument] .point-fader-glow{border-color:var(--accent);box-shadow:0 0 10px rgba(var(--edition-rgb),.45),inset 0 0 8px rgba(var(--edition-rgb),.25)}
+body[data-instrument] .point-fader-core{background:radial-gradient(circle at 35% 25%,#fff,var(--accent) 50%,rgba(var(--edition-rgb),.8) 85%);box-shadow:0 0 8px rgba(var(--edition-rgb),.6)}
+body[data-instrument] .point-fader-fill{background:linear-gradient(#fff0d5,var(--accent));box-shadow:0 0 9px rgba(var(--edition-rgb),.45)}
+@media(max-width:1200px){.instrument-edition-badge{font-size:9px;padding:5px 6px;letter-spacing:.04em}}
