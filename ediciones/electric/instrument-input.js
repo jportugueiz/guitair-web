@@ -18,13 +18,13 @@ const instrumentReference={
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
  3:'Mástil · circuito Pure Vintage 59 y diferencia puente/mástil de una American Strat 2004 (EGFxSet).',
- 4:"Les Paul 1959 n.º 9 0583, puente: 7,60 kΩ en circuito. Modelo eléctrico parcial; inductancia PAF nominal compartida.",
+ 4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque.",
  5:'Puente · circuito nominal desde ProBucker 3 hacia Pure Vintage 52 Tele.',
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
 };
 const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
- 4:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.7],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
+ 4:[0,0,0,0,0,0,0,-6],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
@@ -149,7 +149,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const current=targets[edition].find(([id])=>id===active);
   const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
-  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Telecaster de puente hacia Les Paul de puente (FlameStudios).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
@@ -160,7 +160,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  q('.ii-bypass').onclick=useOriginal;
  q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
- q('.ii-tele-lp').onclick=()=>commit(4,teleBridgeToLesPaul,'Activo · Telecaster de puente hacia Les Paul de puente (FlameStudios).');
+ q('.ii-tele-lp').onclick=()=>commit(4,teleBridgeToLesPaul,'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).');
  q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');
  async function read(file){
   if(!file||file.size>60*1024*1024)throw Error('Selecciona dos archivos de audio de hasta 60 MB.');
