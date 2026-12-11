@@ -1,2 +1,143 @@
-// El estudio de grabación multipista necesita el motor nativo: solo en la app de escritorio.
-export function mountStudio(){return null;}
+// GuitAIr Studio web · graba en el navegador, sin pérdidas: el sonido GuitAIr (WAV estéreo 24 bit) y la guitarra seca (WAV mono 24 bit).
+// Marcas de canción y momentos, varias tomas, informe post-show. Nada se sube a internet: todo queda en este equipo.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clock = s => { s = Math.max(0, Number(s) || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
+const db = v => v > 0 ? 20 * Math.log10(v) : -Infinity;
+const fmt = v => Number.isFinite(v) ? v.toFixed(1).replace('.', ',') + ' dBFS' : '—';
+const safe = s => (s || 'Show').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 60) || 'Show';
+
+function wav(channels, rate) {
+  const n = channels[0].length, ch = channels.length, bytes = n * ch * 3, buf = new ArrayBuffer(44 + bytes), v = new DataView(buf);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * 3, true); v.setUint16(32, ch * 3, true); v.setUint16(34, 24, true); str(36, 'data'); v.setUint32(40, bytes, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let s = Math.max(-1, Math.min(1, channels[c][i])); s = Math.round(s < 0 ? s * 8388608 : s * 8388607);
+    v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function join(chunks, n) { const out = new Float32Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out; }
+function stats(x) { let p = 0, s = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > p) p = a; s += x[i] * x[i]; } return { peak: db(p), rms: db(Math.sqrt(s / Math.max(1, x.length))) }; }
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+
+export function mountStudio({ store, audio, notify }) {
+  const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./studio.css', import.meta.url); document.head.append(link);
+  const panel = document.createElement('section'); panel.className = 'panel studio-deck'; panel.id = 'studio-deck';
+  panel.innerHTML = `
+  <div class="section-title"><h2>ESTUDIO DE GRABACIÓN EN VIVO</h2><span id="studio-state-label" class="studio-pill">PREPARADO</span></div>
+  <div class="studio-recorder">
+    <button id="studio-rec" class="studio-rec" type="button" aria-pressed="false" title="Grabar show · G"><span class="studio-rec-dot"></span><strong>GRABAR</strong><small>SHOW</small></button>
+    <div class="studio-live">
+      <label class="studio-name">Nombre del show<input id="studio-name" maxlength="80" placeholder="Ensayo, concierto, idea…"></label>
+      <div class="studio-time"><strong id="studio-time">00:00</strong><span id="studio-info">Inicia el audio y pulsa GRABAR</span></div>
+      <div class="studio-meters">
+        <div><span>GUITARRA (DI seca)</span><div class="studio-meter"><i id="studio-meter-di"></i></div><small id="studio-peak-di">—</small></div>
+        <div><span>SONIDO GUITAIR</span><div class="studio-meter"><i id="studio-meter-mix"></i></div><small id="studio-peak-mix">—</small></div>
+      </div>
+    </div>
+  </div>
+  <div class="studio-actions">
+    <button id="studio-song" class="button studio-big" type="button" title="Nueva canción · N">♪ NUEVA CANCIÓN</button>
+    <button id="studio-mark" class="button studio-big" type="button" title="Marcar momento · M">★ MARCAR MOMENTO</button>
+  </div>
+  <p class="studio-hint">Se graban <b>dos pistas a la vez y sin pérdida</b>: tu guitarra limpia y el sonido de GuitAIr, en WAV de 24 bit. Los cambios de sonido quedan marcados solos. Todo queda en este equipo; no se sube nada.</p>
+  <div class="studio-sessions-head"><h3>TUS GRABACIONES DE ESTA SESIÓN</h3></div>
+  <div id="studio-sessions" class="studio-sessions"><p class="muted">Todavía no hay tomas.</p></div>`;
+  document.querySelector('.main-stage')?.append(panel);
+  const $ = id => panel.querySelector('#' + id);
+
+  const quick = document.createElement('button'); quick.type = 'button'; quick.id = 'studio-quick'; quick.className = 'studio-quick'; quick.title = 'Grabar show completo · G';
+  quick.innerHTML = '<span class="studio-rec-dot"></span><span id="studio-quick-text">GRABAR</span>';
+  (document.querySelector('.engine-options') || document.querySelector('.header-actions'))?.prepend(quick);
+
+  const show = () => {
+    window.guitairLiveWorkspace?.setView?.(false);
+    document.querySelectorAll('.console-tab').forEach(t => { const on = t.getAttribute('href') === '#studio-deck'; t.classList.toggle('selected', on); });
+    document.querySelectorAll('.workspace-selected').forEach(p => p.classList.remove('workspace-selected'));
+    document.body.classList.add('section-focus'); panel.classList.add('workspace-selected'); panel.scrollIntoView({ block: 'start' });
+  };
+  const tabs = document.querySelector('.console-tabs');
+  if (tabs) { const a = document.createElement('a'); a.className = 'console-tab'; a.href = '#studio-deck'; a.textContent = '● ESTUDIO'; a.addEventListener('click', e => { e.preventDefault(); show(); }); tabs.append(a); }
+  const menu = document.querySelector('#workspace-menu .workspace-menu-list');
+  if (menu) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ESTUDIO DE GRABACIÓN'; b.addEventListener('click', () => { const m = document.getElementById('workspace-menu'); if (m) m.open = false; show(); }); menu.append(b); }
+  if (location.hash === '#estudio') setTimeout(show, 300);
+
+  let rec = null; const takes = [];
+  const presetName = () => store?.state?.preset?.name || document.querySelector('.preset-title, h1')?.textContent?.trim() || 'Sonido';
+
+  async function start() {
+    const ctx = audio?.context, out = audio?.ampOutput || audio?.node;
+    if (!ctx || !audio.running || !out) { notify?.('Primero pulsa «Iniciar audio».', 'error'); return; }
+    if (!audio.__studioModule) { await ctx.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-1', import.meta.url)); audio.__studioModule = ctx; }
+    const node = new AudioWorkletNode(ctx, 'guitair-studio-recorder', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
+    out.connect(node, 0, 0);
+    if (audio.source) audio.source.connect(node, 0, 1);
+    const r = { node, ctx, l: [], r: [], d: [], n: 0, peakMix: 0, peakDi: 0, marks: [], songs: 1, started: new Date(), name: $('studio-name').value.trim() || 'Show ' + new Date().toLocaleString('es') };
+    r.marks.push({ t: 0, kind: 'canción', label: 'Canción 1 · ' + presetName() });
+    node.port.onmessage = e => {
+      if (e.data.done) return finish(r);
+      const { l, r: rr, d } = e.data; r.l.push(l); r.r.push(rr); r.d.push(d); r.n += l.length;
+      for (let i = 0; i < l.length; i += 8) { const a = Math.max(Math.abs(l[i]), Math.abs(rr[i])); if (a > r.peakMix) r.peakMix = a; const b = Math.abs(d[i]); if (b > r.peakDi) r.peakDi = b; }
+      r.liveMix = Math.max(r.liveMix * .9 || 0, Math.abs(l[0])); r.liveDi = Math.max(r.liveDi * .9 || 0, Math.abs(d[0]));
+    };
+    node.port.postMessage('start');
+    rec = r; r.lastPreset = presetName(); ui();
+    r.timer = setInterval(() => {
+      const t = r.n / ctx.sampleRate; $('studio-time').textContent = clock(t); $('studio-info').textContent = `● Grabando · ${r.marks.filter(m => m.kind === 'canción').length} canción(es) · ${r.marks.length} marca(s)`;
+      $('studio-meter-mix').style.width = Math.max(0, Math.min(100, (db(r.peakMix) + 60) / 60 * 100)) + '%'; $('studio-meter-di').style.width = Math.max(0, Math.min(100, (db(r.peakDi) + 60) / 60 * 100)) + '%';
+      $('studio-peak-mix').textContent = fmt(db(r.peakMix)); $('studio-peak-di').textContent = fmt(db(r.peakDi));
+      const p = presetName(); if (p !== r.lastPreset) { r.marks.push({ t, kind: 'sonido', label: 'Cambio de sonido · ' + p }); r.lastPreset = p; }
+      if (t > 3600) { notify?.('Se alcanzó 1 hora: la toma se cierra para proteger la memoria.', 'info'); stop(); }
+    }, 250);
+    notify?.('Grabando show. Pulsa de nuevo para detener.', 'info');
+  }
+  function stop() { if (!rec) return; clearInterval(rec.timer); rec.node.port.postMessage('stop'); }
+  function finish(r) {
+    try { r.node.disconnect(); } catch { }
+    const rate = r.ctx.sampleRate, L = join(r.l, r.n), R = join(r.r, r.n), D = join(r.d, r.n);
+    const ms = stats(L), ds = stats(D);
+    const take = { id: takes.length + 1, name: r.name, started: r.started, seconds: r.n / rate, rate, marks: r.marks, mix: wav([L, R], rate), di: wav([D], rate), mixStats: ms, diStats: ds, clipped: db(r.peakMix) > -0.1 };
+    takes.push(take); rec = null; ui(); list();
+    notify?.(`Toma guardada: ${clock(take.seconds)}. Descárgala en ESTUDIO.`, 'info');
+  }
+  function report(t) {
+    const rows = t.marks.map(m => `<tr><td>${clock(m.t)}</td><td>${esc(m.kind)}</td><td>${esc(m.label)}</td></tr>`).join('');
+    const html = `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Informe · ${esc(t.name)}</title><style>body{font:15px system-ui;margin:2rem;max-width:760px}td,th{border-bottom:1px solid #ddd;padding:.3rem .6rem;text-align:left}</style>
+<h1>Informe del show · ${esc(t.name)}</h1><p>${t.started.toLocaleString('es')} · duración ${clock(t.seconds)} · ${t.rate / 1000} kHz · WAV 24 bit</p>
+<h2>Niveles</h2><table><tr><th></th><th>Pico</th><th>Promedio (RMS)</th></tr><tr><td>Sonido GuitAIr</td><td>${fmt(t.mixStats.peak)}</td><td>${fmt(t.mixStats.rms)}</td></tr><tr><td>Guitarra seca</td><td>${fmt(t.diStats.peak)}</td><td>${fmt(t.diStats.rms)}</td></tr></table>
+<p>${t.clipped ? '⚠ La salida llegó a 0 dBFS: baja el volumen de salida para la próxima toma.' : 'Sin saturación digital en la salida.'}</p>
+<h2>Marcas</h2><table><tr><th>Tiempo</th><th>Tipo</th><th>Detalle</th></tr>${rows}</table>
+<p>Archivos: «${esc(safe(t.name))} - GuitAIr.wav» (estéreo) y «${esc(safe(t.name))} - Guitarra DI.wav» (mono, para re-amplificar).</p></html>`;
+    return new Blob([html], { type: 'text/html' });
+  }
+  function list() {
+    const box = $('studio-sessions');
+    if (!takes.length) { box.innerHTML = '<p class="muted">Todavía no hay tomas.</p>'; return; }
+    box.replaceChildren(...takes.slice().reverse().map(t => {
+      const row = document.createElement('div'); row.className = 'studio-session';
+      row.innerHTML = `<div><strong>${esc(t.name)}</strong><small>${clock(t.seconds)} · ${t.marks.length} marca(s) · pico ${fmt(t.mixStats.peak)}${t.clipped ? ' · ⚠ saturó' : ''}</small></div>
+      <div class="studio-session-actions"><button class="button" data-a="mix" type="button">⬇ SONIDO GUITAIR (WAV)</button><button class="button subtle" data-a="di" type="button">⬇ GUITARRA SECA (WAV)</button><button class="button subtle" data-a="rep" type="button">INFORME</button><button class="button subtle" data-a="play" type="button">▶ ESCUCHAR</button></div>`;
+      row.querySelector('[data-a=mix]').onclick = () => download(t.mix, safe(t.name) + ' - GuitAIr.wav');
+      row.querySelector('[data-a=di]').onclick = () => download(t.di, safe(t.name) + ' - Guitarra DI.wav');
+      row.querySelector('[data-a=rep]').onclick = () => download(report(t), safe(t.name) + ' - Informe.html');
+      row.querySelector('[data-a=play]').onclick = () => { const a = new Audio(URL.createObjectURL(t.mix)); a.play(); };
+      return row;
+    }));
+  }
+  function ui() {
+    const on = !!rec;
+    $('studio-rec').setAttribute('aria-pressed', String(on)); $('studio-rec').querySelector('strong').textContent = on ? 'DETENER' : 'GRABAR';
+    $('studio-state-label').textContent = on ? '● GRABANDO' : 'PREPARADO'; $('studio-state-label').classList.toggle('rec', on);
+    quick.classList.toggle('rec', on); quick.querySelector('#studio-quick-text').textContent = on ? 'DETENER' : 'GRABAR';
+    if (!on) $('studio-info').textContent = takes.length ? `${takes.length} toma(s) lista(s) para descargar` : 'Inicia el audio y pulsa GRABAR';
+  }
+  const toggle = () => (rec ? stop() : start().catch(e => notify?.('No se pudo grabar: ' + e.message, 'error')));
+  $('studio-rec').onclick = toggle; quick.onclick = toggle;
+  const mark = kind => { if (!rec) { notify?.('Primero pulsa GRABAR.', 'error'); return; } const t = rec.n / rec.ctx.sampleRate; if (kind === 'canción') { rec.songs++; rec.marks.push({ t, kind, label: 'Canción ' + rec.songs + ' · ' + presetName() }); } else rec.marks.push({ t, kind: 'momento', label: 'Momento marcado' }); notify?.(kind === 'canción' ? 'Nueva canción marcada' : 'Momento marcado', 'info'); };
+  $('studio-song').onclick = () => mark('canción'); $('studio-mark').onclick = () => mark('momento');
+  window.addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select')) return; const k = e.key.toLowerCase(); if (k === 'g' && !e.ctrlKey && !e.metaKey) toggle(); else if (k === 'n' && rec) mark('canción'); else if (k === 'm' && rec) mark('momento'); });
+  window.addEventListener('beforeunload', e => { if (rec || takes.length) { e.preventDefault(); e.returnValue = ''; } });
+  return { show, takes };
+}
