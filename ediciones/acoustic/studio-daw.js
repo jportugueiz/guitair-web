@@ -491,7 +491,29 @@ async function browserTakes() {
   const box = $('b-takes'); let list = []; try { list = await listTakes(); } catch { }
   box.innerHTML = list.length ? '' : '<p class="hint">Aún no hay tomas. Graba en la pedalera (pestaña ● ESTUDIO) o directamente aquí.</p>';
   for (const t of list) { const b = document.createElement('button'); b.className = 'item'; b.innerHTML = `<b>${esc(t.name)}</b><small>${new Date(t.created).toLocaleString('es')} · ${hms(t.seconds).slice(0, 5)} · ${t.marks?.length || 0} marcas</small>`; b.onclick = () => addTake(t); box.append(b); }
+  // App de escritorio: las grabaciones del estudio nativo (MIX procesado + DI) se pueden traer como pistas.
+  try {
+    const r = await fetch('/desktop/studio-sessions', { cache: 'no-store' });
+    if (r.ok) {
+      const sessions = (await r.json()).sessions || [];
+      if (sessions.length) { box.querySelector('.hint')?.remove(); box.insertAdjacentHTML('beforeend', '<p class="hint" style="margin-top:8px">Grabaciones de la pedalera (escritorio)</p>'); }
+      for (const s of sessions) { if (s.unfinished) continue; const b = document.createElement('button'); b.className = 'item'; b.innerHTML = `<b>${esc(s.name)}</b><small>${s.created_at ? new Date(s.created_at).toLocaleString('es') + ' · ' : ''}${hms(s.seconds || 0).slice(0, 8)} · MIX + DI</small>`; b.onclick = () => addDesktopSession(s); box.append(b); }
+    }
+  } catch { }
   return list;
+}
+async function addDesktopSession(s) {
+  if ((s.seconds || 0) > 1800 && !confirm('Esta grabación dura más de 30 minutos y puede usar mucha memoria. ¿Cargarla igual?')) return;
+  status('Cargando grabación de la pedalera…'); commit(); let n = 0;
+  for (const [part, label] of [['mix', 'Pedalera'], ['di', 'DI']]) {
+    try {
+      const r = await fetch(`/desktop/studio-take?id=${encodeURIComponent(s.id)}&part=${part}`, { cache: 'no-store' }); if (!r.ok) continue;
+      const b = await ac.decodeAudioData(await r.arrayBuffer()); const t = newTrack(`${s.name} · ${label}`); t.clips.push(clip(b, 0, { name: s.name })); if (part === 'di') t.mute = true; P.tracks.push(t); n++;
+      saveAudio('b:' + bufId(b), [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i))).catch(() => { });
+    } catch { }
+  }
+  if (P.name === 'Proyecto sin título') { P.name = s.name; $('proj-name').textContent = P.name; }
+  rebuild(); status(n ? `Grabación agregada: ${s.name} (DI silenciada para re-amplificar)` : 'No se pudo leer la grabación'); dirty(true);
 }
 async function addTake(t) {
   status('Cargando toma…'); commit();
