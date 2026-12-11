@@ -7,9 +7,11 @@ const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
 const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
-const gearNav=document.createElement('nav');gearNav.className='benzai-gear-nav';gearNav.setAttribute('aria-label','Equipo de la pedalera');
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
-gearNav.append(opener,guitars);document.body.prepend(gearNav);
+opener.type='button';
+opener.classList.add('console-tab');
+guitars.classList.add('console-tab','instrument-gallery-button');
+document.querySelector('.console-tabs').append(opener,guitars);
 const dialog=document.createElement('dialog');dialog.id='amp-editor';dialog.setAttribute('aria-label','Editor de amplificador Benzai');
 dialog.innerHTML=`<header><label>Amplificador <select class="ae-model"></select></label><button type="button" class="ae-instruments">Guitarras</button><button class="ae-power"></button></header>
 <div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><button class="ae-play">Escuchar toma real</button><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>

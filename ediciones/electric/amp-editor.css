@@ -1,4 +1,3 @@
-.amp-open-editor{position:fixed;right:18px;bottom:16px;z-index:70;padding:.7rem 1.15rem;border:1px solid #4c7184;border-radius:6px;color:#cff6ff;background:#14212a;font:600 14px system-ui;cursor:pointer}
 #amp-editor{position:fixed;inset:0;width:min(97vw,1800px);max-width:97vw;height:94dvh;max-height:94dvh;margin:auto;padding:0;border:1px solid #46616b;border-radius:12px;background:#0a0e11;color:#eaf0f2;box-shadow:0 24px 90px #000;font:15px system-ui;overflow:auto}
 #amp-editor::backdrop{background:#030507df}
 #amp-editor header,#amp-editor footer,#amp-editor .ae-tools,.ae-mic-body{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px}
@@ -81,12 +80,16 @@
 #amp-editor .ae-with-deck .ae-stage{flex:none}
 @media(max-width:760px){#amp-editor .ae-full-cabinet{height:clamp(125px,24dvh,215px)}}
 
-.benzai-gear-nav{position:sticky;top:0;z-index:90;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px;background:#0e171d;border-bottom:1px solid #38677a}
-.benzai-gear-nav button{position:static;min-height:38px;padding:5px 18px;color:#dbf7ff;border:1px solid #518297;border-radius:5px;background:#192b34;font:600 15px system-ui;cursor:pointer}
-.benzai-gear-nav button:focus-visible{outline:2px solid #98edff;outline-offset:2px}
 .ae-model-library{margin:.4rem .65rem;color:#d8f5ff}
 .ae-model-library summary{cursor:pointer;width:fit-content;padding:.45rem .7rem;border:1px solid #386273;border-radius:.35rem;background:#101f28;font-weight:650}
 .ae-model-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.4rem;max-height:27dvh;overflow:auto;padding:.45rem 0}
 .ae-model-cards button{display:grid;align-content:start;justify-items:center;gap:.25rem;padding:.35rem;background:#101920;border:1px solid #31434f;color:#dce8f0;cursor:pointer;border-radius:.35rem;min-width:0;font-size:.77rem}
 .ae-model-cards img{width:100%;height:3.5rem;object-fit:contain}
 .ae-model-cards button[aria-pressed=true]{border-color:#57d9ff}
+.console-navigation .console-tabs { min-width: 0; max-width: 100%; overflow-x: auto; }
+.console-tabs > .console-tab { flex-shrink: 0; white-space: nowrap; }
+.console-tabs > button.console-tab { cursor: pointer; }
+@media(max-width: 850px) {
+ body.guitair-live .console-navigation { height:auto !important; flex-wrap:wrap; }
+ .console-navigation .console-tabs { display:flex; flex-wrap:wrap; }
+}
