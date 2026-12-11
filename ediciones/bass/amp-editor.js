@@ -14,7 +14,7 @@ guitars.classList.add('console-tab','instrument-gallery-button');
 document.querySelector('.console-tabs').append(opener,guitars);
 const dialog=document.createElement('dialog');dialog.id='amp-editor';dialog.setAttribute('aria-label','Editor de amplificador Benzai');
 dialog.innerHTML=`<header><label>Amplificador <select class="ae-model"></select></label><button type="button" class="ae-instruments">Guitarras</button><button class="ae-play">Escuchar toma real</button><button class="ae-power"></button></header>
-<div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
+<div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><label>Duración <select class="ae-duration"><option value="60">1 minuto</option><option value="8">8 segundos</option></select></label><label>Volumen de escucha <select class="ae-level"><option value="-6">−6 dB</option><option value="0">0 dB</option><option value="6" selected>+6 dB</option><option value="12">+12 dB</option><option value="18">+18 dB</option></select></label><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
 <details class="ae-capture"><summary>Micrófono y toma</summary><div class="ae-mic-body"><label>Micrófono virtual <select data-m="model"><option value="direct">Directo</option><option value="dynamic">Dinámico cardioide</option><option value="ribbon">Cinta bidireccional</option><option value="condenser">Condensador cardioide</option></select></label>
 <div class="ae-placement" title="Arrastra horizontalmente para distancia y verticalmente para centro o borde"><span class="ae-capsule"></span><span class="ae-axis">↑ Arriba · ↓ Abajo<br>← Acercar · Alejar →</span></div>
 <label>Altura en el cono <input type="range" min="-100" max="100" data-m="position"><span></span></label><label>Distancia <input type="range" min="2" max="100" data-m="distance"><span></span></label><label>Ángulo <input type="range" min="0" max="75" data-m="angle"><span></span></label>
@@ -77,10 +77,13 @@ function schedulePreview(){if(playing){clearTimeout(replayTimer);replayTimer=set
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
 async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
- try{const [buf,di]=await Promise.all([getBuffer(8),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
+ const seconds=Number(q('.ae-duration').value),offset=seconds===8?12:0;
+ try{const [buf,di]=await Promise.all([getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(source){source.stop();source.disconnect();}if(stream)stream.disconnect();
  source=audio.createBufferSource();source.buffer=buf;source.loop=true;analyser=audio.createAnalyser();analyser.fftSize=2048;
- stream=audio.createGain();stream.connect(audio.destination);monitor=micChain(audio,source,analyser,mic);analyser.connect(stream);if(drySource){drySource.stop();drySource.disconnect();}drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;drySource.loopStart=12;drySource.loopEnd=20;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);const start=audio.currentTime+.015;drySource.start(start,12);source.start(start);hasPreview=true;status('Toma real en bucle · 8 s');}
+ stream=audio.createGain();stream.gain.value=10**(Number(q('.ae-level').value)/20);
+ const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
+ stream.connect(limiter).connect(audio.destination);monitor=micChain(audio,source,analyser,mic);analyser.connect(stream);if(drySource){drySource.stop();drySource.disconnect();}drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;drySource.loopStart=offset;drySource.loopEnd=offset+seconds;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);const start=audio.currentTime+.015;drySource.start(start,offset);source.start(start);hasPreview=true;status('Toma real en bucle · '+seconds+' s');}
  catch(e){if(generation===request){stopPlayback();throw e;}}
 }
 let originalMic={...micDefaults},loadedMicPreset;
@@ -270,6 +273,8 @@ q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina l
 });
 q('.ae-model').onchange=protect(e=>model(Number(e.target.value)));
 q('.ae-power').onclick=protect(()=>{apply({amp_enabled:!store.params.amp_enabled},'Encendido del amplificador');refreshPower();schedulePreview();});
+q('.ae-level').onchange=()=>{if(stream)stream.gain.setTargetAtTime(10**(Number(q('.ae-level').value)/20),audio.currentTime,.03);};
+q('.ae-duration').onchange=()=>{if(playing)protect(play)();};
 q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.dispatchEvent(new MouseEvent("click",{bubbles:true}));a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
 q('.ae-export').onclick=protect(async()=>{if(exporting||rec)return;exporting=true;q('.ae-export').disabled=true;
