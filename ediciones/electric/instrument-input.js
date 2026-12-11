@@ -4,6 +4,7 @@ const targets={
  acoustic:[[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
  bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
+const teleBridgeToLesPaul=[0,0,0,0,0,0,0,-6];
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
@@ -39,6 +40,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
  box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
+  '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Ajuste experimental para pastilla de puente. Comparado en 45 notas DI reservadas de FlameStudios. Las muestras tienen inicios recortados.</small>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
   '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Pastilla de puente, tocado con dedos. Error espectral en tres notas reservadas: 3,10 → 2,41 dB. Fuente Karoryfer. Referencia Project16.</small>'+
   '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
@@ -139,13 +141,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const next=new URL('./assets/instruments/'+target.value+'.webp',import.meta.url).href;
   if(thumb.src!==next){portrait.hidden=true;thumb.src=next;}
   portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
+  q('.ii-tele-lp').hidden=q('.ii-tele-note').hidden=Number(select.value)!==4;
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
   q('.ii-description').textContent=(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
+  const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
-  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Telecaster de puente hacia Les Paul de puente (FlameStudios).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
@@ -156,6 +160,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  q('.ii-bypass').onclick=useOriginal;
  q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
+ q('.ii-tele-lp').onclick=()=>commit(4,teleBridgeToLesPaul,'Activo · Telecaster de puente hacia Les Paul de puente (FlameStudios).');
  q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');
  async function read(file){
   if(!file||file.size>60*1024*1024)throw Error('Selecciona dos archivos de audio de hasta 60 MB.');
