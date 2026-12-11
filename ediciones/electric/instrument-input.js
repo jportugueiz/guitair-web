@@ -40,7 +40,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
  box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
-  '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Ajuste experimental para pastilla de puente. Comparado en 45 notas DI reservadas de FlameStudios. Mejora el espectro; el ataque, medido con la señal previa a la pulsación, casi no cambia frente a la entrada directa.</small>'+
+  '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Ajuste experimental para pastilla de puente. Comparado en 45 notas DI reservadas de FlameStudios. Mejora el espectro; el ataque, medido con la señal previa a la pulsación, casi no cambia frente a la entrada directa. Una segunda fuente independiente (IDMT, Stratocaster → Les Paul, 42 notas reservadas) confirma la mejora del espectro.</small>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
   '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Pastilla de puente, tocado con dedos. Error espectral en tres notas reservadas: 3,10 → 2,41 dB. Fuente Karoryfer. Referencia Project16.</small>'+
   '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
