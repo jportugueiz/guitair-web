@@ -1,0 +1,2 @@
+Web Audio Modules SDK (MIT) — https://github.com/webaudiomodules/sdk @ d425ee7.
+Copia sin cambios de src/ para alojar plugins WAM 2.0 en GuitAIr Studio.

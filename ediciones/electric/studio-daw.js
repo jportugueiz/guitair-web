@@ -4,6 +4,7 @@
 // (EQ de 4 bandas, compresor), envíos a reverb y delay, master con limitador y medidor LUFS/pico verdadero; exportación
 // de mezcla y stems en WAV con normalización por plataforma. La sesión se guarda sola en este navegador.
 import { listTakes, loadAudio, saveAudio, saveProject, loadProject, channel } from './studio-store.js?v=web-studio-3';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=web-studio-8';
 import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
 installSkin();
 
@@ -38,11 +39,12 @@ function newTrack(name, extra = {}) {
   const i = P.tracks.length;
   return { id: uid(), name, color: COLORS[i % COLORS.length], vol: 0, pan: 0, mute: false, solo: false, arm: false, mon: false, source: 'mic', device: '', inCh: 'mono0',
     eq: { on: false, hp: 20, low: 0, mid: 0, midf: 1000, midq: 1, high: 0 }, comp: { on: false, thr: -18, ratio: 3, att: 10, rel: 150, makeup: 0 },
-    rev: 0, dly: 0, clips: [], ...extra };
+    rev: 0, dly: 0, fx: [], clips: [], ...extra };
 }
 const bufId = b => b.__id || (b.__id = uid());
 function clip(buf, start, extra = {}) { bufId(buf); return { id: uid(), buf, start, offset: 0, dur: buf.duration, gain: 0, fin: 0, fout: 0, name: '', ...extra }; }
-const snapshot = () => P.tracks.map(t => ({ ...t, eq: { ...t.eq }, comp: { ...t.comp }, clips: t.clips.map(c => ({ ...c })) }));
+const fxCopy = l => (l || []).map(f => ({ ...f, p: { ...f.p } }));
+const snapshot = () => P.tracks.map(t => ({ ...t, eq: { ...t.eq }, comp: { ...t.comp }, fx: fxCopy(t.fx), clips: t.clips.map(c => ({ ...c })) }));
 function commit() { UI.undo.push({ tracks: snapshot(), markers: P.markers.map(m => ({ ...m })) }); if (UI.undo.length > 100) UI.undo.shift(); UI.redo = []; dirty(); }
 function restore(s) { P.tracks = s.tracks; P.markers = s.markers; const t = P.tracks.find(x => x.id === UI.sel.track?.id); UI.sel.track = t || null; UI.sel.clip = t?.clips.find(c => c.id === UI.sel.clip?.id) || null; rebuild(); dirty(); }
 function undo() { if (!UI.undo.length) return; UI.redo.push({ tracks: snapshot(), markers: P.markers.map(m => ({ ...m })) }); restore(UI.undo.pop()); status('Deshecho'); }
@@ -59,7 +61,8 @@ function trackChain(ctx, t, G) {
   n.comp = ctx.createDynamicsCompressor(); n.comp.knee.value = 4; n.wet = ctx.createGain(); n.dry = ctx.createGain(); n.makeup = ctx.createGain(); n.sum = ctx.createGain();
   n.pan = ctx.createStereoPanner(); n.fader = ctx.createGain(); n.meter = ctx.createAnalyser(); n.meter.fftSize = 1024;
   n.revS = ctx.createGain(); n.dlyS = ctx.createGain();
-  n.input.connect(n.hp).connect(n.low).connect(n.mid).connect(n.high);
+  n.fxIn = ctx.createGain(); n.input.connect(n.fxIn); n.hp.connect(n.low).connect(n.mid).connect(n.high);
+  n.fx = buildInserts(ctx, t.fx, n.fxIn, n.hp, fxError);
   n.high.connect(n.comp).connect(n.makeup).connect(n.wet).connect(n.sum); n.high.connect(n.dry).connect(n.sum);
   n.sum.connect(n.pan).connect(n.fader); n.fader.connect(G.bus); n.fader.connect(n.meter);
   n.fader.connect(n.revS).connect(G.revIn); n.fader.connect(n.dlyS).connect(G.dlyIn);
@@ -76,13 +79,14 @@ function setTrack(n, t, ctx) {
 function buildGraph(ctx, dest, live) {
   const G = {}; G.bus = ctx.createGain(); G.master = ctx.createGain(); G.lim = ctx.createDynamicsCompressor(); G.limOn = ctx.createGain(); G.limOff = ctx.createGain(); G.out = ctx.createGain();
   G.lim.threshold.value = -1; G.lim.ratio.value = 20; G.lim.attack.value = .001; G.lim.release.value = .08; G.lim.knee.value = 0;
-  G.bus.connect(G.master); G.master.connect(G.lim).connect(G.limOn).connect(G.out); G.master.connect(G.limOff).connect(G.out); G.out.connect(dest);
+  G.mfx = buildInserts(ctx, P.masterFx, G.bus, G.master, fxError); G.master.connect(G.lim).connect(G.limOn).connect(G.out); G.master.connect(G.limOff).connect(G.out); G.out.connect(dest);
   G.revIn = ctx.createGain(); G.conv = ctx.createConvolver(); G.conv.buffer = impulse(ctx, P.revSize || 2.4); G.revRet = ctx.createGain(); G.revIn.connect(G.conv).connect(G.revRet).connect(G.bus);
   G.dlyIn = ctx.createGain(); G.delay = ctx.createDelay(4); G.fb = ctx.createGain(); G.dlyHp = ctx.createBiquadFilter(); G.dlyHp.type = 'highpass'; G.dlyHp.frequency.value = 180; G.dlyRet = ctx.createGain();
   G.dlyIn.connect(G.delay).connect(G.dlyHp).connect(G.dlyRet).connect(G.bus); G.dlyHp.connect(G.fb).connect(G.delay);
   G.revM = ctx.createAnalyser(); G.dlyM = ctx.createAnalyser(); G.revRet.connect(G.revM); G.dlyRet.connect(G.dlyM);
   G.meter = ctx.createAnalyser(); G.meter.fftSize = 2048; G.out.connect(G.meter);
   G.tracks = new Map(P.tracks.map(t => [t.id, trackChain(ctx, t, G)]));
+  G.ready = Promise.all([G.mfx.ready, ...[...G.tracks.values()].map(n => n.fx.ready)]);
   setMaster(G, ctx); return G;
 }
 function setMaster(G, ctx) {
@@ -347,7 +351,8 @@ function strips() {
   const box = $('strips'); box.replaceChildren();
   for (const t of P.tracks) {
     const s = document.createElement('div'); s.className = 'strip' + (UI.sel.track === t ? ' sel' : '');
-    s.innerHTML = `<div class="cap" style="background:${t.color}"></div><div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ</button><button class="${t.comp.on ? 'on' : ''}" data-i="comp">COMP</button></div>`;
+    s.innerHTML = `<div class="cap" style="background:${t.color}"></div><div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ</button><button class="${t.comp.on ? 'on' : ''}" data-i="comp">COMP</button><button class="${t.fx?.some(f => f.on) ? 'on' : ''}" data-fx title="Plugins de la pista">FX${t.fx?.length ? ' ' + t.fx.length : ''}</button></div>`;
+    s.querySelector('[data-fx]').onclick = () => { UI.sel.track = t; UI.sel.clip = null; render(); setTimeout(() => document.querySelector('#inspector .plugins')?.scrollIntoView({ block: 'start' }), 60); };
     s.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { commit(); t[b.dataset.i].on = !t[b.dataset.i].on; UI.sel.track = t; live(t); render(); });
     const k = document.createElement('div'); k.className = 'knobs';
     k.append(knob(t.rev, 0, 1, 'Envío a reverb', v => { t.rev = v; live(t); }, v => 'REV ' + Math.round(v * 100), 28, '#8f7bff', 'black'), knob(t.dly, 0, 1, 'Envío a delay', v => { t.dly = v; live(t); }, v => 'DLY ' + Math.round(v * 100), 28, '#ffd24d', 'black'));
@@ -393,7 +398,7 @@ function drawEq(cv, t) {
 }
 async function inspector() {
   const box = $('inspector'), t = UI.sel.track; box.className = 'inspector insp';
-  if (!t) { box.innerHTML = `<h3>Sesión</h3><p class="hint">Selecciona una pista o un clip para ver sus ajustes.</p><div class="sub">COMPENSACIÓN DE LATENCIA</div>`; box.append(row('Latencia', P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000), 0, 400, 1, ' ms', v => P.latencyMs = v)); box.insertAdjacentHTML('beforeend', '<p class="hint">Se resta al grabar para que lo nuevo quede alineado con lo que escuchabas. Usa auriculares.</p>'); return; }
+  if (!t) { box.innerHTML = `<h3>Sesión</h3><p class="hint">Selecciona una pista o un clip para ver sus ajustes.</p><div class="sub">COMPENSACIÓN DE LATENCIA</div>`; box.append(row('Latencia', P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000), 0, 400, 1, ' ms', v => P.latencyMs = v)); box.insertAdjacentHTML('beforeend', '<p class="hint">Se resta al grabar para que lo nuevo quede alineado con lo que escuchabas. Usa auriculares.</p>'); P.masterFx ??= []; box.insertAdjacentHTML('beforeend', '<div class="sub">MASTER</div>'); pluginRack(box, P.masterFx, () => refxMaster(), 'Master'); return; }
   box.innerHTML = `<h3 style="display:flex;align-items:center;gap:8px"><input type="color" value="${t.color}" style="width:26px;height:22px;border:0;background:none;padding:0">${esc(t.name)}</h3>`;
   box.querySelector('input[type=color]').oninput = e => { t.color = e.target.value; render(); };
   const c = UI.sel.clip;
@@ -419,6 +424,7 @@ async function inspector() {
     setTimeout(() => drawEq(cv, t), 30); });
   fx('Compresor', 'comp', d => { d.append(row('Umbral', t.comp.thr, -50, 0, 1, ' dB', v => { t.comp.thr = v; live(t); }), row('Relación', t.comp.ratio, 1, 20, .5, ':1', v => { t.comp.ratio = v; live(t); }), row('Ataque', t.comp.att, 1, 100, 1, ' ms', v => { t.comp.att = v; live(t); }), row('Liberación', t.comp.rel, 20, 1000, 10, ' ms', v => { t.comp.rel = v; live(t); }), row('Ganancia', t.comp.makeup, 0, 24, .5, ' dB', v => { t.comp.makeup = v; live(t); }));
     const gr = document.createElement('p'); gr.className = 'hint'; d.append(gr); const up = () => { if (!gr.isConnected) return; const n = G?.tracks.get(t.id); gr.textContent = 'Reducción: ' + (n ? n.comp.reduction.toFixed(1) : '0') + ' dB'; setTimeout(up, 120); }; up(); });
+  pluginRack(box, (t.fx ??= []), () => refx(t), t.name);
   box.insertAdjacentHTML('beforeend', '<div class="sub">ENVÍOS</div>');
   box.append(row('Reverb', t.rev, 0, 1, .01, '', v => { t.rev = v; live(t); }), row('Delay', t.dly, 0, 1, .01, '', v => { t.dly = v; live(t); }));
 }
@@ -469,9 +475,10 @@ async function render0(only, a, b) {
   const tail = P.tracks.some(t => t.rev > 0) ? (P.revSize || 2.4) + .5 : P.tracks.some(t => t.dly > 0) ? 3 : .3, fs = ac.sampleRate;
   const off = new OfflineAudioContext(2, Math.ceil((b - a + tail) * fs), fs), G2 = buildGraph(off, off.destination);
   if (only) for (const t of P.tracks) { const n = G2.tracks.get(t.id); n.fader.gain.value = t === only ? db2g(t.vol) : 0; }
-  scheduleClips(off, G2, a, 0, b); return off.startRendering();
+  await G2.ready; scheduleClips(off, G2, a, 0, b); return off.startRendering();
 }
 async function doExport() {
+  await syncWamStates();
   const what = $('x-what').value, bits = +$('x-bits').value, target = $('x-loud').value, tp = +$('x-tp').value;
   const a = $('x-range').value === 'loop' && P.loop ? P.loop.a : 0, b = $('x-range').value === 'loop' && P.loop ? P.loop.b : projectEnd();
   if (b - a <= 0) { status('No hay audio para exportar.'); return; }
@@ -484,6 +491,76 @@ async function doExport() {
   }
   if (what !== 'mix') for (const t of P.tracks) { if (!t.clips.length) continue; status('Exportando pista ' + t.name + '…'); const out = await render0(t, a, b); download(wavOf(out, bits), `${base} - ${t.name.replace(/[^\p{L}\p{N} _.-]/gu, '')}.wav`); await new Promise(r => setTimeout(r, 400)); }
   if (what !== 'mix') status('Pistas exportadas.');
+}
+
+// ---------- plugins ----------
+function fxError(fx, e) { status(`No se pudo cargar «${fx.name || CATALOG[fx.type]?.name || fx.type}»: ${e.message}`); }
+function refx(t) { const n = G?.tracks.get(t.id); if (!n) return; n.fx.dispose(); try { n.fxIn.disconnect(); } catch { } n.fx = buildInserts(ac, t.fx, n.fxIn, n.hp, fxError); n.fx.ready.then(() => meterLoop()); dirty(); strips(); }
+function refxMaster() { if (!G) return; G.mfx.dispose(); try { G.bus.disconnect(); } catch { } G.mfx = buildInserts(ac, P.masterFx, G.bus, G.master, fxError); dirty(); }
+function meterLoop() { }
+function liveNode(fx) { if (!G) return null; if (G.mfx.nodes.has(fx.id)) return G.mfx.nodes.get(fx.id); for (const n of G.tracks.values()) if (n.fx.nodes.has(fx.id)) return n.fx.nodes.get(fx.id); return null; }
+async function syncWamStates() {
+  const all = [...(P.masterFx || []), ...P.tracks.flatMap(t => t.fx || [])].filter(f => f.type === 'wam');
+  for (const f of all) { const n = liveNode(f); if (n?.getState) { const st = await n.getState(); if (st) f.wamState = JSON.parse(JSON.stringify(st)); } }
+}
+function pluginRack(box, list, rewire, owner) {
+  const wrap = document.createElement('div'); wrap.className = 'plugins';
+  wrap.innerHTML = `<div class="sub">PLUGINS · ${esc(owner)}</div>`;
+  list.forEach((fx, i) => {
+    const def = CATALOG[fx.type], d = document.createElement('div'); d.className = 'fx plug' + (fx.on ? '' : ' off');
+    d.innerHTML = `<header><span title="${esc(def?.desc || '')}">${i + 1}. ${esc(fx.name || def?.name || fx.type)}</span><span class="pbtns"><button data-a="up" title="Subir">▲</button><button data-a="dn" title="Bajar">▼</button><button data-a="on" class="${fx.on ? 'on' : ''}">${fx.on ? 'ON' : 'OFF'}</button><button data-a="x" title="Quitar">✕</button></span></header>`;
+    d.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      commit(); const a = b.dataset.a;
+      if (a === 'x') list.splice(i, 1); else if (a === 'on') fx.on = !fx.on; else { const j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; }
+      rewire(); inspector();
+    });
+    const body = document.createElement('div'); body.className = 'pbody'; d.append(body);
+    for (const q of def?.params || []) body.append(paramRow(fx, q));
+    if (fx.type === 'guitair-pedal') { const b = document.createElement('button'); b.className = 'wide'; b.textContent = fx.snapshot ? '⟳ Tomar de nuevo el sonido actual de la pedalera' : '⟳ Tomar el sonido actual de la pedalera'; b.onclick = async () => { const s = await currentPedalboard(); if (!s) { status('Abre el estudio desde la pedalera (o desde la app de escritorio) para tomar su sonido.'); return; } commit(); fx.snapshot = s; rewire(); inspector(); status('Sonido de la pedalera capturado en el plugin.'); }; body.append(b); if (!fx.snapshot) body.insertAdjacentHTML('beforeend', '<p class="hint">Sin sonido tomado: usa la cadena por defecto (amplificador limpio).</p>'); }
+    if (fx.type === 'wam') { body.insertAdjacentHTML('beforeend', `<p class="hint">${esc(fx.url || '')}</p>`); const b = document.createElement('button'); b.className = 'wide'; b.textContent = '▣ Abrir interfaz del plugin'; b.onclick = () => openWamGui(fx); body.append(b); }
+    wrap.append(d);
+  });
+  const add = document.createElement('button'); add.className = 'wide addfx'; add.textContent = list.length >= 8 ? 'Máximo 8 plugins' : '+ Añadir plugin'; add.disabled = list.length >= 8; add.onclick = () => pickPlugin(list, rewire);
+  wrap.append(add); box.append(wrap);
+}
+function paramRow(fx, q) {
+  const v = fx.p[q.k] ?? q.def, upd = val => { fx.p[q.k] = val; const n = liveNode(fx); n?.set({ ...fxDefaults(fx.type), ...fx.p }); dirty(); };
+  if (q.choices === 'bool') { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${esc(q.label)}</span><input type="checkbox" style="justify-self:start" ${v ? 'checked' : ''}>`; l.querySelector('input').onchange = e => upd(e.target.checked ? 1 : 0); return l; }
+  if (q.choices) {
+    const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${esc(q.label)}</span><select style="grid-column:2/4"></select>`; const sel = l.querySelector('select');
+    const fill = opts => { opts.forEach(([id, name]) => sel.append(new Option(name, id))); sel.value = String(v); };
+    if (q.choices === 'amps') ampChoices().then(fill); else fill(q.choices.map((n, i) => [i, n]));
+    sel.onchange = () => upd(+sel.value); return l;
+  }
+  return row(q.label, +(+v).toFixed(3), q.min, q.max, q.step, q.unit, upd);
+}
+async function openWamGui(fx) {
+  const n = liveNode(fx); if (!n?.instance) { status('El plugin aún no está cargado.'); return; }
+  let dlg = document.getElementById('dlg-wam'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlg-wam'; document.body.append(dlg); }
+  dlg.innerHTML = `<form method="dialog" class="dlg wide"><h2>${esc(fx.name || 'Plugin')}</h2><div class="wamgui"></div><div class="dlg-actions"><button class="primary">Cerrar</button></div></form>`;
+  try { const el = await n.instance.createGui(); dlg.querySelector('.wamgui').append(el); dlg.onclose = () => { try { n.instance.destroyGui?.(el); } catch { } syncWamStates().then(() => dirty()); }; dlg.showModal(); }
+  catch (e) { status('Este plugin no tiene interfaz propia: ' + e.message); }
+}
+async function pickPlugin(list, rewire) {
+  let dlg = document.getElementById('dlg-plug'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlg-plug'; document.body.append(dlg); }
+  const cats = {}; for (const [k, d] of Object.entries(CATALOG)) if (k !== 'wam') (cats[d.cat] ??= []).push([k, d]);
+  dlg.innerHTML = `<form method="dialog" class="dlg wide plugpick"><h2>Añadir plugin</h2>
+    ${Object.entries(cats).map(([c, l]) => `<div class="sub">${esc(c.toUpperCase())}</div><div class="pgrid">${l.map(([k, d]) => `<button type="button" data-k="${k}" title="${esc(d.desc || '')}"><b>${esc(d.name)}</b>${d.desc ? `<small>${esc(d.desc)}</small>` : ''}</button>`).join('')}</div>`).join('')}
+    <div class="sub">PLUGINS EXTERNOS · WEB AUDIO MODULES 2.0</div>
+    <p class="hint">Carga cualquier plugin WAM 2.0 por su dirección (index.js), o elige uno de la biblioteca comunitaria de webaudiomodules.com. Los plugins externos se ejecutan en tu navegador y vienen de sus autores.</p>
+    <div class="wamrow"><input id="wam-url" type="url" placeholder="https://…/index.js" spellcheck="false"><button type="button" id="wam-add">Cargar</button><button type="button" id="wam-lib">Biblioteca comunitaria</button></div>
+    <div id="wam-list" class="pgrid"></div>
+    <div class="dlg-actions"><button class="primary">Cerrar</button></div></form>`;
+  const addFx = fx => { commit(); list.push(fx); rewire(); dlg.close(); inspector(); status(`Plugin agregado: ${fx.name || CATALOG[fx.type].name}`); };
+  dlg.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { const fx = newInsert(b.dataset.k); if (fx.type === 'guitair-pedal') fx.snapshot = await currentPedalboard() || undefined; addFx(fx); });
+  const addWam = (url, name) => { try { new URL(url); } catch { status('Escribe una dirección válida que termine en index.js'); return; } addFx(newInsert('wam', { url, name: name || decodeURIComponent(url.split('/').slice(-2, -1)[0] || 'Plugin WAM') })); };
+  dlg.querySelector('#wam-add').onclick = () => addWam(dlg.querySelector('#wam-url').value.trim());
+  dlg.querySelector('#wam-lib').onclick = async () => {
+    const box = dlg.querySelector('#wam-list'); box.innerHTML = '<p class="hint">Cargando biblioteca…</p>';
+    try { const lib = await communityLibrary(); box.innerHTML = ''; for (const p of lib) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<b>${esc(p.name)}</b><small>${esc(p.vendor)}${p.category ? ' · ' + esc(p.category) : ''}</small>`; b.title = p.desc; b.onclick = () => addWam(p.url, p.name); box.append(b); } }
+    catch (e) { box.innerHTML = `<p class="hint">${esc(e.message)} Puedes pegar la dirección del plugin arriba.</p>`; }
+  };
+  dlg.showModal();
 }
 
 // ---------- navegador ----------
@@ -537,6 +614,7 @@ async function importFiles(files) {
 function dirty(now) { clearTimeout(saveTimer); saveTimer = setTimeout(save, now ? 50 : 1500); }
 async function save() {
   try {
+    await syncWamStates();
     const tracks = P.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, buf: undefined, bufId: bufId(c.buf), rate: c.buf.sampleRate, chs: c.buf.numberOfChannels })) }));
     await saveProject({ id: 'current', saved: Date.now(), ...P, tracks });
   } catch (e) { console.warn('guardado', e); }

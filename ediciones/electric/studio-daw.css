@@ -102,3 +102,21 @@ dialog::backdrop{background:#000a}
 .dlg menu{display:flex;justify-content:flex-end;gap:8px;margin:8px 0 0;padding:0}
 .keys{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 18px;font-size:12px}
 kbd{background:#0b0f13;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:1px 5px;font:11px var(--mono)}
+
+/* ---------- plugins ---------- */
+.plugins{margin-top:4px}
+.fx.plug header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fx.plug header>span:first-child{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx.plug.off{opacity:.55}
+.pbtns{display:flex;gap:3px;flex:none}.pbtns button{min-width:24px;padding:2px 5px;font-size:10px}
+.pbtns button.on{background:#1f5d3a;border-color:#39d98a;color:#c9ffe0}
+.pbody{display:grid;gap:2px;padding-top:4px}
+button.wide{width:100%;margin-top:6px;padding:6px 8px;text-align:center}
+button.addfx{border-style:dashed;color:#9fe8ff}
+.plugpick{max-width:860px;width:86vw;max-height:84vh;overflow:auto}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin:6px 0 10px}
+.pgrid button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:8px 10px;min-height:52px}
+.pgrid button small{font-size:10.5px;color:#8ea0ad;line-height:1.3;font-weight:400}
+.wamrow{display:flex;gap:6px}.wamrow input{flex:1;min-width:0;padding:6px 8px;background:#0b0f13;border:1px solid #2b3742;color:#e3eef5;border-radius:5px}
+.wamgui{min-width:420px;min-height:200px;max-width:90vw;max-height:70vh;overflow:auto;background:#0b0e11;border-radius:6px;padding:6px}
+.strip .ins button{font-size:9px!important;padding:2px 1px!important;letter-spacing:0}
