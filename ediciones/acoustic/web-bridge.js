@@ -103,6 +103,41 @@ function stopRecording(bridge){
 export class WebBridge{
   constructor(bootstrap,edition){this.bootstrap=bootstrap;this.edition=edition;this.transition=0;this.web=true;this.renderQueue=Promise.resolve();this.mics=new Map();
     window.addEventListener('guitair-web-metrics',({detail})=>window.dispatchEvent(new CustomEvent('benzai-meters',{detail:{...detail,running:Boolean(window.guitairDesktop?.audio?.running)}})));}
+  async makeAmpPreview(context,params){
+    if(!context.audioWorklet)throw Error('La escucha en vivo necesita AudioWorklet.');
+    this.previewContexts??=new WeakMap();
+    if(!this.previewContexts.has(context)){
+      const loaded=context.audioWorklet.addModule(asset('./worklet.js')).catch(error=>{
+        this.previewContexts.delete(context);
+        throw error;
+      });
+      this.previewContexts.set(context,loaded);
+    }
+    this.module??=bytes(asset('./pedal-dsp.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
+      this.module=null;throw error;
+    });
+    const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);
+    const node=new AudioWorkletNode(context,'pedalera-dsp',{
+      numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
+      processorOptions:{module,channel:0,params:{...params}}
+    });
+    let closed=false,timeout;
+    function close(){
+      if(closed)return;
+      closed=true;node.port.postMessage({type:'stop'});node.disconnect();node.port.close();
+    }
+    try{
+      await new Promise((resolve,reject)=>{
+        timeout=setTimeout(()=>reject(Error('El amplificador en vivo no respondió.')),15000);
+        node.port.onmessage=({data})=>{if(data.type==='ready')resolve();};
+        node.onprocessorerror=()=>reject(Error('No se pudo iniciar el amplificador en vivo.'));
+      });
+    }catch(error){close();throw error;}
+    finally{clearTimeout(timeout);}
+    return {node,close,update(values){
+      if(!closed)node.port.postMessage({type:'params',params:{...values},transitionMs:25});
+    }};
+  }
   storage(){
     const key='guitair-web-'+this.edition+'-estado-082',memory=new Map(),initial=JSON.stringify(this.bootstrap.document);
     const prefix='guitair-desktop-state';

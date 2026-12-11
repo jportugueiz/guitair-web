@@ -14,7 +14,7 @@ guitars.classList.add('console-tab','instrument-gallery-button');
 document.querySelector('.console-tabs').append(opener,guitars);
 const dialog=document.createElement('dialog');dialog.id='amp-editor';dialog.setAttribute('aria-label','Editor de amplificador Benzai');
 dialog.innerHTML=`<header><label>Amplificador <select class="ae-model"></select></label><button type="button" class="ae-instruments">Guitarras</button><button class="ae-play">Escuchar toma real</button><button class="ae-power"></button></header>
-<div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><label>Duración <select class="ae-duration"><option value="60">1 minuto</option><option value="8">8 segundos</option></select></label><label>Volumen de escucha <select class="ae-level"><option value="-6">−6 dB</option><option value="0">0 dB</option><option value="6" selected>+6 dB</option><option value="12">+12 dB</option><option value="18">+18 dB</option></select></label><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
+<div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><label>Duración <select class="ae-duration"><option value="60">1 minuto</option><option value="8">8 segundos</option></select></label><label>Volumen de escucha <select class="ae-level"><option value="-6">−6 dB</option><option value="0">0 dB</option><option value="6">+6 dB</option><option value="12" selected>+12 dB</option><option value="18">+18 dB</option><option value="24">+24 dB</option></select></label><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
 <details class="ae-capture"><summary>Micrófono y toma</summary><div class="ae-mic-body"><label>Micrófono virtual <select data-m="model"><option value="direct">Directo</option><option value="dynamic">Dinámico cardioide</option><option value="ribbon">Cinta bidireccional</option><option value="condenser">Condensador cardioide</option></select></label>
 <div class="ae-placement" title="Arrastra horizontalmente para distancia y verticalmente para centro o borde"><span class="ae-capsule"></span><span class="ae-axis">↑ Arriba · ↓ Abajo<br>← Acercar · Alejar →</span></div>
 <label>Altura en el cono <input type="range" min="-100" max="100" data-m="position"><span></span></label><label>Distancia <input type="range" min="2" max="100" data-m="distance"><span></span></label><label>Ángulo <input type="range" min="0" max="75" data-m="angle"><span></span></label>
@@ -72,19 +72,68 @@ function dimension(){
  stage.style.width=width+'px';stage.style.height=width/aspect+'px';
  canvas.width=Math.round(width*Math.min(2,devicePixelRatio));canvas.height=Math.round(width/aspect*Math.min(2,devicePixelRatio));
 }
-function stopPlayback(){clearTimeout(replayTimer);request++;playing=false;if(drySource){try{drySource.stop();}catch{}drySource.disconnect();drySource=null;}if(source){try{source.stop();}catch{}source.disconnect();source=null;}if(stream){stream.disconnect();stream=null;}q('.ae-play').textContent='Escuchar toma real';if(dialog.open)status('Escucha detenida');}
-function schedulePreview(){if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(()=>protect(play)(),320);}}
+let livePreview=null;
+let previewBus=null,activeVoice=null,previewEpoch=0,previewLength=0;
+function fadeOutVoice(voice,when){
+ if(!voice)return;
+ voice.level.gain.cancelAndHoldAtTime(when);
+ voice.level.gain.linearRampToValueAtTime(0,when+.065);
+ voice.node.stop(when+.07);
+}
+function stopPlayback(){
+ clearTimeout(replayTimer);request++;playing=false;
+ if(activeVoice)fadeOutVoice(activeVoice,audio.currentTime);
+ if(drySource){try{drySource.stop();}catch{}drySource.disconnect();drySource=null;}
+ const oldBus=previewBus,oldStream=stream,oldPreview=livePreview;livePreview=null;
+ if(oldStream)setTimeout(()=>{oldBus?.disconnect();oldStream.disconnect();oldPreview?.close();},160);
+ previewBus=null;stream=null;activeVoice=null;source=null;previewLength=0;
+ q('.ae-play').textContent='Escuchar toma real';if(dialog.open)status('Escucha detenida');
+}
+let refreshing=false,refreshAgain=false;
+async function refreshRenderedTake(){
+ if(refreshing){refreshAgain=true;return;}
+ refreshing=true;
+ try{
+  do{refreshAgain=false;if(playing)await play();}while(refreshAgain&&playing);
+ }finally{refreshing=false;}
+}
+function schedulePreview(){
+ if(bridge.makeAmpPreview){livePreview?.update(store.params);return;}
+ if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(protect(refreshRenderedTake),160);}
+}
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
 async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value),offset=seconds===8?12:0;
- try{const [buf,di]=await Promise.all([getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
- if(source){source.stop();source.disconnect();}if(stream)stream.disconnect();
- source=audio.createBufferSource();source.buffer=buf;source.loop=true;analyser=audio.createAnalyser();analyser.fftSize=2048;
- stream=audio.createGain();stream.gain.value=10**(Number(q('.ae-level').value)/20);
- const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
- stream.connect(limiter).connect(audio.destination);monitor=micChain(audio,source,analyser,mic);analyser.connect(stream);if(drySource){drySource.stop();drySource.disconnect();}drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;drySource.loopStart=offset;drySource.loopEnd=offset+seconds;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);const start=audio.currentTime+.015;drySource.start(start,offset);source.start(start);hasPreview=true;status('Toma real en bucle · '+seconds+' s');}
- catch(e){if(generation===request){stopPlayback();throw e;}}
+ try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
+ if(bridge.makeAmpPreview&&!livePreview){
+  const preview=await bridge.makeAmpPreview(audio,store.params);
+  if(request!==generation||!dialog.open){preview.close();return;}
+  livePreview=preview;livePreview.update(store.params);
+ }
+ if(!previewBus){
+  previewBus=audio.createGain();analyser=audio.createAnalyser();analyser.fftSize=2048;
+  stream=audio.createGain();stream.gain.value=10**(Number(q('.ae-level').value)/20);
+  const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
+  if(livePreview)previewBus.connect(livePreview.node);
+  monitor=micChain(audio,livePreview?.node||previewBus,analyser,mic);analyser.connect(stream).connect(limiter).connect(audio.destination);
+ }
+ const start=audio.currentTime+.025;
+ if(previewLength!==seconds){
+  previewEpoch=start;previewLength=seconds;
+  if(drySource){drySource.stop(start);drySource.onended=()=>{};drySource.disconnect();}
+  drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;
+  drySource.loopStart=offset;drySource.loopEnd=offset+seconds;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;
+  const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);drySource.start(start,offset);
+ }
+ const next=audio.createBufferSource(),level=audio.createGain();
+ next.buffer=livePreview?di:buf;next.loop=true;next.loopStart=livePreview?offset:0;next.loopEnd=next.loopStart+seconds;next.connect(level).connect(previewBus);
+ level.gain.setValueAtTime(0,start);level.gain.linearRampToValueAtTime(1,start+.065);
+ next.onended=()=>{next.disconnect();level.disconnect();};
+ next.start(start,next.loopStart+(start-previewEpoch)%seconds);
+ fadeOutVoice(activeVoice,start);activeVoice={node:next,level};source=next;
+ hasPreview=true;status('Toma real en bucle · '+seconds+' s');}
+ catch(e){if(generation===request){if(!activeVoice)stopPlayback();throw e;}}
 }
 let originalMic={...micDefaults},loadedMicPreset;
 function updateMic(){
