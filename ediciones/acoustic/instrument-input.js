@@ -7,21 +7,27 @@ const targets={
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
-const electricReference={
+const instrumentReference={
+ 13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
+ 12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
+ 11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
  3:'Mástil · circuito Pure Vintage 59 y diferencia puente/mástil de una American Strat 2004 (EGFxSet).',
- 4:'Perfil de diseño. La reedición de referencia lleva Custombucker Alnico 3. Falta DI emparejada.',
+ 4:"Les Paul 1959 n.º 9 0583, puente: 7,60 kΩ en circuito. Modelo eléctrico parcial; inductancia PAF nominal compartida.",
  5:'Puente · circuito nominal desde ProBucker 3 hacia Pure Vintage 52 Tele.',
- 6:'Perfil de diseño. La ES-335 de referencia lleva Custombucker Alnico 3. Falta DI emparejada.'
+ 6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
 };
 const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
- 4:[.4,1.7,2.4,2,1.5,-.6,-2.6,-1.8],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
- 6:[.4,2.1,1.4,.4,1.7,.2,-1.8,-2.1],
- 7:[1.1,2.6,1,-1.7,-.9,.5,1.2,.6],8:[.4,1.6,1.8,1.4,.5,-.4,-1,-.8],
- 9:[1.4,2.1,-.1,-1,.1,1.5,2,1],10:[-.2,.7,1.4,1.5,1.1,.3,-.3,-.5],
- 11:[-.8,-.3,-.8,-.5,.9,1.8,2.4,1.5],
- 12:[1.1,1.8,2.1,1.5,-.2,-1.2,-2,-1],13:[.7,1.4,-.9,-1.9,.3,1.8,1.1,.2],
+ 4:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.7],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
+ 6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
+ 7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
+ 9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-.2,.7,1.4,1.5,1.1,.3,-.3,-.5],
+ 11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
+ 12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
  14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
@@ -103,7 +109,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
-  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -134,7 +140,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
-  q('.ii-description').textContent=(electricReference[select.value]?electricReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  q('.ii-description').textContent=(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
