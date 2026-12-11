@@ -114,9 +114,20 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
  if(!previewBus){
   previewBus=audio.createGain();analyser=audio.createAnalyser();analyser.fftSize=2048;
   stream=audio.createGain();stream.gain.value=10**(Number(q('.ae-level').value)/20);
-  const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
+  const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-4;limiter.knee.value=3;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
+  // Web Audio compressors can overshoot and add makeup gain. Reserve headroom;
+  // the final smooth knee catches only peaks, leaving ordinary samples linear.
+  const headroom=audio.createGain(),ceiling=audio.createWaveShaper();
+  headroom.gain.value=.84/4;
+  const curve=new Float32Array(8193),knee=.78,limit=.93;
+  for(let i=0;i<curve.length;i++){
+   const input=4*(2*i/(curve.length-1)-1),magnitude=Math.abs(input);
+   curve[i]=magnitude<=knee?input:Math.sign(input)*(knee+(limit-knee)*Math.tanh((magnitude-knee)/(limit-knee)));
+  }
+  ceiling.curve=curve;
+  limiter.connect(headroom).connect(ceiling).connect(audio.destination);
   if(livePreview)previewBus.connect(livePreview.node);
-  monitor=micChain(audio,livePreview?.node||previewBus,analyser,mic);analyser.connect(stream).connect(limiter).connect(audio.destination);
+  monitor=micChain(audio,livePreview?.node||previewBus,analyser,mic);analyser.connect(stream).connect(limiter);
  }
  const start=audio.currentTime+.025;
  if(previewLength!==seconds){
