@@ -206,9 +206,17 @@ function attachDial([x,y,r,role]){
  btn.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();protect(()=>change(e.key==='Home'?spec.min:e.key==='End'?spec.max:store.params[key]+steps[e.key]*spec.step))();}};
  stage.append(btn);
 }
+// Starting points for auditioning a different amplifier. Opening an existing preset retains its settings.
+const auditionLevels={
+ electric:{0:[3,-3],3:[2,-7],4:[2,-7],7:[2,-7],16:[3,-3],17:[3.5,-4],18:[4,-6]},
+ bass:{0:[2,-5],11:[2,-3],12:[2,-7],13:[2,-7],15:[2,-6],22:[2,-4],23:[2,-6],24:[2.5,-6],25:[2,-6]}
+};
 async function model(id,change=true){
  if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
- if(change)apply({amp_type:id,amp_enabled:true},'Abrir '+names[ids.indexOf(id)]);
+ if(change&&id!==store.params.amp_type){
+  const [gain,level]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
+  apply({amp_type:id,amp_enabled:true,amp_gain:gain,amp_level_db:level},'Abrir '+names[ids.indexOf(id)]);
+ }
  type=id;for(const button of cards.children)button.setAttribute('aria-pressed',String(Number(button.dataset.ampId)===id));q('.ae-title').textContent=currentName().replace(/^Benzai /i,'');q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
  pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
  const mount=stage.parentElement;
