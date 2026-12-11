@@ -1,4 +1,4 @@
-import {mountInputInstrument} from './instrument-input.js?v=instrument-study-5';
+import {mountInputInstrument} from './instrument-input.js?v=instrument-study-6';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js';
