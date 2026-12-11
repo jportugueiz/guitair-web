@@ -4,6 +4,8 @@
 // (EQ de 4 bandas, compresor), envíos a reverb y delay, master con limitador y medidor LUFS/pico verdadero; exportación
 // de mezcla y stems en WAV con normalización por plataforma. La sesión se guarda sola en este navegador.
 import { listTakes, loadAudio, saveAudio, saveProject, loadProject, channel } from './studio-store.js?v=web-studio-3';
+import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
+installSkin();
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -327,14 +329,17 @@ function laneMouse(t, cv) {
 }
 
 // ---------- mezclador ----------
-function knob(value, min, max, label, set, fmt) {
+function knob(value, min, max, label, set, fmt, size = 34, accent = '#3fd0ff', style = 'alu') {
   const w = document.createElement('div'); w.style.textAlign = 'center';
-  const k = document.createElement('div'); k.className = 'knob'; k.title = label; const i = document.createElement('i'); k.append(i);
+  const L = knobLayers(size, accent, style), k = document.createElement('div'); k.className = 'hwknob'; k.title = label + ' · arrastra; doble clic para restablecer; Mayús para ajuste fino';
+  k.style.width = k.style.height = size + 'px'; k.style.margin = '0 auto';
+  const base = new Image(), cap = new Image(), gloss = new Image(); base.src = L.base; cap.src = L.cap; gloss.src = L.gloss; k.append(base, cap, gloss);
   const l = document.createElement('div'); l.className = 'knob-l';
-  const show = v => { i.style.transform = `rotate(${-135 + 270 * (v - min) / (max - min)}deg)`; l.textContent = fmt ? fmt(v) : label; };
+  const show = v => { cap.style.transform = `rotate(${-135 + 270 * (v - min) / (max - min)}deg)`; l.textContent = fmt ? fmt(v) : label; };
   show(value);
-  k.onmousedown = e => { const y0 = e.clientY, v0 = value; const mv = ev => { value = clamp(v0 + (y0 - ev.clientY) * (max - min) / (ev.shiftKey ? 600 : 150), min, max); show(value); set(value); }; const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); dirty(); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); };
+  k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = value; k.onpointermove = ev => { value = clamp(v0 + (y0 - ev.clientY) * (max - min) / (ev.shiftKey ? 600 : 150), min, max); show(value); set(value); }; k.onpointerup = () => { k.onpointermove = null; dirty(); }; };
   k.ondblclick = () => { value = (min < 0 && max > 0) ? 0 : min; show(value); set(value); };
+  k.onwheel = e => { e.preventDefault(); value = clamp(value - Math.sign(e.deltaY) * (max - min) / 50, min, max); show(value); set(value); dirty(); };
   w.append(k, l); return w;
 }
 function fader(value, min, max, set) { const f = document.createElement('input'); f.type = 'range'; f.className = 'fader'; f.min = min; f.max = max; f.step = .1; f.value = value; f.oninput = () => set(+f.value); f.ondblclick = () => { f.value = 0; set(0); }; return f; }
@@ -342,11 +347,11 @@ function strips() {
   const box = $('strips'); box.replaceChildren();
   for (const t of P.tracks) {
     const s = document.createElement('div'); s.className = 'strip' + (UI.sel.track === t ? ' sel' : '');
-    s.innerHTML = `<div class="cap" style="background:${t.color}"></div><div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ 4 bandas</button><button class="${t.comp.on ? 'on' : ''}" data-i="comp">Compresor</button></div>`;
+    s.innerHTML = `<div class="cap" style="background:${t.color}"></div><div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ</button><button class="${t.comp.on ? 'on' : ''}" data-i="comp">COMP</button></div>`;
     s.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { commit(); t[b.dataset.i].on = !t[b.dataset.i].on; UI.sel.track = t; live(t); render(); });
     const k = document.createElement('div'); k.className = 'knobs';
-    k.append(knob(t.rev, 0, 1, 'REV', v => { t.rev = v; live(t); }, v => 'R ' + Math.round(v * 100)), knob(t.dly, 0, 1, 'DLY', v => { t.dly = v; live(t); }, v => 'D ' + Math.round(v * 100)), knob(t.pan, -1, 1, 'PAN', v => { t.pan = v; live(t); }, v => Math.abs(v) < .01 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 100)));
-    s.append(k);
+    k.append(knob(t.rev, 0, 1, 'Envío a reverb', v => { t.rev = v; live(t); }, v => 'REV ' + Math.round(v * 100), 28, '#8f7bff', 'black'), knob(t.dly, 0, 1, 'Envío a delay', v => { t.dly = v; live(t); }, v => 'DLY ' + Math.round(v * 100), 28, '#ffd24d', 'black'));
+    s.append(k, knob(t.pan, -1, 1, 'Paneo', v => { t.pan = v; live(t); }, v => Math.abs(v) < .01 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 100), 34, t.color));
     const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db';
     const fd = fader(t.vol, -60, 12, v => { t.vol = Math.round(v * 10) / 10; db.textContent = (t.vol > 0 ? '+' : '') + t.vol.toFixed(1); live(t); });
     const vm = document.createElement('div'); vm.className = 'vm'; vm.innerHTML = `<i class="v" data-meter="${t.id}"></i>`;
@@ -547,7 +552,7 @@ function wire() {
   on('add-track', addTrack); on('help', () => $('dlg-help').showModal());
   on('export', () => { $('x-info').textContent = `Sesión: ${hms(projectEnd()).slice(0, 8)} · ${ac.sampleRate / 1000} kHz · ${P.tracks.length} pistas${P.loop ? ' · ciclo ' + bbt(P.loop.a) + ' → ' + bbt(P.loop.b) : ''}`; $('dlg-export').showModal(); });
   $('dlg-export').addEventListener('close', () => { if ($('dlg-export').returnValue === 'ok') doExport().catch(e => status('Error al exportar: ' + e.message)); });
-  on('console-toggle', () => { const hidden = getComputedStyle(document.documentElement).getPropertyValue('--console').trim() === '22px'; document.documentElement.style.setProperty('--console', hidden ? '285px' : '22px'); $('console-toggle').textContent = hidden ? '▾' : '▴'; render(); });
+  on('console-toggle', () => { const hidden = getComputedStyle(document.documentElement).getPropertyValue('--console').trim() === '22px'; document.documentElement.style.setProperty('--console', hidden ? '330px' : '22px'); $('console-toggle').textContent = hidden ? '▾' : '▴'; render(); });
   $('proj-name').onblur = () => { P.name = $('proj-name').textContent.trim() || 'Proyecto sin título'; dirty(); };
   document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.btabs button').forEach(x => x.classList.toggle('on', x === b)); for (const k of ['takes', 'markers', 'files']) $('b-' + k).hidden = k !== b.dataset.b; });
   $('import').onchange = e => importFiles([...e.target.files]);
