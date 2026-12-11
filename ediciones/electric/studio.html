@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuitAIr Studio</title>
+<link rel="stylesheet" href="./studio-daw.css?v=web-studio-2">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>GuitAIr</b> STUDIO</div>
+  <div class="transport">
+    <button id="t-home" title="Al inicio · Inicio">⏮</button>
+    <button id="t-play" class="play" title="Reproducir / pausa · Espacio">▶</button>
+    <button id="t-stop" title="Detener">■</button>
+    <button id="t-loop" title="Repetir la selección de tiempo · L">⟳</button>
+    <span id="t-time" class="time">00:00.0</span>
+  </div>
+  <div class="edit">
+    <button id="e-split" title="Dividir el clip en el cursor · S">✂ Dividir</button>
+    <button id="e-del" title="Borrar clip seleccionado · Supr">🗑 Borrar</button>
+    <button id="e-dup" title="Duplicar clip · D">⧉ Duplicar</button>
+    <button id="e-fin" title="Fundido de entrada">◢ Entrada</button>
+    <button id="e-fout" title="Fundido de salida">◣ Salida</button>
+    <button id="e-norm" title="Normalizar el clip">⇧ Normalizar</button>
+    <button id="e-undo" title="Deshacer · Ctrl+Z">↶</button>
+    <button id="e-redo" title="Rehacer · Ctrl+Y">↷</button>
+  </div>
+  <div class="right">
+    <button id="z-out" title="Alejar">−</button><button id="z-in" title="Acercar">+</button>
+    <label class="filebtn">＋ Importar audio<input id="import" type="file" accept="audio/*" multiple hidden></label>
+    <button id="export" class="primary">⬇ Exportar mezcla WAV</button>
+  </div>
+</header>
+<div class="main">
+  <aside class="takes"><h2>TOMAS GRABADAS</h2><div id="takes"></div><p class="hint">Haz clic en una toma para agregar sus pistas al proyecto.</p></aside>
+  <section class="arranger">
+    <div class="ruler-row"><div class="head-spacer">PISTAS</div><canvas id="ruler" height="28"></canvas></div>
+    <div id="lanes" class="lanes"></div>
+    <div id="empty" class="empty">Elige una toma a la izquierda o importa un archivo de audio para empezar.</div>
+  </section>
+  <aside class="inspector" id="inspector"><h2>EFECTOS DE LA PISTA</h2><p class="hint">Selecciona una pista.</p></aside>
+</div>
+<footer class="master"><span>MASTER</span><label>Volumen <input id="m-vol" type="range" min="-24" max="6" step="0.5" value="0"><output id="m-vol-o">0 dB</output></label><label><input id="m-lim" type="checkbox" checked> Limitador</label><div class="mmeter"><i id="m-meter"></i></div><span id="status" class="status"></span></footer>
+<script type="module" src="./studio-daw.js?v=web-studio-2"></script>
+</body>
+</html>
