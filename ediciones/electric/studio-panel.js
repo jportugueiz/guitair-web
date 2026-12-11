@@ -1,6 +1,6 @@
 // GuitAIr Studio web · graba en el navegador, sin pérdidas: el sonido GuitAIr (WAV estéreo 24 bit) y la guitarra seca (WAV mono 24 bit).
 // Marcas de canción y momentos, varias tomas, informe post-show. Nada se sube a internet: todo queda en este equipo.
-import { saveTake, listTakes, loadAudio, deleteTake, channel } from './studio-store.js?v=web-studio-2';
+import { saveTake, listTakes, loadAudio, deleteTake, channel } from './studio-store.js?v=web-studio-3';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clock = s => { s = Math.max(0, Number(s) || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
 const db = v => v > 0 ? 20 * Math.log10(v) : -Infinity;
@@ -52,7 +52,7 @@ export function mountStudio({ store, audio, notify }) {
   bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 18px;border-radius:999px;background:#2a0c10;border:2px solid #ff3b4e;box-shadow:0 10px 40px #000a;color:#fff;font:600 16px system-ui';
   bar.innerHTML = '<span style="width:12px;height:12px;border-radius:50%;background:#ff3b4e;box-shadow:0 0 12px #ff3b4e"></span><span>GRABANDO</span><strong id="studio-bar-time" style="font:700 20px ui-monospace,monospace;min-width:5ch">00:00</strong><button type="button" id="studio-bar-mark" style="padding:8px 12px;border-radius:999px;border:1px solid #ff9aa4;background:transparent;color:#fff;font:600 14px system-ui;cursor:pointer">★ MARCAR</button><button type="button" id="studio-bar-stop" style="padding:10px 18px;border-radius:999px;border:0;background:#ff3b4e;color:#fff;font:800 16px system-ui;cursor:pointer">■ DETENER</button>';
   document.body.append(bar);
-  const openStudio = id => { const w = window.open(new URL('./studio.html?v=web-studio-2' + (id ? '&take=' + encodeURIComponent(id) : ''), import.meta.url), 'guitair-studio', 'popup,width=1500,height=920'); if (!w) notify?.('El navegador bloqueó la ventana: permite ventanas emergentes para este sitio.', 'error'); else w.focus(); };
+  const openStudio = id => { const w = window.open(new URL('./studio.html?v=web-studio-3' + (id ? '&take=' + encodeURIComponent(id) : ''), import.meta.url), 'guitair-studio', 'popup,width=1500,height=920'); if (!w) notify?.('El navegador bloqueó la ventana: permite ventanas emergentes para este sitio.', 'error'); else w.focus(); };
 
   const quick = document.createElement('button'); quick.type = 'button'; quick.id = 'studio-quick'; quick.className = 'studio-quick'; quick.title = 'Grabar show completo · G';
   quick.innerHTML = '<span class="studio-rec-dot"></span><span id="studio-quick-text">GRABAR</span>';
@@ -76,7 +76,7 @@ export function mountStudio({ store, audio, notify }) {
   async function start() {
     const ctx = audio?.context, out = audio?.ampOutput || audio?.node;
     if (!ctx || !audio.running || !out) { notify?.('Primero pulsa «Iniciar audio».', 'error'); return; }
-    if (audio.__studioModule !== ctx) { await ctx.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-2', import.meta.url)); audio.__studioModule = ctx; }
+    if (audio.__studioModule !== ctx) { await ctx.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-3', import.meta.url)); audio.__studioModule = ctx; }
     const node = new AudioWorkletNode(ctx, 'guitair-studio-recorder', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
     out.connect(node, 0, 0);
     if (audio.source) audio.source.connect(node, 0, 1);
@@ -153,7 +153,7 @@ export function mountStudio({ store, audio, notify }) {
   window.guitairStudioTap = async cb => {
     const ctx = audio?.context, out = audio?.ampOutput || audio?.node;
     if (!ctx || !audio.running || !out) return null;
-    if (audio.__studioModule !== ctx) { await ctx.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-2', import.meta.url)); audio.__studioModule = ctx; }
+    if (audio.__studioModule !== ctx) { await ctx.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-3', import.meta.url)); audio.__studioModule = ctx; }
     const node = new AudioWorkletNode(ctx, 'guitair-studio-recorder', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
     out.connect(node, 0, 0);
     node.port.onmessage = e => { if (e.data.l) cb(e.data.l, e.data.r); };

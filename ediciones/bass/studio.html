@@ -4,44 +4,76 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GuitAIr Studio</title>
-<link rel="stylesheet" href="./studio-daw.css?v=web-studio-2">
+<link rel="stylesheet" href="./studio-daw.css?v=web-studio-3">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><b>GuitAIr</b> STUDIO</div>
-  <div class="transport">
-    <button id="t-home" title="Al inicio · Inicio">⏮</button>
-    <button id="t-play" class="play" title="Reproducir / pausa · Espacio">▶</button>
+<header class="bar">
+  <div class="logo"><b>GuitAIr</b><span>STUDIO</span></div>
+  <div class="tools" role="toolbar" aria-label="Herramientas de edición">
+    <button id="e-undo" title="Deshacer · Ctrl+Z">↶</button><button id="e-redo" title="Rehacer · Ctrl+Shift+Z">↷</button>
+    <i class="sep"></i>
+    <button id="e-split" title="Dividir en el cursor · S">Dividir</button><button id="e-dup" title="Duplicar · Ctrl+D">Duplicar</button><button id="e-del" title="Borrar · Supr">Borrar</button>
+    <button id="e-fin" title="Fundido de entrada · F">Fade in</button><button id="e-fout" title="Fundido de salida · Mayús+F">Fade out</button><button id="e-norm" title="Normalizar clip · N">Normalizar</button>
+    <i class="sep"></i>
+    <button id="snap" class="tog on" title="Ajustar a la cuadrícula · G">Grid</button>
+    <select id="grid" title="Valor de cuadrícula"><option value="1">1 compás</option><option value="0.25" selected>1/4</option><option value="0.125">1/8</option><option value="0.0625">1/16</option></select>
+  </div>
+  <div class="transport" role="toolbar" aria-label="Transporte">
+    <button id="t-home" title="Inicio · Inicio / Enter">⏮</button>
     <button id="t-stop" title="Detener">■</button>
-    <button id="t-loop" title="Repetir la selección de tiempo · L">⟳</button>
-    <span id="t-time" class="time">00:00.0</span>
+    <button id="t-play" class="play" title="Reproducir / pausa · Espacio">▶</button>
+    <button id="t-rec" class="rec" title="Grabar · R">●</button>
+    <button id="t-loop" class="tog" title="Ciclo · L">⟳</button>
+    <button id="t-punch" class="tog" title="Punch: graba solo dentro del ciclo">PUNCH</button>
   </div>
-  <div class="edit">
-    <button id="e-split" title="Dividir el clip en el cursor · S">✂ Dividir</button>
-    <button id="e-del" title="Borrar clip seleccionado · Supr">🗑 Borrar</button>
-    <button id="e-dup" title="Duplicar clip · D">⧉ Duplicar</button>
-    <button id="e-fin" title="Fundido de entrada">◢ Entrada</button>
-    <button id="e-fout" title="Fundido de salida">◣ Salida</button>
-    <button id="e-norm" title="Normalizar el clip">⇧ Normalizar</button>
-    <button id="e-undo" title="Deshacer · Ctrl+Z">↶</button>
-    <button id="e-redo" title="Rehacer · Ctrl+Y">↷</button>
+  <div class="lcd" title="Posición">
+    <div><b id="lcd-bars">1.1.000</b><small>COMPÁS</small></div>
+    <div><b id="lcd-time">00:00.000</b><small>TIEMPO</small></div>
+    <div><input id="bpm" type="number" min="30" max="300" step="0.1" value="120" aria-label="Tempo"><small>BPM</small></div>
+    <div><select id="sig" aria-label="Compás"><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option><option>5/4</option></select><small>MÉTRICA</small></div>
   </div>
-  <div class="right">
-    <button id="z-out" title="Alejar">−</button><button id="z-in" title="Acercar">+</button>
-    <label class="filebtn">＋ Importar audio<input id="import" type="file" accept="audio/*" multiple hidden></label>
-    <button id="export" class="primary">⬇ Exportar mezcla WAV</button>
+  <div class="transport">
+    <button id="t-click" class="tog" title="Metrónomo · C">CLICK</button>
+    <button id="t-count" class="tog on" title="Cuenta previa de 1 compás">PRE 1</button>
+  </div>
+  <div class="right"><button id="export" class="primary">Exportar</button>
+    <button id="z-fit" title="Ver todo · Z">⤢</button><button id="z-out" title="Alejar · −">−</button><button id="z-in" title="Acercar · +">+</button>
+    <button id="help" title="Atajos · ?">?</button>
   </div>
 </header>
-<div class="main">
-  <aside class="takes"><h2>TOMAS GRABADAS</h2><div id="takes"></div><p class="hint">Haz clic en una toma para agregar sus pistas al proyecto.</p></aside>
-  <section class="arranger">
-    <div class="ruler-row"><div class="head-spacer">PISTAS</div><canvas id="ruler" height="28"></canvas></div>
-    <div id="lanes" class="lanes"></div>
-    <div id="empty" class="empty">Elige una toma a la izquierda o importa un archivo de audio para empezar.</div>
+<div class="work">
+  <aside class="browser">
+    <nav class="btabs"><button data-b="takes" class="on">Tomas</button><button data-b="markers">Marcadores</button><button data-b="files">Archivos</button></nav>
+    <div id="b-takes" class="bpanel"></div>
+    <div id="b-markers" class="bpanel" hidden></div>
+    <div id="b-files" class="bpanel" hidden><label class="drop">Arrastra audio aquí o <u>elige archivos</u><input id="import" type="file" accept="audio/*" multiple hidden></label><p class="hint">WAV, AIFF, MP3, FLAC, OGG o M4A. Cada archivo entra como una pista nueva en el cursor.</p></div>
+  </aside>
+  <section class="arrange" id="arrange">
+    <div class="ruler-row"><div class="corner"><button id="add-track" title="Nueva pista · Ctrl+T">+ Pista</button><span id="proj-name" contenteditable="true" spellcheck="false">Proyecto sin título</span></div><canvas id="ruler" height="34"></canvas></div>
+    <div id="lanes"></div>
+    <div id="cursor"></div>
+    <div id="empty" class="empty"><h3>Tu sesión está vacía</h3><p>Elige una toma a la izquierda, arrastra audio, o pulsa <b>+ Pista</b>, arma ● y graba.</p></div>
   </section>
-  <aside class="inspector" id="inspector"><h2>EFECTOS DE LA PISTA</h2><p class="hint">Selecciona una pista.</p></aside>
+  <aside class="inspector" id="inspector"></aside>
 </div>
-<footer class="master"><span>MASTER</span><label>Volumen <input id="m-vol" type="range" min="-24" max="6" step="0.5" value="0"><output id="m-vol-o">0 dB</output></label><label><input id="m-lim" type="checkbox" checked> Limitador</label><div class="mmeter"><i id="m-meter"></i></div><span id="status" class="status"></span></footer>
-<script type="module" src="./studio-daw.js?v=web-studio-2"></script>
+<section class="console" id="console">
+  <div class="console-head"><span>MEZCLADOR</span><button id="console-toggle" title="Mostrar / ocultar mezclador · X">▾</button></div>
+  <div class="strips" id="strips"></div>
+</section>
+<footer class="status"><span id="status">Listo</span><span id="rate"></span></footer>
+<dialog id="dlg-export"><form method="dialog" class="dlg">
+  <h2>Exportar</h2>
+  <label>Qué exportar<select id="x-what"><option value="mix">Mezcla estéreo (master)</option><option value="stems">Pistas por separado (stems)</option><option value="both">Mezcla y pistas</option></select></label>
+  <label>Rango<select id="x-range"><option value="all">Toda la sesión</option><option value="loop">Solo el ciclo</option></select></label>
+  <label>Formato<select id="x-bits"><option value="24">WAV 24 bit</option><option value="16">WAV 16 bit (con dither)</option><option value="32">WAV 32 bit flotante</option></select></label>
+  <label>Sonoridad final<select id="x-loud"><option value="">Sin normalizar</option><option value="-14" selected>−14 LUFS · Spotify, YouTube, TIDAL, Amazon</option><option value="-16">−16 LUFS · Apple Music</option><option value="-23">−23 LUFS · TV / EBU R128</option></select></label>
+  <label>Techo de pico verdadero<select id="x-tp"><option value="-1" selected>−1,0 dBTP</option><option value="-0.3">−0,3 dBTP</option><option value="-2">−2,0 dBTP</option></select></label>
+  <p class="hint" id="x-info"></p>
+  <menu><button value="cancel">Cancelar</button><button id="x-go" value="ok" class="primary">Exportar</button></menu>
+</form></dialog>
+<dialog id="dlg-help"><form method="dialog" class="dlg wide"><h2>Atajos de teclado</h2>
+  <div class="keys"><span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>R</kbd> grabar</span><span><kbd>Enter</kbd> al inicio</span><span><kbd>L</kbd> ciclo</span><span><kbd>C</kbd> metrónomo</span><span><kbd>S</kbd> dividir</span><span><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicar</span><span><kbd>Supr</kbd> borrar</span><span><kbd>F</kbd> / <kbd>Mayús</kbd>+<kbd>F</kbd> fundidos</span><span><kbd>N</kbd> normalizar</span><span><kbd>M</kbd> marcador</span><span><kbd>G</kbd> cuadrícula</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Ctrl</kbd>+<kbd>T</kbd> pista nueva</span><span><kbd>X</kbd> mezclador</span><span><kbd>Z</kbd> ver todo</span><span><kbd>+</kbd>/<kbd>−</kbd> zoom</span><span><kbd>Alt</kbd>+arrastrar: sin cuadrícula</span><span><kbd>Mayús</kbd>+arrastrar en la regla: ciclo</span></div>
+  <menu><button value="ok" class="primary">Entendido</button></menu></form></dialog>
+<script type="module" src="./studio-daw.js?v=web-studio-3"></script>
 </body>
 </html>
