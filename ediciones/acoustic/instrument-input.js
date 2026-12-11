@@ -10,6 +10,7 @@ const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 const instrumentReference={
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
+ 10:"D-18 · base tonal compartida con la D-28. La comparación entre dos D-18 de 1936 y una D-28 de 1935 favoreció retirar la ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
@@ -25,7 +26,7 @@ const voicings={
  4:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.7],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
- 9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-.2,.7,1.4,1.5,1.1,.3,-.3,-.5],
+ 9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
  11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
  14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
