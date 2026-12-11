@@ -7,9 +7,16 @@ const targets={
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
+const electricReference={
+ 2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
+ 3:'Mástil · circuito Pure Vintage 59 y diferencia puente/mástil de una American Strat 2004 (EGFxSet).',
+ 4:'Perfil de diseño. La reedición de referencia lleva Custombucker Alnico 3. Falta DI emparejada.',
+ 5:'Puente · circuito nominal desde ProBucker 3 hacia Pure Vintage 52 Tele.',
+ 6:'Perfil de diseño. La ES-335 de referencia lleva Custombucker Alnico 3. Falta DI emparejada.'
+};
 const voicings={
- 2:[-2,-1.5,-.8,-1,1.4,2.5,2,.5],3:[-2.2,-1.5,-1.8,-2.1,.2,1.8,3.7,1.2],
- 4:[.4,1.7,2.4,2,1.5,-.6,-2.6,-1.8],5:[-2.5,-2,-1,-.8,.7,3.3,2.8,.3],
+ 2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
+ 4:[.4,1.7,2.4,2,1.5,-.6,-2.6,-1.8],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
  6:[.4,2.1,1.4,.4,1.7,.2,-1.8,-2.1],
  7:[1.1,2.6,1,-1.7,-.9,.5,1.2,.6],8:[.4,1.6,1.8,1.4,.5,-.4,-1,-.8],
  9:[1.4,2.1,-.1,-1,.1,1.5,2,1],10:[-.2,.7,1.4,1.5,1.1,.3,-.3,-.5],
@@ -127,7 +134,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
-  q('.ii-description').textContent='Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  q('.ii-description').textContent=(electricReference[select.value]?electricReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
