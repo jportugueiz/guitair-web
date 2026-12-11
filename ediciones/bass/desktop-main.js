@@ -5,7 +5,7 @@ import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js';
 import { PedalAudio } from './desktop-audio.js';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
-import { createHardwareControls, formatHardwareValue } from './hardware.js?v=0.3.0';
+import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js';
 import { mountDemo } from './demo.js';
@@ -18,7 +18,7 @@ import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=web-studio-5';
+import { mountStudio } from './studio-panel.js?v=web-studio-6';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];

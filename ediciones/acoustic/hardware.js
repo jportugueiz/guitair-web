@@ -1,4 +1,5 @@
-// Touch/mouse digital point faders over native ranges; no rotary controls.
+// Perillas de hardware sobre rangos nativos: se giran arrastrando arriba/abajo.
+import { knobLayers } from './studio-skin.js?v=web-studio-5';
 // The StateStore remains authoritative: one `change` transaction per gesture.
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
@@ -17,17 +18,40 @@ function quantize(range, value) {
   return Number(clamp(minimum + Math.round((value - minimum) / step) * step, minimum, maximum).toFixed(10));
 }
 
+function ensureKnobStyle(document) {
+  if (document.getElementById('hw-knob-style')) return;
+  const style = document.createElement('style'); style.id = 'hw-knob-style';
+  style.textContent = `.point-fader--knob{background:radial-gradient(ellipse at 50% 40%,#ffffff0d,#0000 70%)!important;border-color:transparent!important;box-shadow:none!important}
+.point-fader--knob>.point-fader-ruler,.point-fader--knob>.point-fader-track,.point-fader--knob>.point-fader-target{display:none!important}
+.hw-rot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;--hw-angle:0deg;--hw-fill:0deg}
+.hw-rot img{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.hw-rot .hw-cap{transform:rotate(var(--hw-angle));transition:transform 40ms linear}
+.hw-arc{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(from 225deg,var(--hw-accent) var(--hw-fill),#ffffff14 var(--hw-fill) 270deg,transparent 270deg);mask:radial-gradient(closest-side,transparent 86%,#000 88% 97%,transparent 99%);-webkit-mask:radial-gradient(closest-side,transparent 86%,#000 88% 97%,transparent 99%);filter:drop-shadow(0 0 3px var(--hw-accent))}
+.point-fader--knob.is-sliding .hw-arc{filter:drop-shadow(0 0 6px var(--hw-accent))}
+.point-fader--knob.is-disabled .hw-rot{filter:grayscale(1)}
+.point-fader--knob:focus-within{outline:none!important}.point-fader--knob:focus-within .hw-arc{filter:drop-shadow(0 0 6px var(--hw-accent)) brightness(1.25)}`;
+  document.head.append(style);
+}
+
 function attachPointFader(range, spec) {
   const document = range.ownerDocument, quick = range.closest('.quick-parameter');
   const dial = document.createElement('div');
   dial.className = `point-fader${quick ? ' point-fader--compact' : ''}`;
   dial.innerHTML = '<span class="point-fader-ruler" aria-hidden="true"></span><span class="point-fader-track" aria-hidden="true"><span class="point-fader-fill"></span></span><span class="point-fader-target" aria-hidden="true"><span class="point-fader-glow"></span><span class="point-fader-core"></span></span>';
 
+  dial.classList.add('point-fader--knob');
+  const accent = (getComputedStyle(document.body).getPropertyValue('--accent') || '').trim() || '#3fd0ff';
+  const size = quick ? 58 : 66, layers = knobLayers(size, accent, 'black');
+  const rot = document.createElement('span'); rot.className = 'hw-rot'; rot.setAttribute('aria-hidden', 'true');
+  rot.style.width = rot.style.height = size + 'px';
+  rot.innerHTML = `<i class="hw-arc"></i><img src="${layers.base}" alt=""><img class="hw-cap" src="${layers.cap}" alt=""><img src="${layers.gloss}" alt="">`;
+  rot.style.setProperty('--hw-accent', accent);
+  dial.append(rot); ensureKnobStyle(document);
   range.parentNode.insertBefore(dial, range);
   dial.append(range);
   range.classList.add('point-fader-input');
   range.setAttribute('aria-orientation', 'vertical');
-  range.setAttribute('title', 'Toma el punto y desliza arriba o abajo · Mouse o dedo · Shift: precisión · Doble clic: valor inicial');
+  range.setAttribute('title', 'Gira la perilla arrastrando arriba o abajo · Mouse o dedo · Shift: precisión · Doble clic: valor inicial');
   const row = range.closest('.parameter-row');
   row?.classList.add('has-point-fader');
   let gesture = null;
@@ -37,6 +61,8 @@ function attachPointFader(range, spec) {
     dial.style.setProperty('--point-position', `${(1-amount)*100}%`);
     dial.style.setProperty('--point-ratio', String(1-amount));
     dial.style.setProperty('--point-fill', `${amount*100}%`);
+    rot.style.setProperty('--hw-angle', `${-135 + 270 * amount}deg`);
+    rot.style.setProperty('--hw-fill', `${270 * amount}deg`);
     dial.classList.toggle('is-disabled', range.disabled);
     dial.classList.toggle('is-zero', Number(range.value) === 0);
     const text = formatHardwareValue(key, range.value, spec);
@@ -73,7 +99,7 @@ function attachPointFader(range, spec) {
     if (range.disabled) { cancel(); return; }
     event.preventDefault();
     const delta = gesture.y - event.clientY;
-    const travel = Math.max(1, dial.getBoundingClientRect().height - 48);
+    const travel = 160;
     const sensitivity = (Number(range.max) - Number(range.min)) / travel * (event.shiftKey ? .1 : 1);
     gesture.x = event.clientX; gesture.y = event.clientY;
     gesture.raw = clamp(gesture.raw + delta * sensitivity, Number(range.min), Number(range.max));
