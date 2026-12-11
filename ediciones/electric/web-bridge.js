@@ -68,6 +68,7 @@ async function startRecording(bridge){
   const audio=window.guitairDesktop?.audio;
   if(!audio?.running||!audio.node)throw Error('Inicia el audio de la pedalera.');
   if(bridge.take)throw Error('Ya hay una grabación activa.');
+  const output=audio.ampOutput||audio.node;
   const ctx=audio.context,tap=ctx.createScriptProcessor(4096,2,2),chunks=[];
   // The live WebAssembly node already feeds the speakers. This tap only collects its PCM output.
   let started,timer;
@@ -79,12 +80,12 @@ async function startRecording(bridge){
     chunks.push([inputBuffer.getChannelData(0).slice(),inputBuffer.getChannelData(1).slice()]);
     started();
   };
-  bridge.take={chunks,rate:ctx.sampleRate,tap,node:audio.node};
+  bridge.take={chunks,rate:ctx.sampleRate,tap,node:output,micApplied:Boolean(audio.ampOutput)};
   try{
-    audio.node.connect(tap);tap.connect(ctx.destination);await ready;
+    output.connect(tap);tap.connect(ctx.destination);await ready;
   }catch(error){
     bridge.take=null;tap.onaudioprocess=null;
-    try{audio.node.disconnect(tap);}catch{}
+    try{output.disconnect(tap);}catch{}
     tap.disconnect();throw error;
   }finally{clearTimeout(timer);}
   return {running:true};
@@ -96,7 +97,7 @@ function stopRecording(bridge){
   bridge.take=null;take.tap.onaudioprocess=null;
   try{take.node.disconnect(take.tap);}catch{}
   take.tap.disconnect();
-  return temporaryUrl(wave(take.chunks,take.rate));
+  return {...temporaryUrl(wave(take.chunks,take.rate)),micApplied:take.micApplied};
 }
 
 export class WebBridge{

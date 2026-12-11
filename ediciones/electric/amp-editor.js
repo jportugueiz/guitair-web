@@ -1,7 +1,7 @@
 import {mountInputInstrument} from './instrument-input.js';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
-import {profiles,micChain,printMic,micDefaults} from './amp-editor-mic.js';
+import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
@@ -81,7 +81,9 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
  stream=audio.createGain();stream.connect(audio.destination);monitor=micChain(audio,source,analyser,mic);analyser.connect(stream);if(drySource){drySource.stop();drySource.disconnect();}drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;drySource.loopStart=12;drySource.loopEnd=20;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);const start=audio.currentTime+.015;drySource.start(start,12);source.start(start);hasPreview=true;status('Toma real en bucle · 8 s');}
  catch(e){if(generation===request){stopPlayback();throw e;}}
 }
+let originalMic={...micDefaults},loadedMicPreset;
 function updateMic(){
+ api.audio.setAmpMic?.(mic);
  for(const el of dialog.querySelectorAll('[data-m]')){const key=el.dataset.m;el.value=mic[key];if(key!=='model'){el.disabled=mic.model==='direct';el.nextElementSibling.textContent=mic[key]+({position:' %',distance:' cm',angle:'°'}[key]);}}
  const position=q('.ae-placement');position.hidden=mic.model==='direct';
  const capsule=q('.ae-capsule');
@@ -93,10 +95,10 @@ function updateMic(){
  if(playing&&monitor)monitor(mic);
 }
 const placement=q('.ae-placement');
-function place(e){const r=placement.getBoundingClientRect();mic.position=Math.round(Math.max(-100,Math.min(100,(50-(e.clientY-r.top)/r.height*100)/.22)));mic.distance=Math.round(Math.max(2,Math.min(100,2+((e.clientX-r.left)/r.width*100-31)/.31)));updateMic();}
+function place(e){++micGeneration;const r=placement.getBoundingClientRect();mic.position=Math.round(Math.max(-100,Math.min(100,(50-(e.clientY-r.top)/r.height*100)/.22)));mic.distance=Math.round(Math.max(2,Math.min(100,2+((e.clientX-r.left)/r.width*100-31)/.31)));updateMic();}
 placement.onpointerdown=e=>{placement.setPointerCapture(e.pointerId);place(e);};
 placement.onpointermove=e=>{if(placement.hasPointerCapture(e.pointerId))place(e);};
-for(const el of dialog.querySelectorAll('[data-m]'))el.oninput=()=>{mic[el.dataset.m]=el.dataset.m==='model'?el.value:Number(el.value);updateMic();};
+for(const el of dialog.querySelectorAll('[data-m]'))el.oninput=()=>{++micGeneration;mic[el.dataset.m]=el.dataset.m==='model'?el.value:Number(el.value);updateMic();};
 function fmt(v,s){return Number(v.toFixed(3))+(s.unit?' '+s.unit:'');}
 const gestures=new Map(), angles=new Map();
 function attachDial([x,y,r,role]){
@@ -230,15 +232,30 @@ async function open(wanted){
   wanted=await chooseReplacement();if(wanted===null)return;
  }
  if(dialog.open){if(ids.includes(wanted)&&type!==wanted)await model(wanted);return;}original={...store.params};touched=new Set();initialPreset=store.currentPreset;
- mic={...micDefaults};updateMic();status('Arrastra verticalmente · Shift para ajuste fino · Flechas para un paso');q('output').textContent='';
+ originalMic={...(api.audio.ampMic||micDefaults)};mic={...originalMic};updateMic();status('Arrastra verticalmente · Shift para ajuste fino · Flechas para un paso');q('output').textContent='';
  q('.ae-preset').value=initialPreset?.name||'';dialog.showModal();
  const selected=ids.includes(wanted)?wanted:store.params.amp_type;
  await model(selected,selected!==store.params.amp_type);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
  const gen=++micGeneration;
  if(initialPreset)try{const data=await bridge.call('amp_preset_mic',{id:initialPreset.id,version:initialPreset.version});if(data&&gen===micGeneration&&dialog.open){mic=data;updateMic();}}catch(e){status(e.message);}
 }
+// A preset selected from the pedalboard must restore the live microphone even with the editor closed.
+if(api.audio.setAmpMic){
+ const loadLivePreset=async()=>{
+  const preset=store.currentPreset;
+  const key=JSON.stringify([preset?.id,preset?.version]);
+  if(dialog.open||loadedMicPreset===key)return;
+  loadedMicPreset=key;
+  const generation=++micGeneration;
+  const saved=preset?await bridge.call('amp_preset_mic',{id:preset.id,version:preset.version}):null;
+  if(!dialog.open&&micGeneration===generation){mic={...micDefaults,...saved};updateMic();}
+ };
+ store.subscribe(()=>loadLivePreset().catch(e=>status(e.message)));
+ loadLivePreset().catch(e=>status(e.message));
+}
 function close(){finder.close();++micGeneration;++imageGeneration;stopPlayback();cancelAnimationFrame(frame);dialog.close();}
 function cancel(){if(rec||exporting){status('Termina la toma antes de cerrar.');return;}
+ if(api.audio.setAmpMic){mic={...originalMic};updateMic();}
  const rollback={};for(const k of touched)rollback[k]=original[k];if(Object.keys(rollback).length)store.apply(rollback,'Cancelar ajuste del amplificador');close();}
 q('.ae-cancel').onclick=protect(cancel);dialog.addEventListener('cancel',e=>{if(e.target!==dialog)return;e.preventDefault();protect(cancel)();});
 q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina la toma antes de guardar.');
@@ -246,6 +263,7 @@ q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina l
  const existing=initialPreset?.origin==='user'&&initialPreset.name===name?initialPreset.id:null;
  const preset=store.savePreset(name,initialPreset?.hierarchy||null,{presetId:existing});
  await bridge.call('amp_preset_mic',{id:preset.id,version:preset.version,mic});
+ loadedMicPreset=JSON.stringify([preset.id,preset.version]);
  close();
 });
 q('.ae-model').onchange=protect(e=>model(Number(e.target.value)));
@@ -261,7 +279,7 @@ q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
  if(!rec){if(!lastNative.running||performance.now()-nativeTick>800)throw Error('Inicia primero el audio en la pedalera para grabar su salida.');
  await ensureAudio();await bridge.call('record_start');rec=true;q('.ae-rec').textContent='Terminar y exportar';status('Grabando la salida de la pedalera…');return;}
  const file=await bridge.call('record_stop');rec=false;q('.ae-rec').textContent='Grabar salida en vivo';
- const buf=await audio.decodeAudioData(await (await fetch(file.url)).arrayBuffer());download(await printMic(buf,mic),currentName()+'-toma.wav');status('Toma preparada.');
+ const buf=await audio.decodeAudioData(await (await fetch(file.url)).arrayBuffer());download(file.micApplied?wavBlob(buf):await printMic(buf,mic),currentName()+'-toma.wav');status('Toma preparada.');
 });
 const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
  edition,store,apply:(changes,label)=>{apply(changes,label);schedulePreview();}

@@ -5,6 +5,19 @@ const targets={
  bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
+// Starting voicings, expressed in dB at the eight instrument-filter centres.
+// These are design choices; the separately labelled source-pair measurements remain available.
+const voicings={
+ 2:[-2,-1.5,-.8,-1,1.4,2.5,2,.5],3:[-2.2,-1.5,-1.8,-2.1,.2,1.8,3.7,1.2],
+ 4:[.4,1.7,2.4,2,1.5,-.6,-2.6,-1.8],5:[-2.5,-2,-1,-.8,.7,3.3,2.8,.3],
+ 6:[.4,2.1,1.4,.4,1.7,.2,-1.8,-2.1],
+ 7:[1.1,2.6,1,-1.7,-.9,.5,1.2,.6],8:[.4,1.6,1.8,1.4,.5,-.4,-1,-.8],
+ 9:[1.4,2.1,-.1,-1,.1,1.5,2,1],10:[-.2,.7,1.4,1.5,1.1,.3,-.3,-.5],
+ 11:[-.8,-.3,-.8,-.5,.9,1.8,2.4,1.5],
+ 12:[1.1,1.8,2.1,1.5,-.2,-1.2,-2,-1],13:[.7,1.4,-.9,-1.9,.3,1.8,1.1,.2],
+ 14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
+ 16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
+};
 export function mountInputInstrument(anchor,{edition,store,apply}){
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
@@ -30,6 +43,14 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const signal=document.createElement('p');signal.setAttribute('role','status');
  const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar emulación';
  let previousProfile=null;
+ const remembered=new Map();
+ function isDesignVoice(voice){
+  return voicings[voice]?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
+ }
+ function rememberActive(){
+  const voice=Number(store.params.instrument_voice);
+  if(voice)remembered.set(voice===1?2:voice,{voice,gains:centers.map(f=>store.params['instrument_'+f+'_db'])});
+ }
  const resume=document.createElement('button');resume.type='button';resume.hidden=true;
  resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
  gallery.append(signal,direct,resume,setup);
@@ -43,6 +64,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   box.open=true;box.scrollIntoView({block:'center'});
  };
  function useOriginal(){
+  rememberActive();
   const voice=Number(store.params.instrument_voice);
   if(voice)previousProfile={voice,gains:centers.map(f=>store.params['instrument_'+f+'_db'])};
   return commit(0,previousProfile?.gains,'Entrada directa');
@@ -58,6 +80,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const caption=document.createElement('span');caption.textContent=label;
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
+   rememberActive();
+   const profile=remembered.get(id)||{voice:id,gains:voicings[id]};
+   if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
    if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
    choose.textContent=label;gallery.close();
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
@@ -70,7 +95,8 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const active=voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===voice)?.[1];
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
-  signal.textContent=voice===0?'Señal original · emulación desactivada':'Emulación activa · '+(active||voice);
+  const isVoicing=isDesignVoice(voice);
+  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -105,7 +131,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
-  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?'Activo · calibración de usuario para '+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};

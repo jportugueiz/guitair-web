@@ -130,7 +130,8 @@ export class PedalAudio {
       this.demoMode = Boolean(demoBuffer);
       if (demoBuffer) { this.source.buffer = demoBuffer; this.source.loop = true; this.source.loopStart = Math.max(0, Math.min(demoBuffer.duration || 0, Number(options.demoLoopStart) || 0)); }
       this.inputChannel = channel;
-      this.sourceGain=context.createGain();this.source.connect(this.sourceGain).connect(node).connect(context.destination);
+      this.sourceGain=context.createGain();this.source.connect(this.sourceGain).connect(node);
+      this.connectOutput(node,context);
       for (const track of stream?.getAudioTracks() || []) track.addEventListener('ended', () => {
         if (!this.stopping && this.epoch === epoch) this.fail('La entrada de audio se desconectó.');
       });
@@ -161,6 +162,8 @@ export class PedalAudio {
       throw new Error(message, { cause: error });
     } finally { this.starting = false; }
   }
+
+  connectOutput(node,context){node.connect(context.destination);}
 
   async stop() {
     for(const p of this.loopRequests.values()){clearTimeout(p.timer);p.reject(new Error('El audio se detuvo durante la transferencia.'));}this.loopRequests.clear();
