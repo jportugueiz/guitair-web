@@ -18,7 +18,7 @@ import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=web-studio-6';
+import { mountStudio } from './studio-panel.js?v=web-studio-7';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
