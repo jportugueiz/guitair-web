@@ -340,3 +340,16 @@ input[type=checkbox]:not(#param-master_eq31_enabled):checked{border-color:#75e8e
 .led-eq--compact .led-eq-labels .freq{font-size:44px!important;letter-spacing:0;fill:#9dceda}
 /* Use the entire EQ8 editor width and maintain readable axis text. */
 body.section-focus #graphic-eq-panel .led-eq-labels text{font-size:20px!important}body.section-focus #graphic-eq-panel .led-eq-cursor text{font-size:16px!important}
+
+/* Let the playing surface grow when its controls exceed the viewport. */
+body.guitair-live { height: auto; overflow-y: auto; }
+body.guitair-live .app-shell {
+  height: auto !important; min-height: 100dvh;
+  grid-template-rows: auto auto auto minmax(min-content, 1fr) auto !important;
+  overflow: visible !important;
+}
+body.guitair-live .workspace { overflow: visible !important; }
+body.guitair-live .main-stage, body.guitair-live .effect-chain,
+body.guitair-live .effect-card[data-pedal] { height: auto !important; }
+body.guitair-live .effect-card[data-pedal] { min-height: max-content !important; }
+body.guitair-live #live-dock { position: static !important; height: auto !important; overflow: visible; }
