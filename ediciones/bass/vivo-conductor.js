@@ -7,8 +7,8 @@
 // Política de seguridad (INFORME autopilot §3.5): sin confianza no hay cambio; +3 dB como máximo de
 // golpe; rampa ≥ 600 ms en subidas; perdido = mantener escena; la mano del músico siempre gana.
 
-import { safeTransition, sameParams, sectionRanges } from './vivo-map.js?v=vivo-2';
-import { STATES } from './vivo-follower.js?v=vivo-2';
+import { safeTransition, sameParams, sectionRanges } from './vivo-map.js?v=vivo-3';
+import { STATES } from './vivo-follower.js?v=vivo-3';
 
 export class Conductor {
   constructor(map, follower, { targets, initial, clean, manual, ambiguous = 'esperado', leadBeats = 0.5, autoAllowed = true, backBars = 2 } = {}) {

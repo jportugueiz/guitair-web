@@ -2,7 +2,7 @@
 // Carga una partitura de referencia (Guitar Pro, MusicXML o MIDI), elige una grabación de la pedalera (escritorio: MIX + DI) y pide al
 // escritorio que verifique la DI contra la partitura. Rojo = error con evidencia clara; amarillo = dudoso (no cuenta);
 // verde = bien. Desde la tarjeta se practican los compases con más errores al 70 % con el click del estudio.
-import { desktopToken } from './studio-vst3.js?v=studio-pro-6';
+import { desktopToken } from './studio-vst3.js?v=studio-pro-7';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KIND_ICON = { 'nota equivocada': '≠', 'nota faltante': '∅', 'nota sobrante': '+', atrasada: '→', adelantada: '←', dudosa: '?' };

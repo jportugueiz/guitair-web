@@ -38,7 +38,7 @@ const voicings={
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=web-studio-22',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=web-studio-23',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';

@@ -6,12 +6,12 @@
 export class WebAdapter {
   constructor({ onMetrics, onStatus }) { this.onMetrics = onMetrics; this.onStatus = onStatus; this.kind = 'web'; }
   async start({ worker, params, inputId = '', channel = 0, demoUrl = null } = {}) {
-    const { PedalAudio } = await import('./audio.js?v=web-studio-22');
+    const { PedalAudio } = await import('./audio.js?v=web-studio-23');
     this.audio = new PedalAudio({ onMetrics: m => this.onMetrics?.(m), onStatus: s => this.onStatus?.(s) });
     this.audio.params = { ...params };
     await this.audio.start({ inputId, channel, demoUrl });
     const ctx = this.audio.context;
-    await ctx.audioWorklet.addModule(new URL('./vivo-tap.js?v=vivo-2', import.meta.url));
+    await ctx.audioWorklet.addModule(new URL('./vivo-tap.js?v=vivo-3', import.meta.url));
     this.tap = new AudioWorkletNode(ctx, 'guitair-vivo-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: { channel: channel === 2 ? 0 : channel } });
     this.mute = ctx.createGain(); this.mute.gain.value = 0;
     (this.audio.sourceGain || this.audio.source).connect(this.tap); this.tap.connect(this.mute).connect(ctx.destination);

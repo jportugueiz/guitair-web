@@ -1,12 +1,12 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-22';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=web-studio-22';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-23';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=web-studio-23';
 import {mountToneFinder} from './tone-finder.js?v=tone-3';
 import {layouts,assets} from './amp-editor-layouts.js';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-22',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-23',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';

@@ -4,8 +4,8 @@
 // Seguridad (igual que BENZAI): AInstein PROPONE con su motivo medido → el usuario PRUEBA (escucha antes/después) y
 // APRUEBA o DESCARTA → AInstein VERIFICA midiendo el render del programa completo. Cada aprobación es un paso de Ctrl+Z.
 import * as C from './studio-ainstein-core.js?v=ainstein-1';
-import { saveAudio } from './studio-store.js?v=studio-pro-6';
-import { eqDefaults, compDefaults, formatDb } from './studio-benzai.js?v=studio-pro-6';
+import { saveAudio } from './studio-store.js?v=studio-pro-7';
+import { eqDefaults, compDefaults, formatDb } from './studio-benzai.js?v=studio-pro-7';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = v => Number.isFinite(v) ? v.toFixed(1).replace('.', ',').replace('-', '−') : '—';

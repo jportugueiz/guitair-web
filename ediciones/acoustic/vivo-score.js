@@ -311,7 +311,7 @@ export async function parseScore(bytes, filename = '') {
   const gpSig = String.fromCharCode(...u8.subarray(1, 19));
   if (GP_EXTENSIONS.includes(ext) || head === 'BCFZ' || head === 'BCFS' || gpSig === 'FICHIER GUITAR PRO' || gpSig === 'FICHIER GUITARE PR') {
     if (head.startsWith('PK') && !GP_EXTENSIONS.includes(ext)) { /* zip sin extensión GP: se prueba como .mxl abajo */ }
-    else { const { parseGuitarPro } = await import('./vivo-gp.js?v=vivo-2'); return finish(await parseGuitarPro(u8, stem)); }
+    else { const { parseGuitarPro } = await import('./vivo-gp.js?v=vivo-3'); return finish(await parseGuitarPro(u8, stem)); }
   }
   if (head.startsWith('PK')) {
     const z = await unzipBytes(u8); let path = null;

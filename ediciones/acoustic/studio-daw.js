@@ -5,16 +5,16 @@
 // tira de canal del motor BENZAI AUDIO (EQ SVF + compresor con sidechain, WASM), envíos pre/post, grupos y VCA; master
 // con limitador de pico verdadero BENZAI, medición EBU R128 completa, espectro, goniómetro, correlación y referencia A/B
 // con volumen igualado; exportación WAV/BWF, FLAC y MP3 de mezcla, stems y regiones. La sesión se guarda sola.
-import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-6';
-import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-6';
-import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-6';
-import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-6';
-import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-6';
-import * as A from './studio-auto.js?v=studio-pro-6';
-import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-6';
-import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-6';
-import { createAnalysis } from './studio-analysis.js?v=studio-pro-6';
-import { initPractice } from './studio-practice.js?v=studio-pro-6';
+import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-7';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-7';
+import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-7';
+import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-7';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-7';
+import * as A from './studio-auto.js?v=studio-pro-7';
+import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-7';
+import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-7';
+import { createAnalysis } from './studio-analysis.js?v=studio-pro-7';
+import { initPractice } from './studio-practice.js?v=studio-pro-7';
 import { initAInstein } from './studio-ainstein.js?v=ainstein-1';
 installSkin();
 
@@ -147,7 +147,7 @@ function setMaster(G, ctx) {
 async function ensureLoudness() {
   if (!ac.audioWorklet) return; const g = G;
   try {
-    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-6', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
+    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-7', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
     if (g && !g.loud) { g.out.connect(UI.loudNode); g.loud = UI.loudNode; }
   } catch (e) { console.warn(e); }
 }

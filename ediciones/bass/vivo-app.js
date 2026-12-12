@@ -1,10 +1,10 @@
 // GuitAIr · Modo Vivo · página de directo (tablet) + editor del mapa + setlist.
 // Carga solo lo necesario para tocar: motor de audio, Worker del seguidor y esta pantalla (no el Estudio).
-import { parseScore, guessPart } from './vivo-score.js?v=vivo-2';
-import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-2';
-import { buildReference } from './vivo-follower.js?v=vivo-2';
-import { createReader } from './vivo-reader.js?v=vivo-2';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-2';
+import { parseScore, guessPart } from './vivo-score.js?v=vivo-3';
+import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-3';
+import { buildReference } from './vivo-follower.js?v=vivo-3';
+import { createReader } from './vivo-reader.js?v=vivo-3';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-3';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
@@ -188,7 +188,7 @@ function onMetrics(m) {
 async function startAudio(demo) {
   $('start-err').textContent = '';
   try {
-    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-2', import.meta.url), { type: 'module' });
+    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-3', import.meta.url), { type: 'module' });
     worker.onmessage = onWorker; worker.onerror = e => { window.vivoWorkerError = e.message; };
     adapter = desktop ? new NativeAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) }) : new WebAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) });
     const demoName = (params.get('demoaudio') || '').replace(/[^a-z0-9-]/g, '') || (edition === 'bass' ? 'demo-cancion-bajo' : 'demo-cancion');

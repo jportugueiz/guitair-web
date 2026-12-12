@@ -6,7 +6,7 @@
 // Devuelve el modelo común de vivo-score.js: notas en negras con altura SONORA, cuerda (1 = la más aguda)
 // y traste, repeticiones/casillas/D.C./D.S./Coda/Fine desplegadas, marcas de sección y mapa de tempo.
 
-import { parseXml, unzipBytes, ScoreError } from './vivo-score.js?v=vivo-2';
+import { parseXml, unzipBytes, ScoreError } from './vivo-score.js?v=vivo-3';
 
 const MAX_BYTES = 20 * 1024 * 1024, MAX_NOTES = 60000, MAX_ORDER = 20000;
 const TARGETS = ['Coda', 'DoubleCoda', 'Segno', 'SegnoSegno', 'Fine'];
