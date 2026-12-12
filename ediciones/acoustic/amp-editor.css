@@ -119,3 +119,20 @@
 #amp-editor .ae-mini-knob.ae-turning{box-shadow:0 0 0 2px #e0b25a}
 #amp-editor .ae-sw-knob output{font-variant-numeric:tabular-nums;color:#e0b25a;font-weight:700;font-size:12.5px}
 #amp-editor .ae-sw-idle{opacity:.55}
+
+/* Formato del ampli: foto al doble de tamaño y, debajo, el panel de control a la mitad */
+#amp-editor .ae-full-cabinet{height:clamp(240px,62dvh,750px)}
+@media(max-width:760px){#amp-editor .ae-full-cabinet{height:clamp(250px,48dvh,430px)}}
+#amp-editor .ae-panel{position:relative;flex:none;box-sizing:border-box;width:clamp(min(100%,380px),47%,680px);margin:clamp(10px,2vh,22px) auto 4px;padding:0;user-select:none;-webkit-user-select:none}
+#amp-editor .ae-panel[hidden]{display:none}
+#amp-editor .ae-panel>img{display:block;width:100%;height:100%;border-radius:4px;box-shadow:0 10px 24px #000a;pointer-events:none}
+#amp-editor .ae-pk{position:absolute;padding:0;border:0;border-radius:50%;background:transparent;cursor:ns-resize;touch-action:none}
+#amp-editor .ae-pk-cap{position:absolute;inset:0;border-radius:50%;background-repeat:no-repeat;transform:rotate(var(--turn,0deg));will-change:transform}
+#amp-editor .ae-pk:hover,#amp-editor .ae-pk:focus-visible{outline:2px solid #b5f5ff;outline-offset:2px}
+#amp-editor .ae-pk.ae-turning{outline:1px solid #87e9ff;outline-offset:2px;box-shadow:0 0 10px #3ec7f244}
+#amp-editor .ae-pk-tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);z-index:2;padding:3px 7px;border:1px solid #34494f;border-radius:4px;background:#080e11f2;color:#94e5f4;font:12px/1.3 monospace;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
+#amp-editor .ae-pk:hover .ae-pk-tip,#amp-editor .ae-pk:focus-visible .ae-pk-tip,#amp-editor .ae-pk.ae-turning .ae-pk-tip{opacity:1}
+#amp-editor .ae-pk-off{cursor:not-allowed}#amp-editor .ae-pk-off .ae-pk-tip{white-space:normal;width:max-content;max-width:220px;color:#e0b25a}
+/* En los combos con tira de mandos (AC30, Bassman, Compact 60, AC-60) el panel nuevo sustituye a esa tira */
+#amp-editor .ae-with-deck .ae-stage{display:none}
+#amp-editor .ae-strip{position:sticky;top:0;align-self:start;max-height:calc(100dvh - 195px)}

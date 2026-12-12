@@ -2,11 +2,12 @@ import {mountInputInstrument} from './instrument-input.js?v=web-studio-24';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
+import {mountAmpPanel} from './amp-editor-panel.js?v=web-studio-26';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-26',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -25,6 +26,8 @@ document.body.append(dialog);
 const q=s=>dialog.querySelector(s),canvas=q('canvas'),ctx=canvas.getContext('2d'),stage=q('.ae-stage'),status=t=>q('.ae-status').textContent=t;
 // Interruptores y perillas propios del ampli (Bright, canal, reverb y vibrato del Twin; canales del Bassman).
 const switches=mountAmpSwitches(q('.ae-bay'),{store,catalog,status,apply:(changes,label)=>{apply(changes,label);schedulePreview();},onRelayout:()=>relayoutDials()});
+// Panel de control grande bajo la foto: sus perillas mueven los mismos parámetros que las de la foto.
+const panel=mountAmpPanel(q('.ae-mount'),{store,param,set:setParam,status,show:t=>q('output').textContent=t});
 for(const [id,profile] of Object.entries(profiles))q('[data-m=model]').add(new Option(profile.name,id));
 const choices=catalog.specs.amp_type,edition=bridge.bootstrap.instrument.id;
 const sourceIds=choices.choice_ids||[0,1,2,...({electric:[26,27],bass:[28],acoustic:[29]}[edition])];
@@ -67,13 +70,17 @@ function param(role){
  if(!catalog.specs[key])throw Error('El motor no expone el control '+key+' de '+currentName());
  return {label,key,on,spec:catalog.specs[key]};
 }
+function setParam({key,on,label,spec},v){
+ v=Number(Math.max(spec.min,Math.min(spec.max,spec.min+Math.round((v-spec.min)/spec.step)*spec.step)).toFixed(4));
+ if(store.params[key]!==v){apply({...on&&{[on]:true},[key]:v},label);schedulePreview();}
+}
 function apply(changes,label){if(store.concert)throw Error('Sal del modo concierto para ajustar el amplificador.');
  for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);}
 function protect(fn){return async (...args)=>{try{await fn(...args);}catch(e){status(e.message||String(e));}};}
 function currentName(){return names[ids.indexOf(type)];}
 function refreshPower(){q('.ae-power').textContent=store.params.amp_enabled?'Amplificador encendido':'Amplificador apagado';q('.ae-power').setAttribute('aria-pressed',String(store.params.amp_enabled));}
 function dimension(){
- const width=Math.max(240,Math.min(q('.ae-mount').clientWidth-16,(innerHeight*.66)*aspect));
+ const width=Math.max(240,Math.min(q('.ae-mount').clientWidth-16,(innerHeight*.66)*aspect*2,(q('.ae-workbench').clientHeight||innerHeight)*.9*aspect));
  stage.style.width=width+'px';stage.style.height=width/aspect+'px';
  canvas.width=Math.round(width*Math.min(2,devicePixelRatio));canvas.height=Math.round(width/aspect*Math.min(2,devicePixelRatio));
 }
@@ -233,9 +240,9 @@ async function model(id,change=true){
  }
  const g=++imageGeneration;stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());
  if(assets[id]){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
- dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);switches.show(id);schedulePreview();
+ dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);panel.show(id,import.meta.url);switches.show(id);schedulePreview();
 }
-function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);}
+function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);panel.show(type,import.meta.url);}
 function rowsGeneric(){return [[78,112,16,'gain'],[180,112,16,'character'],[282,112,16,'master']];}
 function drawMeter(x,y,w,h,value,color){
  ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,Math.min(3,h/3));ctx.clip();
