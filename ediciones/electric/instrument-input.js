@@ -5,6 +5,10 @@ const targets={
  bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
 const teleBridgeToLesPaul=[0,0,0,0,0,0,0,-6];
+// Voices 17–32 are the physical-circuit versions of 1–16 (pickup R, L and pots, from the
+// ProBucker 3 reference source) with the eight peaks as residual. Calibrations stay on 1–16.
+const physical={3:19,5:21};
+const plain=voice=>voice>16?voice-16:voice;
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
@@ -17,14 +21,14 @@ const instrumentReference={
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
- 3:'Mástil · circuito Pure Vintage 59 y diferencia puente/mástil de una American Strat 2004 (EGFxSet).',
- 4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque.",
- 5:'Puente · circuito nominal desde ProBucker 3 hacia Pure Vintage 52 Tele.',
+ 3:'Mástil · circuito completo de la pastilla (Fender Pure Vintage 59: 5,8 kΩ y 2,2 H; potes de 250 kΩ) desde ProBucker 3. Contrastado con DI reales de IDMT (Stratocaster de mástil frente a humbucker y Les Paul, notas reservadas): error espectral sistemático 3,9–4,6 → 2,8–2,9 dB.',
+ 4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque. Pensado para fuentes de bobina simple: desde un humbucker (IDMT, Aristides → Les Paul) no mejora la entrada directa (2,3 → 2,7 dB).",
+ 5:'Puente · circuito completo de la pastilla (Fender Pure Vintage 52: 6,6 kΩ y 3,8 H; potes de 250 kΩ) desde ProBucker 3. Una fuente: FlameStudios, Les Paul de puente → Telecaster de puente, notas reservadas: 3,0 → 2,8 dB.',
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
 };
 const voicings={
- 2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
- 4:[0,0,0,0,0,0,0,-6],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
+ 2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
+ 4:[0,0,0,0,0,0,0,-6],5:[0,0,0,0,0,0,0,0],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
@@ -61,11 +65,13 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  let previousProfile=null;
  const remembered=new Map();
  function isDesignVoice(voice){
-  return voicings[voice]?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
+  const id=plain(voice);
+  if(physical[id]&&voice!==physical[id])return false;
+  return voicings[id]?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
  }
  function rememberActive(){
   const voice=Number(store.params.instrument_voice);
-  if(voice)remembered.set(voice===1?2:voice,{voice,gains:centers.map(f=>store.params['instrument_'+f+'_db'])});
+  if(voice)remembered.set(plain(voice)===1?2:plain(voice),{voice,gains:centers.map(f=>store.params['instrument_'+f+'_db'])});
  }
  const resume=document.createElement('button');resume.type='button';resume.hidden=true;
  resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
@@ -97,7 +103,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
-   const profile=remembered.get(id)||{voice:id,gains:voicings[id]};
+   const profile=remembered.get(id)||{voice:physical[id]||id,gains:voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
    if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
    choose.textContent=label;gallery.close();
@@ -108,11 +114,11 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   syncActiveTarget();
   for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===select.value));
   const voice=Number(store.params.instrument_voice);
-  const active=voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===voice)?.[1];
+  const active=plain(voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(voice))?.[1];
   resume.hidden=voice!==0||!previousProfile;
-  if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
+  if(previousProfile)resume.textContent='Reactivar '+(plain(previousProfile.voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(previousProfile.voice))?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
-  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[plain(voice)]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -146,10 +152,10 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
   q('.ii-description').textContent=(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
-  const current=targets[edition].find(([id])=>id===active);
+  const current=targets[edition].find(([id])=>id===plain(active));
   const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
-  status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+  status(plain(active)===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
@@ -188,7 +194,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const voice=Number(store.params.instrument_voice);
   if(voice===lastVoice)return;
   lastVoice=voice;
-  const target=voice===1?2:voice;
+  const target=plain(voice)===1?2:plain(voice);
   if(targets[edition].some(([id])=>id===target)&&Number(select.value)!==target){
    select.value=String(target);
    q('.ii-target').value='';
