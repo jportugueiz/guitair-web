@@ -3,7 +3,7 @@
 // partitura trae cuerda/traste; cifrado (de <harmony> o deducido de las notas); nombre de la sección y
 // los cambios de escena dentro de la propia partitura. Avanza con la POSICIÓN DEL SEGUIDOR, no con un
 // reloj: si el músico se detiene, la partitura espera. Modo "acordes" para quien no lee pentagrama.
-import { sectionRanges, guessChord, noteName } from './vivo-map.js?v=vivo-1';
+import { sectionRanges, guessChord, noteName } from './vivo-map.js?v=vivo-2';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];      // C C# D D# E F F# G G# A A# B → índice diatónico

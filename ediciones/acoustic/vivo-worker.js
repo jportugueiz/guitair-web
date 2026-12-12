@@ -1,8 +1,8 @@
 // GuitAIr · Modo Vivo · Worker del seguidor. Recibe la DI (por el MessagePort del tap del AudioWorklet en
 // la web, o reenviada desde el host nativo en el escritorio), sigue la partitura y decide las escenas.
 // Envía al hilo de la página: 'commit' (en cuanto se decide) y 'state' (~15 por segundo) para la pantalla.
-import { FeatureExtractor, ScoreFollower, STATES, calibrateFromTake, calibrateWithClick } from './vivo-follower.js?v=vivo-1';
-import { Conductor } from './vivo-conductor.js?v=vivo-1';
+import { FeatureExtractor, ScoreFollower, STATES, calibrateFromTake, calibrateWithClick } from './vivo-follower.js?v=vivo-2';
+import { Conductor } from './vivo-conductor.js?v=vivo-2';
 
 let map = null, fe = null, fol = null, con = null, tapPort = null, rate = 48000, feOpts = {};
 let lastPost = 0, workMs = 0, audioSec = 0, rec = null, winMs = 0, winSec = 0, cpuNow = null;

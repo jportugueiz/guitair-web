@@ -1,10 +1,10 @@
 // GuitAIr · Modo Vivo · página de directo (tablet) + editor del mapa + setlist.
 // Carga solo lo necesario para tocar: motor de audio, Worker del seguidor y esta pantalla (no el Estudio).
-import { parseScore, guessPart } from './vivo-score.js?v=vivo-1';
-import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-1';
-import { buildReference } from './vivo-follower.js?v=vivo-1';
-import { createReader } from './vivo-reader.js?v=vivo-1';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-1';
+import { parseScore, guessPart } from './vivo-score.js?v=vivo-2';
+import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-2';
+import { buildReference } from './vivo-follower.js?v=vivo-2';
+import { createReader } from './vivo-reader.js?v=vivo-2';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-2';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
@@ -31,18 +31,24 @@ async function loadBoot() {
 }
 function presetIndex(b) {
   const m = new Map();
-  const add = (p, group) => { const v = p.versions?.[p.versions.length - 1]; if (v?.params) m.set(p.id, { id: p.id, name: p.name, group, section: p.hierarchy?.section, params: v.params }); };
+  // un preset de sección que el documento repite (origen «factory») sigue siendo de sección: no pierde el grupo
+  const add = (p, group) => { const v = p.versions?.[p.versions.length - 1]; if (!v?.params) return; const old = m.get(p.id); m.set(p.id, { id: p.id, name: p.name, group: old?.group === 'Secciones' ? 'Secciones' : group, section: p.hierarchy?.section ?? old?.section, params: v.params }); };
   (b.section_presets || []).forEach(p => add(p, 'Secciones')); (b.catalog?.factory || []).forEach(p => add(p, 'Fábrica')); (b.document?.presets || []).forEach(p => add(p, p.origin === 'factory' ? 'Fábrica' : 'Mis sonidos'));
   return m;
 }
 const SECTION_ALIASES = { intro: ['intro'], verso: ['estrofa', 'verso'], estrofa: ['estrofa', 'verso'], coro: ['coro'], solo: ['solo'], puente: ['puente'], final: ['final', 'outro', 'coro'], outro: ['final', 'outro', 'coro'] };
+// Marcas de sección de Guitar Pro/MusicXML en inglés u otras variantes → nombre base de las escenas de sección
+const SECTION_WORDS = [[/^(intro|introducci[oó]n|opening)/, 'intro'], [/^(pre[- ]?(chorus|coro|estribillo))/, 'puente'], [/^(verse|verso|estrofa|strophe|couplet)/, 'verso'],
+  [/^(chorus|coro|estribillo|refr[aá]n|hook)/, 'coro'], [/^(solo|guitar solo|lead)/, 'solo'], [/^(bridge|puente|interlude|interludio|riff|breakdown|middle ?8)/, 'puente'], [/^(outro|ending|final|fin|coda)/, 'final']];
+const sectionKind = name => { const b = baseName(String(name).replace(/^[A-Z]\s*[-–:.)]\s*/, '')); for (const [re, k] of SECTION_WORDS) if (re.test(b)) return k; return b; };
 /** Asigna escenas por nombre de sección (presets de sección de la edición; si no hay, los del usuario en orden). */
 function autoScenes(m) {
   const list = [...presets.values()], used = new Map(); let k = 0;
   for (const s of m.sections) {
-    const b = baseName(s.name); if (used.has(b)) { s.scene = { presetId: used.get(b) }; continue; }
+    const b = sectionKind(s.name); if (used.has(b)) { s.scene = { presetId: used.get(b) }; continue; }
     const alias = SECTION_ALIASES[b] || [b];
-    let p = list.find(p => p.group === 'Secciones' && alias.includes(String(p.section || p.name).toLowerCase()));
+    let p = list.find(p => p.group === 'Secciones' && alias.includes(String(p.section || p.name).toLowerCase()))
+      || list.find(p => alias.includes(String(p.section || p.name).toLowerCase()));
     if (!p) p = list.filter(p => p.group !== 'Secciones')[k++ % Math.max(1, list.length - 1)];
     if (p) { s.scene = { presetId: p.id }; used.set(b, p.id); }
   }
@@ -182,7 +188,7 @@ function onMetrics(m) {
 async function startAudio(demo) {
   $('start-err').textContent = '';
   try {
-    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-1', import.meta.url), { type: 'module' });
+    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-2', import.meta.url), { type: 'module' });
     worker.onmessage = onWorker; worker.onerror = e => { window.vivoWorkerError = e.message; };
     adapter = desktop ? new NativeAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) }) : new WebAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) });
     const demoName = (params.get('demoaudio') || '').replace(/[^a-z0-9-]/g, '') || (edition === 'bass' ? 'demo-cancion-bajo' : 'demo-cancion');
@@ -313,6 +319,8 @@ $('ed-file').addEventListener('change', async e => {
     const score = await parseScore(new Uint8Array(await file.arrayBuffer()), file.name); lastParsed = score;
     map = autoScenes(newMap({ title: score.title || file.name.replace(/\.[^.]+$/, ''), edition, score, partId: guessPart(score, edition) }));
     setlist.upsert(map); setlist.select(setlist.songs.length - 1); selM = 0; renderEditor();
+    const fromFile = map.sections.length > 1 || score.measures.some(m => m.marks?.length);
+    flash(fromFile ? `Mapa propuesto desde las marcas del archivo: ${map.sections.map(s => s.name).join(' · ')}. Revisa las escenas.` : 'El archivo no trae marcas de sección: toca un compás para empezar una sección.');
   } catch (err) { flash(err.message); } finally { e.target.value = ''; }
 });
 $('ed-export').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([setlist.exportJson()], { type: 'application/json' })); a.download = `setlist-guitair-${edition}.json`; a.click(); });

@@ -20,8 +20,8 @@
 
 /** Parámetros afinados con Guitar-TECHS (ver INFORME.md §Validación). */
 export const TUNE = { kappa: 5, early: 0.12, onsetThr: 0.3, weakThr: 0.16, weakVal: 0.35, onsetDecay: 0.62, minFrac: 0.6, adv: 0.72, smooth: 0.10, silenceDb: 32, restSim: 0.2,
-  ringQ: 1.5, ringW: 0, skip: 0.1, lowHz: 160, onsetBeta: 0, measSkip: 0.002, soft: false, tempoReg: false };
-import { sectionRanges, contentClasses, noteName, guessChord } from './vivo-map.js?v=vivo-1';
+  ringQ: 1.5, ringW: 0, skip: 0.1, lowHz: 160, onsetBeta: 0, measSkip: 0.002, soft: false, tempoReg: false, pauseSec: 0.6, resumeAdv: 0.8, snapSec: 1.0, snapBars: 2.5, silNote: 0.95, prune: 0, skipSec: 0.5, resumeCalm: 2.0, relocD: 0.6, relocTau: 1.5, relocHold: 1.0, relocConc: 0.85, relocNear: 1 };
+import { sectionRanges, contentClasses, noteName, guessChord } from './vivo-map.js?v=vivo-2';
 
 // ------------------------------------------------------------------ FFT real (radix-2)
 class FFT {
@@ -180,7 +180,7 @@ export function buildReference(map) {
       const nx = R[e.section + 1];
       if (nx) add(i, nx.e0, 1);
       if (r.flags?.repeatable) add(i, r.e0, 0.6);
-      if (nx?.flags?.skippable && R[e.section + 2]) add(i, R[e.section + 2].e0, 0.5);
+      if (nx?.flags?.skippable && R[e.section + 2]) add(i, R[e.section + 2].e0, TUNE.skipSec);
       if (!nx) add(i, i, 1);
     } else {
       if (ev[i + 1].kind === 'rest' && i + 2 < r.e1) { add(i, i + 1, 0.5); add(i, i + 2, 0.5); }   // el silencio escrito puede no existir (nota que sigue sonando)
@@ -205,7 +205,7 @@ export class ChromaObservation {
     const k = this.kappa;
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
-      if (f.silent) { out[i] = e.kind === 'rest' ? 1 : e.kind === 'free' ? 0.85 : 0.65; sim[i] = NaN; continue; }
+      if (f.silent) { out[i] = e.kind === 'rest' ? 1 : e.kind === 'free' ? 0.85 : TUNE.silNote; sim[i] = NaN; continue; }
       let s;
       if (e.kind === 'note') {
         const T = e.template; s = 0; for (let j = 0; j < 12; j++) s += T[j] * f.chroma[j];
@@ -237,7 +237,25 @@ class ChainHMM {
   seedStates(a) { this.alpha.set(a); this.marg(); }
   marg() { const { em, alpha, base, K } = this; for (let i = 0; i < this.N; i++) { let m = 0; for (let k = 0; k < K[i]; k++) m += alpha[base[i] + k]; em[i] = m; } }
   step(f, like, secPerQ, fps) {
-    const { alpha, pred, N, ref, base, K } = this; const ev = ref.events; pred.fill(0);
+    const { alpha, pred, N, ref, base, K } = this; const ev = ref.events;
+    // PAUSA: pasado un silencio de ~0,6 s el músico se detuvo (no es un silencio escrito corto): la posición
+    // se congela tal cual. Sin esto la masa deriva hacia los silencios escritos (verosimilitud 1 frente a
+    // 0,65 de las notas) durante cientos de tramas y, al volver, salta a otra ocurrencia de la sección.
+    if (f.silent && f.silentFor > TUNE.pauseSec) { this.logMatch = 0; this.paused = true; return this.em; }
+    pred.fill(0);
+    // REANUDACIÓN tras una pausa: lo que estaba sonando ya se tocó; lo más probable es que el músico entre
+    // con el evento SIGUIENTE (o repita el mismo). Se adelanta la masa una vez, antes de la observación.
+    if (this.paused && !f.silent) {
+      this.paused = false; const pr = TUNE.resumeAdv; this.calm = Math.round(TUNE.resumeCalm * fps);
+      if (pr > 0) {
+        for (let i = 0; i < N; i++) {
+          if (this.em[i] < 1e-13) continue; const m = this.em[i], succ = ref.succ[i];
+          for (let k = 0; k < K[i]; k++) alpha[base[i] + k] *= 1 - pr;
+          for (const [j, w] of succ) if (j !== i) pred[base[j]] += m * pr * w;
+        }
+        for (let i = 0; i < this.S; i++) alpha[i] += pred[i]; pred.fill(0); this.marg();
+      }
+    }
     const op = f.onset, playing = !f.silent;
     for (let i = 0; i < N; i++) {
       const e = ev[i], succ = ref.succ[i], b = base[i], Ki = K[i];
@@ -246,7 +264,7 @@ class ChainHMM {
       const r = playing && Ki > 1 ? Math.min(1, (Ki - 1) / Math.max(1, this.minFrac * e.dur * secPerQ * fps)) : 0;
       for (let k = 0; k < Ki - 1; k++) {
         const a = alpha[b + k]; if (a < 1e-14) continue;
-        const early = TUNE.early * op;                 // tolerancia a tocar mucho más rápido
+        const early = this.calm > 0 ? 0 : TUNE.early * op;   // tolerancia a tocar mucho más rápido (no justo al retomar)
         pred[b + k] += a * (1 - r - early); pred[b + k + 1] += a * r;
         for (const [j, w] of succ) pred[base[j]] += a * early * w;
       }
@@ -260,6 +278,7 @@ class ChainHMM {
       pred[b + Ki - 1] += a * (1 - pa);
       for (const [j, w] of succ) pred[base[j]] += a * pa * w;
     }
+    if (this.calm > 0) this.calm--;
     if (this.global) {
       const jm = this.pJump / this.starts.length; for (let i = 0; i < this.S; i++) pred[i] *= 1 - this.pJump;
       for (const s of this.starts) pred[s] += jm;
@@ -268,8 +287,26 @@ class ChainHMM {
     for (let i = 0; i < N; i++) { const L = like[i]; for (let k = 0; k < K[i]; k++) { const j = base[i] + k, v = pred[j] * L; ml += v; alpha[j] = v; tot += pred[j]; } }
     this.logMatch = Math.log(Math.max(ml / (tot || 1), 1e-300));
     if (ml > 0) for (let i = 0; i < this.S; i++) alpha[i] /= ml; else { this.alpha.set(pred); let s2 = 0; for (const v of pred) s2 += v; for (let i = 0; i < this.S; i++) alpha[i] /= s2 || 1; }
+    // PODA (solo el seguidor del mapa): los residuos diminutos que viajan por cadenas de saltos "early" no
+    // pueden convertirse, amplificados por la verosimilitud, en un salto lejano. Relocalizar es cosa del global.
+    if (!this.global && TUNE.prune > 0) { let s3 = 0; for (let i = 0; i < this.S; i++) { if (alpha[i] < TUNE.prune) alpha[i] = 0; s3 += alpha[i]; } if (s3 > 0) for (let i = 0; i < this.S; i++) alpha[i] /= s3; }
     this.marg();
     return this.em;
+  }
+  /** Pausa en frontera: la masa de las notas del último tramo de cada sección (sin silencios escritos por
+   *  delante) pasa al final de la sección. Devuelve la masa movida. */
+  snapToSectionEnds(bars) {
+    const { alpha, base, K, ref } = this, ev = ref.events; let moved = 0;
+    for (const r of ref.ranges) {
+      if (r.e1 - r.e0 < 2 || r.flags?.improvised) continue;
+      const last = r.e1 - 1, m = ref.measures[ev[last].measure], tailQ = r.q1 - bars * (m?.len || 4), dst = base[last] + K[last] - 1;
+      for (let i = last - 1; i >= r.e0 && ev[i].q >= tailQ - 1e-6; i--) {
+        if (ev[i].kind !== 'note') break;              // silencio escrito por delante: la pausa puede ser ese silencio
+        for (let k = 0; k < K[i]; k++) { const a = alpha[base[i] + k]; if (a > 0) { alpha[dst] += a; alpha[base[i] + k] = 0; moved += a; } }
+      }
+      if (ev[last].kind === 'note') for (let k = 0; k < K[last] - 1; k++) { const a = alpha[base[last] + k]; alpha[dst] += a; alpha[base[last] + k] = 0; moved += a; }
+    }
+    this.marg(); return moved;
   }
   argmax() { let b = 0; for (let i = 1; i < this.N; i++) if (this.em[i] > this.em[b]) b = i; return b; }
   massNear(i, lo, hi) { let s = 0; for (let j = Math.max(0, i - lo); j <= Math.min(this.N - 1, i + hi); j++) s += this.em[j]; return s; }
@@ -280,7 +317,7 @@ export const STATES = { FOLLOW: 'siguiendo', DOUBT: 'dudando', LOST: 'perdido', 
 
 export class ScoreFollower {
   constructor(map, opts = {}) {
-    this.opts = { warnBars: 1.5, intentBars: 4, confirmBars: 3, warnSim: 0.45, warnD: 0.12, stuckBars: 1.0, warnings: false, ...opts };
+    this.opts = { warnBars: 1.5, intentBars: 4, confirmBars: 3, warnings: false, relTau: 20, relMax: 0.2, secConc: 0.85, secGap: 0.3, secMin: 1.5, secRate: 0.7, chordTau: 0.3, chordDrop: 0.25, chordHold: 0.8, refractory: 4, stuckAlarm: false, stuckOnsets: 5, stuckSec: 2.0, ...opts };   // stuckAlarm: medido, sube los avisos falsos a 0,85/min → apagado
     this.map = map; this.ref = buildReference(map);
     this.obs = opts.observation || new ChromaObservation(opts.obsOpts || {});
     this.track = new ChainHMM(this.ref); this.glob = new ChainHMM(this.ref, { global: true });
@@ -321,14 +358,17 @@ export class ScoreFollower {
   }
 
   /** Relocaliza el seguidor del mapa desde el modelo global; entre ocurrencias idénticas prefiere la siguiente no tocada. */
-  relocateFromGlobal(fromPos) {
+  relocateFromGlobal(fromPos, near = false) {
     const g = this.glob.em, R = this.ref.ranges, cls = this.ref.classes;
     const massBySec = R.map(r => { let s = 0; for (let i = r.e0; i < r.e1; i++) s += g[i]; return s; });
     const byClass = new Map(); R.forEach((r, k) => byClass.set(cls[k], (byClass.get(cls[k]) || 0) + massBySec[k]));
     const best = [...byClass.entries()].sort((a, b) => b[1] - a[1])[0][0];
     const fromSec = this.sectionOf(fromPos);
     const cands = R.filter((r, k) => cls[k] === best);
-    const pick = cands.find(r => r.index >= fromSec && !this.played.has(r.index)) || cands.find(r => r.index >= fromSec) || cands[cands.length - 1];
+    let pick = cands.find(r => r.index >= fromSec && !this.played.has(r.index)) || cands.find(r => r.index >= fromSec) || cands[cands.length - 1];
+    if (near) { // proactiva: la ocurrencia más cercana a la posición actual del mapa (sin saltar hacia atrás más de una sección)
+      const cur = this.sectionOf(this.pos); pick = cands.reduce((b, r) => { const dr = r.index - cur, db = b.index - cur; const cost = x => x >= -1 ? Math.abs(x) : 99 + Math.abs(x); return cost(dr) < cost(db) ? r : b; }, cands[0]);
+    }
     // la distribución global de toda la clase se proyecta sobre la ocurrencia elegida (mismo contenido = mismo desplazamiento)
     const seed = new Float64Array(this.ref.events.length);
     for (const r of cands) for (let i = r.e0; i < r.e1; i++) { const j = pick.e0 + (i - r.e0); if (j < pick.e1) seed[j] += g[i]; }
@@ -344,9 +384,14 @@ export class ScoreFollower {
     this.obs.likelihoods(f, ev, this.like, this.sim);
     if (f.onsetRaw >= 1) this.onsetT = f.t;
     // el modelo global solo corre si hace falta (sospecha de desvío o pérdida), para ahorrar CPU
-    const needGlobal = this.state !== STATES.FROZEN && (this.globalRun || this.simEma < 0.55 || this.state === STATES.LOST || this.state === STATES.DOUBT || !!this.warning);
+    const needGlobal = this.state !== STATES.FROZEN && (this.opts.alwaysGlobal || this.opts.warnings || TUNE.relocD > 0 || this.globalRun || this.simEma < 0.55 || this.state === STATES.LOST || this.state === STATES.DOUBT || !!this.warning);
     if (needGlobal) { if (!this.globalRun) { this.glob.seedArray(Array.from(this.track.em, v => v + 1e-4)); this.globalRun = true; } this.glob.step(f, this.like, this.secPerQ, f.fps || 46.875); }
     if (this.state === STATES.FROZEN) { this.cpuMs += (typeof performance !== 'undefined' ? performance : Date).now() - t0; return this.report(f); }
+    // PAUSA EN FRONTERA: el músico se detuvo más de ~1 s cerca del final de una sección. Lo normal es que la
+    // sección haya terminado (el seguidor puede ir unos tiempos atrasado): la posición pasa al final de la
+    // sección para que el conductor pre-arme en el silencio y, al volver, se entre en la sección siguiente.
+    if (f.silent && f.silentFor > TUNE.snapSec && !this.snapped && TUNE.snapBars > 0) { this.snapped = true; this.track.snapToSectionEnds(TUNE.snapBars); }
+    if (!f.silent) this.snapped = false;
     const devFrozen = false;   // durante un aviso el seguidor del mapa sigue corriendo: la escena sigue al mapa, no al error
     if (!devFrozen) this.track.step(f, this.like, this.secPerQ, f.fps || 46.875);
     const prev = this.pos; let a = this.track.argmax();
@@ -360,7 +405,7 @@ export class ScoreFollower {
     // similitud esperada bajo el posterior (calidad de seguimiento) y concentración
     if (!f.silent) {
       let s = 0, w = 0; for (let i = Math.max(0, a - 6); i <= Math.min(ev.length - 1, a + 6); i++) if (!Number.isNaN(this.sim[i])) { s += this.track.em[i] * this.sim[i]; w += this.track.em[i]; }
-      const sNow = w > 0 ? s / w : 0.5, g = Math.exp(-1 / (Math.max(1.2, this.barSec()) * 43));
+      const sNow = w > 0 ? s / w : 0.5, g = Math.exp(-1 / (Math.max(1.2, this.barSec()) * 43)); this.sNow = sNow;
       this.simEma = g * this.simEma + (1 - g) * sNow;
       this.win.push([f.t, this.track.logMatch, needGlobal ? this.glob.logMatch : this.track.logMatch]);
     }
@@ -418,44 +463,88 @@ export class ScoreFollower {
       if (gconc > 0.7) { if (this.lastGlobalOk == null) this.lastGlobalOk = f.t; } else this.lastGlobalOk = null;
       if (ok) { this.relocateFromGlobal(this.lastConfident.pos); this.lastGlobalOk = null; this.relocations = (this.relocations || 0) + 1; }
     }
-    this.detectDeviation(f, needGlobal, W, playingSec, barEv);
+    // ---- relocalización PROACTIVA (tempo libre): el mapa no se declara perdido, pero el modelo global explica
+    // el audio claramente mejor de forma sostenida y está concentrado (plegando ocurrencias idénticas)
+    if (TUNE.relocD > 0 && needGlobal && !f.silent && this.state !== STATES.CONFIRM) {
+      const dd = this.glob.logMatch - this.track.logMatch, gR = Math.exp(-1 / (TUNE.relocTau * (f.fps || 46.875)));
+      this.relocEma = this.relocEma == null ? 0 : gR * this.relocEma + (1 - gR) * dd;
+      const ga = this.glob.argmax(), far = Math.abs(ev[ga].q - ev[this.pos].q) > 2;
+      const cls = this.ref.classes, mS = ev[this.pos].section, gS = ev[ga].section;
+      // con los avisos activos, material de OTRA clase de contenido es un posible error del músico: se avisa, no se relocaliza
+      const otherClass = cls[gS] !== cls[mS] && cls[gS] !== cls[Math.min(this.ref.ranges.length - 1, mS + 1)];
+      const cand = this.relocEma > TUNE.relocD && far && this.foldedConc(ga) > TUNE.relocConc && !(this.opts.warnings && otherClass);
+      if (cand) { if (this.relocSince == null) this.relocSince = f.t; } else this.relocSince = null;
+      if (this.relocSince != null && f.t - this.relocSince > TUNE.relocHold && !this.warning) {
+        this.relocateFromGlobal(this.lastConfident.pos, TUNE.relocNear > 0); this.relocSince = null; this.relocEma = 0; this.relocations = (this.relocations || 0) + 1; this.proRelocs = (this.proRelocs || 0) + 1;
+      }
+    }
+    this.detectDeviation(f, needGlobal);
     if (!needGlobal && this.globalRun && this.simEma > 0.6 && !this.warning) this.globalRun = false;
     this.cpuMs += (typeof performance !== 'undefined' ? performance : Date).now() - t0;
     return this.report(f);
   }
 
-  // -------------------------------------------- avisos de error del músico
-  detectDeviation(f, needGlobal, W, playingSec, barEv) {
-    // Avisos de error del músico: BETA, apagados por defecto (Ajustes › Avisos de error)
-    if (!this.opts.warnings) { this.warning = null; this.devSince = null; return; }
-    const ev = this.ref.events, cls = this.ref.classes;
-    if (this.state === STATES.CONFIRM || this.state === STATES.FROZEN) { this.warning = null; this.devSince = null; return; }
-    if (!needGlobal || this.win.length < 10) { if (this.warning && this.simEma > 0.6) this.warning = null; this.devSince = null; return; }
-    let D = 0; for (const [, lm, lg] of this.win) D += lg - lm; D /= this.win.length;      // nats por trama a favor del modelo global
-    const ga = this.glob.argmax(), gconc = this.glob.massNear(ga, barEv, barEv);
-    // ¿atascado? el músico sigue atacando notas pero la posición del mapa no avanza (p. ej. repite el último
-    // compás de una sección en vez de entrar en la siguiente): lo que corresponde es la sección SIGUIENTE
-    const stuck = this.onsetsSinceProgress >= 5 && f.t - this.progressT > Math.max(2.0, this.opts.stuckBars * this.barSec());
-    let expStuck = null;
-    if (stuck) { const e = ev[this.pos], r = this.ref.ranges[e.section]; expStuck = e.measure >= r.m1 - 1 && this.ref.ranges[e.section + 1] ? this.ref.ranges[e.section + 1].e0 : this.pos; }
-    const exp = this.warning ? this.warning.expectedPos : (expStuck ?? this.lastConfident.pos);
-    const expSec = ev[exp].section, gSec = ev[ga].section;
-    const differentContent = cls[gSec] !== cls[expSec] && cls[gSec] !== cls[Math.min(this.ref.ranges.length - 1, expSec + 1)];
-    const mapFailing = (this.simEma < this.opts.warnSim || (stuck && D > 2 * this.opts.warnD)) && playingSec >= W * 0.9;
-    const clearSection = mapFailing && D > this.opts.warnD && gconc > 0.7 && differentContent;
-    const wrongNotes = !clearSection && mapFailing && this.simEma < this.opts.warnSim - 0.08 && this.state !== STATES.LOST && this.lostSince == null;
-    this.dbg = { D, gconc, sim: this.simEma };
-    if (clearSection || wrongNotes) {
-      if (this.devSince == null) this.devSince = f.t;
-      if (!this.warning) {
-        this.warning = { kind: clearSection ? 'seccion' : 'notas', since: f.t, expectedPos: exp, globalPos: ga, globalSection: gSec };
-        this.warnCount = (this.warnCount || 0) + 1;
-      } else { this.warning.globalPos = ga; this.warning.globalSection = gSec; if (clearSection) this.warning.kind = 'seccion'; }
-      this.warning.offer = f.t - this.devSince > this.opts.intentBars * this.barSec();
+  // -------------------------------------------- avisos de error del músico (BETA, apagados por defecto)
+  // Dos detectores medidos sobre Guitar-TECHS (INFORME vivo2 §3):
+  //  * SECCIÓN equivocada: racha sostenida (≥ 1,5 s tocados) en la que el modelo GLOBAL, plegando las
+  //    ocurrencias idénticas, está concentrado en material de OTRA clase de contenido (ni la sección del
+  //    mapa ni la siguiente) y explica el audio claramente mejor (≥ 0,7 nats/trama de media).
+  //  * NOTAS/ACORDE equivocados: la similitud en la posición del mapa cae de golpe (EMA de 0,3 s) 0,25 por
+  //    debajo de su línea base durante 0,8 s tocados.
+  //  * Compuerta de FIABILIDAD: si a largo plazo (τ 20 s) el global explica sistemáticamente mejor que el
+  //    mapa, el seguidor no es fiable en esta toma y NO se avisa (sería ruido).
+  // La sección anunciada es la del MAPA (lo que corresponde), nunca la del error.
+  foldedConc(ga) {
+    const R = this.ref.ranges, cl = this.ref.classes, ev = this.ref.events, e = ev[ga], o = ga - R[e.section].e0, g = this.glob.em; let m = 0;
+    for (let k = 0; k < R.length; k++) { if (cl[k] !== cl[e.section]) continue; const q = R[k]; for (let j = Math.max(q.e0, q.e0 + o - 6); j <= Math.min(q.e1 - 1, q.e0 + o + 6); j++) m += g[j]; }
+    return m;
+  }
+  detectDeviation(f, needGlobal) {
+    const W = this.opts;
+    if (!W.warnings) { this.warning = null; this.devSince = null; return; }
+    if (this.state === STATES.CONFIRM || this.state === STATES.FROZEN) { this.warning = null; this.devSince = null; this.secRun = null; this.lowFor = 0; return; }
+    if (!needGlobal || f.silent) return;
+    const ev = this.ref.events, cls = this.ref.classes, R = this.ref.ranges, fps = f.fps || 46.875;
+    const d = this.glob.logMatch - this.track.logMatch;
+    const gL = Math.exp(-1 / (W.relTau * fps)); this.relD = this.relD == null ? 0 : gL * this.relD + (1 - gL) * d;
+    const gF = Math.exp(-1 / (W.chordTau * fps));
+    if (this.sNow != null) { this.fastSim = this.fastSim == null ? this.sNow : gF * this.fastSim + (1 - gF) * this.sNow; this.baseSim = this.baseSim == null ? 0.7 : 0.998 * this.baseSim + 0.002 * this.sNow; }
+    const reliable = (this.relAtRun ?? this.relD) < W.relMax;
+    // --- sección equivocada
+    const ga = this.glob.argmax(), gSec = ev[ga].section, mSec = ev[this.pos].section;
+    const fc = this.foldedConc(ga);
+    const diff = fc > W.secConc && cls[gSec] !== cls[mSec] && cls[gSec] !== cls[Math.min(R.length - 1, mSec + 1)];
+    if (diff && (!this.secRun || cls[gSec] === this.secRun.cls)) {
+      if (!this.secRun) this.secRun = { t0: f.t, cls: cls[gSec], sd: 0, n: 0, rel: this.relD };
+      this.secRun.sd += d; this.secRun.n++; this.secRun.last = f.t; this.secRun.g = ga;
+    } else if (this.secRun && f.t - this.secRun.last > W.secGap) this.secRun = null;
+    const r = this.secRun;
+    const secAlarm = r && f.t - r.t0 >= W.secMin && r.sd / Math.max(1, r.n) >= W.secRate && r.rel < W.relMax;
+    // --- notas / acorde equivocado
+    this.lowFor = (this.fastSim != null && this.fastSim < this.baseSim - W.chordDrop) ? (this.lowFor || 0) + 1 / fps : 0;
+    const chordAlarm = this.lowFor > W.chordHold && this.relD < W.relMax;
+    // --- atascado al FINAL de una sección: el músico sigue atacando notas pero no entra en la siguiente
+    // (p. ej. repite el verso en lugar del coro). Lo que corresponde es la sección SIGUIENTE.
+    const curR = R[mSec], atEnd = ev[this.pos].measure >= curR.m1 - 1 && !!R[mSec + 1];
+    const stuck = atEnd && this.onsetsSinceProgress >= W.stuckOnsets && f.t - this.progressT > Math.max(W.stuckSec, this.barSec());
+    const stuckAlarm = W.stuckAlarm && stuck && fc > W.secConc && cls[gSec] !== cls[mSec + 1] && this.relD < W.relMax;
+    this.dbg = { d, rel: this.relD, fc, fast: this.fastSim, base: this.baseSim, run: r ? f.t - r.t0 : 0 };
+    // lo que corresponde AHORA: la posición del mapa o, si está en el último compás de su sección, la siguiente
+    let expectedNow = atEnd ? R[mSec + 1].e0 : this.pos;
+    if (this.warning && ev[expectedNow].section < ev[this.warning.expectedPos].section) expectedNow = this.warning.expectedPos;   // no retrocede durante el aviso
+    if (secAlarm || chordAlarm || stuckAlarm) {
+      if (!this.warning && f.t - (this.lastWarnEnd ?? -99) > W.refractory) {
+        this.warning = { kind: secAlarm || stuckAlarm ? 'seccion' : 'notas', since: f.t, expectedPos: expectedNow, globalPos: ga, globalSection: gSec };
+        this.devSince = f.t; this.warnCount = (this.warnCount || 0) + 1;
+      } else if (this.warning) { this.warning.globalPos = ga; this.warning.globalSection = gSec; if (secAlarm || stuckAlarm) this.warning.kind = 'seccion'; }
       this.okSince = null;
-    } else if (this.warning) {
-      // de vuelta en el mapa: el seguidor del mapa vuelve a coincidir durante ~1 s
-      if (this.simEma > 0.55) { if (this.okSince == null) this.okSince = f.t; if (f.t - this.okSince > 1) { this.warning = null; this.devSince = null; } }
+    }
+    if (this.warning) {
+      // el aviso sigue a la posición del MAPA (lo que corresponde ahora)
+      this.warning.expectedPos = expectedNow;
+      this.warning.offer = f.t - this.devSince > W.intentBars * this.barSec();
+      const back = !secAlarm && !chordAlarm && !stuckAlarm && (this.fastSim ?? 1) > this.baseSim - W.chordDrop / 2 && !(r && f.t - r.t0 >= W.secMin / 2);
+      if (back) { if (this.okSince == null) this.okSince = f.t; if (f.t - this.okSince > 1) { this.warning = null; this.devSince = null; this.lastWarnEnd = f.t; this.secRun = null; this.lowFor = 0; } }
       else this.okSince = null;
     }
   }

@@ -7,11 +7,12 @@
 // Política de seguridad (INFORME autopilot §3.5): sin confianza no hay cambio; +3 dB como máximo de
 // golpe; rampa ≥ 600 ms en subidas; perdido = mantener escena; la mano del músico siempre gana.
 
-import { safeTransition, sameParams, sectionRanges } from './vivo-map.js?v=vivo-1';
-import { STATES } from './vivo-follower.js?v=vivo-1';
+import { safeTransition, sameParams, sectionRanges } from './vivo-map.js?v=vivo-2';
+import { STATES } from './vivo-follower.js?v=vivo-2';
 
 export class Conductor {
-  constructor(map, follower, { targets, initial, clean, manual, ambiguous = 'esperado', leadBeats = 0.5, autoAllowed = true } = {}) {
+  constructor(map, follower, { targets, initial, clean, manual, ambiguous = 'esperado', leadBeats = 0.5, autoAllowed = true, backBars = 2 } = {}) {
+    this.backBars = backBars;
     this.autoAllowed = autoAllowed;  // Bajo: el seguimiento automático exige calibración (GRABAR ENSAYO)
     this.ambiguous = ambiguous; this.leadBeats = leadBeats;      // 'esperado': pre-arma la sección siguiente del mapa aunque pueda repetirse/omitirse; 'reactivo': espera
     this.map = map; this.f = follower; this.targets = targets; this.R = sectionRanges(map);
@@ -46,7 +47,9 @@ export class Conductor {
   onState(st) {
     const out = [];
     if (st.section !== this.lastSec) { this.lastSec = st.section; this.secSince = st.t; this.followSince = null; }
-    if (st.state === STATES.FOLLOW) { if (this.followSince == null) this.followSince = st.t; } else this.followSince = null;
+    // evidencia = tiempo TOCADO siguiendo esta sección (el silencio de una pausa no es evidencia)
+    const dt = this.lastT == null ? 0 : Math.min(0.1, st.t - this.lastT); this.lastT = st.t;
+    if (st.state === STATES.FOLLOW) { if (this.followSince == null) { this.followSince = st.t; this.followPlay = 0; } else if (!st.silent) this.followPlay += dt; } else this.followSince = null;
     if (this.mode !== 'auto' || !this.autoAllowed) return out;
     if (st.frozen || st.state === STATES.FROZEN) return out;
     if (st.warning) return out;                                    // error del músico: la escena sigue al mapa, no al error
@@ -67,8 +70,10 @@ export class Conductor {
         // sucesor legal de lo que suena: 1 tiempo sostenido; cualquier otra sección: 1 compás entero de evidencia
         const legal = this.nextCandidates(cur.section).includes(k);
         const barSec = this.map.score.measures[st.measure].len * st.secPerQ;
-        const need = legal ? Math.max(0.5, 1.5 * st.secPerQ) : Math.max(1.5, barSec);
-        if (this.followSince != null && st.t - this.followSince >= need) { this.armedFrom = null; out.push(this.commit(k, 'reactivo', st.t)); }
+        // hacia ATRÁS en el mapa (sin ser repetible) solo pasa si el músico vuelve de verdad: 2 compases
+        const back = !legal && k < cur.section;
+        const need = legal ? Math.max(0.5, 1.5 * st.secPerQ) : back ? Math.max(3, this.backBars * barSec) : Math.max(1.5, barSec);
+        if (this.followSince != null && this.followPlay >= need) { this.armedFrom = null; out.push(this.commit(k, 'reactivo', st.t)); }
         return out;
       }
     }

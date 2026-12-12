@@ -1,8 +1,9 @@
-// GuitAIr · Modo Vivo · lector de partituras (MusicXML .musicxml/.xml/.mxl y MIDI .mid).
+// GuitAIr · Modo Vivo · lector de partituras (MusicXML .musicxml/.xml/.mxl, MIDI .mid y Guitar Pro .gp/.gpx/.gp3/.gp4/.gp5).
 // Puerto en JS de app/practice/reference.py: altura SONORA (<transpose>), repeticiones y casillas
 // de 1.ª/2.ª desplegadas en orden de ejecución, mapa de tempo y compases, cuerda/traste.
 // Sin dependencias ni DOM: corre igual en la página, en un Worker y en Node (pruebas).
-// Guitar Pro: punto de extensión registerScoreReader('.gp5', async bytes => score).
+// Guitar Pro: lector propio en vivo-gp.js (se carga solo al abrir un archivo de Guitar Pro).
+// Sigue el punto de extensión registerScoreReader(ext, async bytes => score) para otros formatos.
 
 const MAX_BYTES = 20 * 1024 * 1024, MAX_NOTES = 60000;
 const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -15,7 +16,8 @@ export class ScoreError extends Error {}
 const readers = new Map();
 /** Registra un lector externo: ext ('.gp', '.gp5'…) → async (Uint8Array, nombre) → score común. */
 export function registerScoreReader(ext, fn) { readers.set(ext.toLowerCase(), fn); }
-export function supportedExtensions() { return ['.musicxml', '.xml', '.mxl', '.mid', '.midi', ...readers.keys()]; }
+export const GP_EXTENSIONS = ['.gp', '.gpx', '.gp3', '.gp4', '.gp5'];
+export function supportedExtensions() { return ['.musicxml', '.xml', '.mxl', '.mid', '.midi', ...GP_EXTENSIONS, ...readers.keys()]; }
 
 // ------------------------------------------------------------------ modelo común
 function newScore(title, format) { return { title: title || '', format, parts: [], tempos: [], sigs: [], measures: [] }; }
@@ -159,7 +161,7 @@ async function inflateRaw(bytes) {
   const out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
   return new Uint8Array(await out.arrayBuffer());
 }
-async function unzip(u8) {
+export async function unzipBytes(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); const files = new Map();
   let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new ScoreError('Archivo .mxl dañado');
@@ -306,8 +308,13 @@ export async function parseScore(bytes, filename = '') {
   if (readers.has(ext)) return finish(await readers.get(ext)(u8, stem));
   const head = String.fromCharCode(...u8.subarray(0, 4));
   if (ext === '.mid' || ext === '.midi' || head === 'MThd') return parseMidi(u8, stem);
+  const gpSig = String.fromCharCode(...u8.subarray(1, 19));
+  if (GP_EXTENSIONS.includes(ext) || head === 'BCFZ' || head === 'BCFS' || gpSig === 'FICHIER GUITAR PRO' || gpSig === 'FICHIER GUITARE PR') {
+    if (head.startsWith('PK') && !GP_EXTENSIONS.includes(ext)) { /* zip sin extensión GP: se prueba como .mxl abajo */ }
+    else { const { parseGuitarPro } = await import('./vivo-gp.js?v=vivo-2'); return finish(await parseGuitarPro(u8, stem)); }
+  }
   if (head.startsWith('PK')) {
-    const z = await unzip(u8); let path = null;
+    const z = await unzipBytes(u8); let path = null;
     if (z.names.includes('META-INF/container.xml')) { const c = parseXml(new TextDecoder().decode(await z.read('META-INF/container.xml'))); const rf = c.deep('rootfile'); path = rf && rf.get('full-path'); }
     path = path || z.names.find(n => /\.(xml|musicxml)$/i.test(n) && !n.startsWith('META-INF'));
     if (!path) throw new ScoreError('El .mxl no contiene una partitura');
@@ -315,8 +322,7 @@ export async function parseScore(bytes, filename = '') {
   }
   const text = new TextDecoder().decode(u8);
   if (['.musicxml', '.xml'].includes(ext) || text.slice(0, 4096).includes('<score-partwise')) return parseMusicXmlText(text, stem);
-  if (/^\.gp[x345]?$/.test(ext)) throw new ScoreError('Guitar Pro todavía no se lee aquí: expórtalo a MusicXML desde Guitar Pro, TuxGuitar o MuseScore');
-  throw new ScoreError('Formato no reconocido: usa MusicXML (.musicxml, .mxl) o MIDI (.mid)');
+  throw new ScoreError('Formato no reconocido: usa Guitar Pro (.gp, .gpx, .gp3, .gp4, .gp5), MusicXML (.musicxml, .mxl) o MIDI (.mid)');
 }
 
 export function tempoAt(score, q) { let bpm = score.tempos[0][1]; for (const [tq, b] of score.tempos) if (tq <= q + 1e-9) bpm = b; return bpm; }
