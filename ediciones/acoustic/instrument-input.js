@@ -33,7 +33,7 @@ const voicings={
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=web-studio-23',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -192,9 +192,5 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  box.addEventListener('toggle',()=>{if(box.open)syncActiveTarget();});
  syncActiveTarget();
- const activeTarget=()=>{const voice=Number(store.params.instrument_voice);return voice?(voice===1?2:voice):0;};
- const chooseTarget=id=>{const card=gallery.querySelector('[data-id="'+id+'"]');if(card)card.click();};
- return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});},
-  targets:targets[edition],choose:chooseTarget,useOriginal:()=>{const ok=useOriginal();anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label:originalLabel,original:true}}));return ok;},
-  activeTarget,originalLabel,pickup:null,pickupNote:null,box,imageUrl:id=>new URL('./assets/instruments/'+id+'.webp',import.meta.url).href};
+ return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
 }

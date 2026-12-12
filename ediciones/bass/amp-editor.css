@@ -1,295 +1,91 @@
-/* GuitAIr · Editor de amplificadores · estética «tech 2030» (coherente con el Modo Vivo, vivo.css).
-   Fondo #06070A, panel #0B0E13, lima #B8FF3C (lo activo), cian #38E1FF, naranja #FF8A3D, rojo #FF5A4E.
-   Estructura: cabecera · ampli (carrusel + cara con perillas e interruptores físicos) · cadena de señal
-   (Guitarra › Ampli › Gabinete y micrófono › Sala) con un panel a todo el ancho · barra de escucha fija. */
-#amp-editor{--bg:#06070A;--panel:#0B0E13;--panel2:#0F131A;--line:#1C222D;--line2:#2A3240;--text:#E8EDF5;--soft:#C9D1DE;--mute:#8F99AB;--lime:#B8FF3C;--cyan:#38E1FF;--orange:#FF8A3D;--red:#FF5A4E;
- --sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
- position:fixed;inset:0;box-sizing:border-box;width:min(98vw,1800px);max-width:98vw;height:96dvh;max-height:96dvh;margin:auto;padding:0;
- border:1px solid var(--line2);border-radius:22px;background:var(--bg);color:var(--text);font:15px/1.4 var(--sans);color-scheme:dark;overflow:hidden;
- box-shadow:0 30px 120px #000,inset 0 1px 0 #ffffff0d}
-#amp-editor[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-#amp-editor *,#amp-editor *::before,#amp-editor *::after{box-sizing:border-box}
-#amp-editor::backdrop{background:#030406e8;backdrop-filter:blur(6px)}
-#amp-editor :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
-#amp-editor h2,#amp-editor h3,#amp-editor p{margin:0}
-#amp-editor button:not(.ae-dial):not(.ae-phys):not(.ae-mini-knob),#amp-editor select,#amp-editor input:not([type=range]):not([type=checkbox]):not([type=file]){
- min-height:44px;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(180deg,#151a23,#0D1016);color:var(--text);font:600 14px/1.2 var(--sans);padding:0 14px}
-#amp-editor button:not(.ae-dial):not(.ae-phys):not(.ae-mini-knob){cursor:pointer;box-shadow:inset 0 1px 0 #ffffff12,0 4px 12px #0006}
-#amp-editor button:not(.ae-dial):not(.ae-phys):not(.ae-mini-knob):hover{border-color:#3C4659}
-#amp-editor button:disabled{opacity:.45;cursor:default}
-#amp-editor select{padding-right:30px}
-#amp-editor input[type=file]{min-height:44px;color:var(--soft);font:13px var(--sans)}
-#amp-editor input[type=file]::file-selector-button{min-height:40px;margin-right:10px;border-radius:10px;border:1px solid var(--line2);background:#141922;color:var(--text);font:600 13px var(--sans);padding:0 12px;cursor:pointer}
-#amp-editor .ae-lbl,#amp-editor .ae-model-pick span{font:600 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+#amp-editor{position:fixed;inset:0;width:min(97vw,1800px);max-width:97vw;height:94dvh;max-height:94dvh;margin:auto;padding:0;border:1px solid #46616b;border-radius:12px;background:#0a0e11;color:#eaf0f2;box-shadow:0 24px 90px #000;font:15px system-ui;overflow:auto}
+#amp-editor::backdrop{background:#030507df}
+#amp-editor header,#amp-editor footer,#amp-editor .ae-tools,.ae-mic-body{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px}
+#amp-editor header{background:#12181c;border-bottom:1px solid #354148;justify-content:space-between}
+#amp-editor header strong{letter-spacing:.16em;color:#c4edfa}
+#amp-editor button,#amp-editor select,#amp-editor input:not([type=range]){background:#1c252b;border:1px solid #43515b;border-radius:5px;color:#f1f6f7;font:inherit;padding:5px 9px}
+#amp-editor button{cursor:pointer}#amp-editor button:disabled{opacity:.55}
+#amp-editor{color-scheme:dark;background:linear-gradient(115deg,#202a31,#101619 36%,#0b1014 75%,#192229);border-color:#53656d;box-shadow:inset 0 0 0 2px #12191d,0 28px 100px #000c}
+#amp-editor header,#amp-editor footer{padding:14px clamp(14px,2vw,32px);background:linear-gradient(180deg,#29353d,#172026 48%,#12191e)}
+#amp-editor header strong{font:700 clamp(16px,2vw,25px) system-ui;letter-spacing:.24em;color:#dbf9ff}
+#amp-editor .ae-stage{box-shadow:0 0 0 1px #465159,0 7px 20px #0008}
+#amp-editor output:not(:empty){padding:6px 12px;background:#080e11;border:1px solid #34494f;border-radius:4px;font-variant-numeric:tabular-nums}
+#amp-editor summary{padding:5px 0;color:#d0dfe4}
+#amp-editor .ae-save,#amp-editor .ae-play{border-color:#578995;background:linear-gradient(#26434b,#192c33);color:#dcfaff}
+#amp-editor .ae-dial.ae-turning{outline:1px solid #87e9ff;outline-offset:2px;box-shadow:0 0 10px #3ec7f244}
+#amp-editor .ae-save{background:#b8edf6;color:#09232a}
+#amp-editor .ae-stage{position:relative;margin:8px auto;background:#090b0c;max-width:100%;isolation:isolate}
+#amp-editor canvas{display:block;width:100%;height:100%}
+#amp-editor .ae-dial{touch-action:none;position:absolute;padding:0;border:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%);cursor:ns-resize}
+#amp-editor .ae-dial:hover,#amp-editor .ae-dial:focus-visible{outline:2px solid #b5f5ff;outline-offset:2px}
+#amp-editor footer{border-top:1px solid #344149;justify-content:flex-end}#amp-editor output{color:#94e5f4;font:14px monospace}
+#amp-editor details{margin:0 18px;border-block-start:1px solid #344149;padding:8px 0}
+#amp-editor summary{cursor:pointer}#amp-editor label{display:inline-flex;align-items:center;gap:6px}#amp-editor .ae-mic-body{padding:8px 0}#amp-editor input[type=range]{width:95px}
+#amp-editor .ae-status{flex:1;min-width:140px;color:#c5d4db}#amp-editor .ae-preset{width:min(230px,45vw)}
+#amp-editor .ae-placement{position:relative;flex:0 0 180px;height:70px;background:linear-gradient(#11191e,#202c32);border:1px solid #46525b;border-radius:5px;overflow:hidden;touch-action:none;cursor:crosshair}
+.ae-cone{position:absolute;bottom:2%;left:7%;width:84%;height:24%;border-radius:50%;border:2px solid #465159;background:repeating-radial-gradient(ellipse,#222a2f 0 8%,#3f494e 10%,#242d33 12%)}
+.ae-capsule{position:absolute;left:var(--mic-x);top:var(--mic-y);width:8px;height:22px;border-radius:5px 5px 3px 3px;transform-origin:bottom;transform:translate(-50%,-100%) rotate(var(--mic-a));background:linear-gradient(90deg,#526268,#c0ced0 45%,#58676f);box-shadow:0 2px 6px #000}
+.ae-capsule:after{content:'';position:absolute;bottom:0;left:-2px;width:12px;height:8px;border-radius:4px;background:repeating-linear-gradient(0deg,#95a3a5 0 1px,#394548 1px 2px)}
+#amp-editor .tone-find>p{color:#c5d4db;margin:8px 0}#amp-editor .tone-find .ae-tools{padding:4px 0}#amp-editor .tf-start{width:70px}
+#amp-editor .tf-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:10px 0}
+#amp-editor .tf-results section{padding:12px;background:#152027;border:1px solid #344650;border-radius:6px}#amp-editor .tf-results p{font-size:13px;line-height:1.5}
 
-/* ---------- cabecera ---------- */
-#amp-editor .ae-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:12px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0E1219,#0B0E13)}
-#amp-editor .ae-brand{display:flex;align-items:baseline;gap:10px}
-#amp-editor .ae-brand b{font-size:22px;letter-spacing:-.02em}
-#amp-editor .ae-brand i{font:700 12px var(--mono);font-style:normal;letter-spacing:.2em;color:#06070A;background:var(--lime);padding:4px 8px;border-radius:6px}
-#amp-editor .ae-model-pick{display:flex;align-items:center;gap:10px}
-#amp-editor .ae-model-pick select{min-width:min(280px,40vw);font-size:15px}
-#amp-editor .ae-head-actions{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
-#amp-editor .ae-finder-open{border-color:#1F4652!important;color:#BDF3FF!important;background:#0A1418!important}
-#amp-editor .ae-power{display:inline-flex;align-items:center;gap:10px}
-#amp-editor .ae-power::before{content:"";width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a6272,#1a1f28 70%);box-shadow:inset 0 0 0 1px #000}
-#amp-editor .ae-power[aria-pressed=true]{border-color:#3D5A12!important;background:#121A08!important;color:#DDFFAA}
-#amp-editor .ae-power[aria-pressed=true]::before{background:radial-gradient(circle at 35% 30%,#F1FFD0,var(--lime) 55%,#5f8f10);box-shadow:0 0 12px var(--lime)}
+#amp-editor[open]{display:flex;flex-direction:column;width:min(97vw,1800px);height:94dvh}
+#amp-editor>header,#amp-editor>footer{flex:none}
+#amp-editor .ae-workbench{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(240px,23vw,340px);overflow:auto}
+#amp-editor .ae-bay{min-width:0;display:flex;flex-direction:column;padding:clamp(14px,2vw,38px);background:radial-gradient(ellipse at 50% 62%,#34434a 0%,#182026 48%,#0b1014 90%)}
+#amp-editor .ae-title{margin:0 0 .45em;font:500 clamp(26px,4vw,72px)/1.05 system-ui;letter-spacing:-.055em;color:#edf3f4}
+#amp-editor .ae-mount{flex:1;min-width:0;display:grid;place-items:center;background:linear-gradient(160deg,#070a0d,#151d22);border:1px solid #35444b;border-radius:8px;box-shadow:inset 0 8px 26px #000b}
+#amp-editor .ae-strip{min-width:0;overflow:auto;border-left:1px solid #46565e;padding:20px 15px;background:repeating-linear-gradient(0deg,#182025 0 1px,#1a2227 1px 3px)}
+#amp-editor .ae-listen{display:grid;gap:12px;padding:0 0 18px}
+#amp-editor .ae-listen output{grid-row:1;display:block;min-height:3em;padding:12px;border:1px solid #35474e;border-radius:5px;background:#080e11;color:#9ce9ec;font:600 18px/1.4 monospace}
+#amp-editor .ae-listen output:empty::after{content:'—';color:#61777e}
+#amp-editor .ae-strip details{margin:0;padding:12px 0}
+#amp-editor .ae-strip summary{font-weight:600}
+#amp-editor .ae-strip .ae-status{font-size:13px;line-height:1.5}
+#amp-editor .ae-strip .ae-mic-body{padding:8px 0}
+#amp-editor .ae-play,#amp-editor .ae-save{min-height:40px}
+#amp-editor footer>label{margin-right:auto}
+@media(max-width:760px){#amp-editor .ae-workbench{display:block}#amp-editor .ae-bay{padding:12px}#amp-editor .ae-strip{overflow:visible;border-left:0;border-top:1px solid #46565e;padding:12px}#amp-editor .ae-title{font-size:28px}#amp-editor header,#amp-editor footer{padding:8px;gap:6px}#amp-editor footer>label{flex:1}#amp-editor .ae-preset{width:125px}}
 
-/* ---------- banco de trabajo ---------- */
-#amp-editor .ae-workbench{position:relative;min-height:0;overflow:auto;padding:14px 18px 22px;display:flex;flex-direction:column;gap:14px;scrollbar-color:#2A3240 transparent}
-#amp-editor .ae-bay{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:22px;
- background:radial-gradient(ellipse at 50% 75%,#151b24 0%,#0B0E13 62%);box-shadow:inset 0 1px 0 #ffffff0a}
-#amp-editor .ae-titlebar{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 18px;padding:0 6px}
-#amp-editor .ae-title{font:700 clamp(24px,2.6vw,38px)/1.05 var(--sans);letter-spacing:-.03em}
-#amp-editor .ae-readout{font:600 14px var(--mono);color:var(--cyan);min-height:1.4em;margin-left:auto;max-width:60%;text-align:right}
+#amp-editor .ae-capture .ae-mic-body{display:grid;gap:13px;padding:14px 10px;background:linear-gradient(105deg,#273037,#13191e 30%,#20282e);border:1px solid #45515b;border-radius:8px;box-shadow:inset 0 1px #69757c,0 4px 12px #07090b}
+#amp-editor .ae-mic-body label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;font:600 12px system-ui;color:#dce5e8}
+#amp-editor .ae-mic-body label select{grid-column:1/-1;width:100%;background:linear-gradient(#28343c,#151c22)}
+#amp-editor .ae-mic-body label span{grid-column:2;grid-row:1;color:#ace0eb;font:12px ui-monospace,monospace}
+#amp-editor .ae-mic-body input[type=range]{grid-column:1/-1;width:100%;margin:0;height:32px;appearance:none;cursor:ew-resize;background:repeating-linear-gradient(90deg,#748087 0 1px,transparent 1px 10%) center bottom 3px/96% 4px no-repeat}
+#amp-editor .ae-mic-body input[type=range]::-webkit-slider-runnable-track{height:5px;background:#050809;border:1px solid #434d54;border-radius:4px;box-shadow:0 1px #626c72}
+#amp-editor .ae-mic-body input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:25px;margin-top:-11px;border-radius:4px;border:1px solid #0a0d0f;background:linear-gradient(90deg,#515c65,#b9c3ca 18%,#616d75 44%,#b8ecf4 46% 53%,#56616a 55%,#818d95 80%,#333d43);box-shadow:0 2px 4px #000,inset 0 1px #dee3e7}
+#amp-editor .ae-mic-body input:disabled{opacity:.45}
+#amp-editor .ae-placement{display:block;width:100%;height:auto;aspect-ratio:3/2;box-sizing:border-box;background:#101519 url('./assets/amp-editor/capture-speaker.webp') center/cover no-repeat;box-shadow:inset 0 0 12px #0008}
+#amp-editor .ae-placement[hidden]{display:none}
+#amp-editor .ae-capsule{width:36%;height:52%;top:var(--mic-y);left:var(--mic-x);background:transparent url('./assets/amp-editor/capture-mic.webp') left center/contain no-repeat;border:0;border-radius:0;box-shadow:none;transform-origin:left 35%;transform:translateY(-35%) rotate(var(--mic-a))}
+#amp-editor .ae-capsule:after{display:none}
+#amp-editor .ae-mic-body button{background:linear-gradient(#34414a,#1b242a);box-shadow:inset 0 1px #536069;min-height:36px}
 
-/* carrusel de amplis */
-#amp-editor .ae-carousel{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
-#amp-editor .ae-car-btn{width:44px;padding:0!important;font:700 22px var(--sans)!important;border-radius:50%!important;height:44px}
-#amp-editor .ae-model-cards{position:relative;display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:6px 0 8px;scrollbar-width:none}
-#amp-editor .ae-model-cards::-webkit-scrollbar{display:none}
-#amp-editor .ae-model-cards button{flex:none;width:var(--card-w,132px);min-height:106px!important;scroll-snap-align:start;display:grid;grid-template-rows:56px auto;justify-items:center;align-content:start;gap:6px;padding:8px!important;
- border-radius:16px!important;border:1px solid #232A36!important;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012) 40%,rgba(0,0,0,.25)),#0D1016!important;font:600 12.5px/1.2 var(--sans)!important;text-align:center;white-space:normal}
-#amp-editor .ae-model-cards img{width:100%;height:56px;object-fit:contain;filter:drop-shadow(0 4px 6px #000a)}
-#amp-editor .ae-model-cards span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#amp-editor .ae-model-cards button[aria-pressed=true]{border:2px solid var(--lime)!important;background:linear-gradient(160deg,rgba(184,255,60,.16),rgba(184,255,60,.03) 45%,rgba(0,0,0,.2)),#11180A!important;box-shadow:0 0 0 4px rgba(184,255,60,.08),0 0 22px rgba(184,255,60,.18)!important;color:#EFFFD6}
+#amp-editor[open]{background:radial-gradient(ellipse at 18% 12%,#2b383d 0%,transparent 48%),linear-gradient(120deg,#25292a,#131a1e 55%,#20292e)}
+#amp-editor .ae-bay{background:linear-gradient(180deg,#0002,#0000 58%,#050a0e66);padding-top:clamp(18px,4vh,50px)}
+#amp-editor .ae-title{text-shadow:0 2px 12px #000;letter-spacing:-.045em}
+#amp-editor .ae-mount{background:transparent;border:0;box-shadow:none;padding:4vh 0}
+#amp-editor .ae-stage{box-shadow:0 12px 26px #000a}
+#amp-editor .ae-strip{background:linear-gradient(100deg,#121a20ec,#0a1016e6);border-left-color:#687780}
+#amp-editor>header,#amp-editor>footer{background:linear-gradient(180deg,#27323bf5,#10181eee);border-color:#52616a}
+@media(max-width:760px){#amp-editor .ae-bay{padding:14px 8px 6px}#amp-editor .ae-mount{padding:24px 0}}
 
-/* cara del ampli */
-#amp-editor .ae-mount{display:grid;place-items:center;min-width:0;padding:4px 0 6px}
-#amp-editor .ae-mount.ae-with-deck{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.2vh,12px)}
-#amp-editor .ae-full-cabinet{display:block;object-fit:contain;height:clamp(90px,19dvh,230px);max-width:calc(100% - 16px);width:auto;border-radius:8px}
-#amp-editor .ae-stage{position:relative;margin:0 auto;max-width:100%;isolation:isolate;border-radius:10px;box-shadow:0 16px 40px #000c,0 0 0 1px #1C222D}
-#amp-editor canvas{display:block;width:100%;height:100%;border-radius:10px}
-#amp-editor .ae-dial{touch-action:none;position:absolute;padding:0;border:0;border-radius:50%;background:transparent;transform:translate(-50%,-50%);cursor:ns-resize;min-width:24px;min-height:24px}
-#amp-editor .ae-dial:hover,#amp-editor .ae-dial:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-#amp-editor .ae-dial.ae-turning{outline:2px solid var(--lime);outline-offset:2px;box-shadow:0 0 16px rgba(184,255,60,.35)}
+#amp-editor .ae-axis{position:absolute;left:4px;bottom:3px;padding:2px 5px;background:#091017dc;color:#bed7df;font:10px/1.3 system-ui;border-radius:3px;pointer-events:none}
+#amp-editor .ae-capsule.ae-profile-mic{height:auto;aspect-ratio:500/133;background-size:100% 100%}
 
-/* interruptores físicos sobre la imagen */
-#amp-editor .ae-phys-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
-#amp-editor .ae-phys{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;margin:0;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--text);font:inherit}
-#amp-editor .ae-phys:focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
-#amp-editor .ae-phys-plate{position:relative;display:grid;place-items:center;pointer-events:none}
-#amp-editor .ae-phys-toggle .ae-phys-plate{width:26px;height:34px;border-radius:7px;background:linear-gradient(135deg,#eef1f4,#9aa3ad 45%,#4a525c);box-shadow:0 3px 8px #000c,inset 0 1px 0 #fff}
-#amp-editor .ae-phys-toggle .ae-phys-plate::before{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2b3038,#07090c);box-shadow:inset 0 0 0 1px #000}
-#amp-editor .ae-phys-lever{position:absolute;left:50%;top:50%;width:6px;height:17px;margin:-17px 0 0 -3px;border-radius:3px;transform-origin:50% 100%;transform:rotate(180deg);transition:transform .14s;
- background:linear-gradient(90deg,#6d7680,#f4f6f8 45%,#7b848e);box-shadow:0 1px 2px #000}
-#amp-editor .ae-phys-lever::after{content:"";position:absolute;left:-2px;top:-3px;width:10px;height:7px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#9aa3ad 70%)}
-#amp-editor .ae-phys-led{position:absolute;right:-9px;top:-5px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a6272,#1a1f28 70%);box-shadow:inset 0 0 0 1px #000}
-#amp-editor .ae-phys-toggle[aria-checked=true] .ae-phys-lever{transform:rotate(0deg)}
-#amp-editor .ae-phys-toggle[aria-checked=true] .ae-phys-led{background:radial-gradient(circle at 35% 30%,#F1FFD0,var(--lime) 55%,#5f8f10);box-shadow:0 0 10px var(--lime),0 0 2px var(--lime)}
-#amp-editor .ae-phys-rotary .ae-phys-plate{width:34px;height:34px;border-radius:50%;background:conic-gradient(from 0deg,#d9dee3,#7d8690,#eef1f4,#6a737d,#d9dee3);box-shadow:0 3px 8px #000c,inset 0 0 0 2px #0b0e13}
-#amp-editor .ae-phys-head{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2b3038,#07090c);transform:rotate(var(--turn,0deg));transition:transform .14s}
-#amp-editor .ae-phys-head::after{content:"";position:absolute;left:50%;top:2px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:var(--lime);box-shadow:0 0 8px var(--lime)}
-#amp-editor .ae-phys-jack .ae-phys-plate{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#05070a 0 34%,#c9ced4 36% 52%,#6b737c 54% 70%,transparent 72%)}
-#amp-editor .ae-phys-plug{position:absolute;inset:0;border-radius:50%;opacity:0;transition:opacity .14s;box-shadow:0 0 0 3px var(--lime),0 0 16px var(--lime)}
-#amp-editor .ae-phys-jack[aria-checked=true] .ae-phys-plug{opacity:1}
-#amp-editor .ae-phys-cap{position:absolute;top:calc(100% - 2px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;pointer-events:none;
- padding:2px 7px;border-radius:7px;background:#06070Ae8;border:1px solid var(--line2);font:700 10.5px var(--mono);letter-spacing:.1em;color:var(--text)}
-#amp-editor .ae-phys-cap b{font-weight:700}#amp-editor .ae-phys-cap em{font-style:normal;color:var(--lime);letter-spacing:.02em}
-#amp-editor .ae-phys[aria-checked=true] .ae-phys-cap{border-color:#3D5A12;color:#DDFFAA}
-#amp-editor .ae-phys::after{content:attr(data-help);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:250px;white-space:normal;text-align:left;
- padding:8px 10px;border-radius:10px;background:#0B0E13f5;border:1px solid #1F4652;color:var(--text);font:500 12.5px/1.35 var(--sans);opacity:0;pointer-events:none;transition:opacity .15s;z-index:6;box-shadow:0 8px 24px #000a}
-#amp-editor .ae-phys:hover::after,#amp-editor .ae-phys:focus-visible::after{opacity:1}
-#amp-editor .ae-phys.ae-sw-idle{opacity:.6}
-#amp-editor .ae-phys-jacklamp{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .14s;box-shadow:0 0 0 3px var(--lime),0 0 16px var(--lime)}
-#amp-editor .ae-phys-jacklamp.on{opacity:1}
-#amp-editor .ae-face-knobs h3{margin-bottom:12px}
-#amp-editor .ae-fk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
-#amp-editor .ae-fk-grid>*{padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel2)}
-#amp-editor .ae-fk-grid output{font:700 13px var(--mono);color:var(--lime)}
-#amp-editor .ae-fk-grid span{font:600 13px/1.25 var(--sans)}
 
-/* ---------- cadena de señal ---------- */
-#amp-editor .ae-chain{position:sticky;top:-14px;bottom:-22px;z-index:5;display:flex;align-items:stretch;gap:8px;padding:10px;border:1px solid var(--line);border-radius:20px;background:#0B0E13f2;backdrop-filter:blur(12px);box-shadow:0 10px 30px #000a}
-#amp-editor .ae-chain>b{align-self:center;color:var(--mute);font:600 20px var(--mono)}
-#amp-editor .ae-chain [role=tab]{flex:1 1 0;min-width:0;min-height:64px!important;display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:12px;text-align:left;padding:8px 16px!important;border-radius:16px!important}
-#amp-editor .ae-chain [role=tab] i{grid-row:1/3;width:12px;height:12px;border-radius:50%;align-self:center;background:radial-gradient(circle at 35% 30%,#5a6272,#1a1f28 70%);box-shadow:inset 0 0 0 1px #000}
-#amp-editor .ae-chain [role=tab] span{font:700 17px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#amp-editor .ae-chain [role=tab] small{font:500 12px/1.3 var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.04em}
-#amp-editor .ae-chain [aria-selected=true]{border:2px solid var(--lime)!important;background:linear-gradient(160deg,rgba(184,255,60,.15),rgba(184,255,60,.03) 45%,rgba(0,0,0,.2)),#11180A!important;box-shadow:0 0 0 5px rgba(184,255,60,.07),0 0 24px rgba(184,255,60,.16)!important}
-#amp-editor .ae-chain [aria-selected=true] i{background:radial-gradient(circle at 35% 30%,#F1FFD0,var(--lime) 55%,#5f8f10);box-shadow:0 0 12px var(--lime)}
-#amp-editor .ae-chain [aria-selected=true] small{color:#DDFFAA}
+#amp-editor .ae-mount.ae-with-deck{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.8vh,18px);padding:clamp(6px,1.4vh,14px) 0}
+#amp-editor .ae-full-cabinet{display:block;object-fit:contain;height:clamp(120px,31dvh,375px);max-width:calc(100% - 16px);width:auto;border-radius:5px}
+#amp-editor .ae-with-deck .ae-stage{flex:none}
+@media(max-width:760px){#amp-editor .ae-full-cabinet{height:clamp(125px,24dvh,215px)}}
 
-/* ---------- paneles ---------- */
-#amp-editor .ae-panel{padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--panel)}
-#amp-editor .ae-panel[hidden]{display:none}
-#amp-editor .ae-panel h3{font:600 12px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
-#amp-editor small{color:var(--mute)}
-
-/* Guitarra */
-#amp-editor .ae-guitar{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:18px;align-items:start}
-#amp-editor .ae-gtr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-#amp-editor .ae-gtr-cards button{display:grid!important;grid-template-rows:auto auto;gap:8px;padding:10px!important;min-height:180px!important;border-radius:18px!important;text-align:center;white-space:normal;
- border:1px solid #232A36!important;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012) 40%,rgba(0,0,0,.25)),#0D1016!important}
-#amp-editor .ae-gtr-pic{display:grid;place-items:center;height:130px;border-radius:12px;background:radial-gradient(ellipse at center,#1a212b,#07090c);overflow:hidden;font:700 34px var(--mono);color:var(--mute);letter-spacing:.08em}
-#amp-editor .ae-gtr-pic img{width:100%;height:100%;object-fit:contain}
-#amp-editor .ae-gtr-cards b{font:600 14px/1.25 var(--sans)}
-#amp-editor .ae-gtr-cards button[aria-pressed=true]{border:2px solid var(--lime)!important;background:linear-gradient(160deg,rgba(184,255,60,.16),rgba(184,255,60,.03) 45%,rgba(0,0,0,.2)),#11180A!important;box-shadow:0 0 0 4px rgba(184,255,60,.08),0 0 22px rgba(184,255,60,.18)!important}
-#amp-editor .ae-gtr-cards button[aria-pressed=true] b{color:#EFFFD6}
-#amp-editor .ae-gtr-side{display:flex;flex-direction:column;gap:12px;min-width:0}
-#amp-editor .ae-pickup-slot:empty{display:none}
-#amp-editor .ae-pickup-slot{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #1F4652;border-radius:18px;background:#0A1418}
-#amp-editor .ae-pickup-slot .ii-pickup{display:grid!important;gap:8px;font:700 16px var(--sans);color:#BDF3FF}
-#amp-editor .ae-pickup-slot .ii-pickup select{width:100%;font-size:15px}
-#amp-editor .ae-pickup-slot .ii-src-note{font-size:12.5px;line-height:1.45;color:var(--soft)}
-#amp-editor .ae-input-instrument{border:1px solid var(--line);border-radius:18px;background:var(--panel2);padding:0 14px}
-#amp-editor .ae-input-instrument>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font:600 14px var(--sans);color:var(--soft)}
-#amp-editor .ae-input-instrument .ae-mic-body{display:grid;gap:10px;padding:4px 0 14px}
-#amp-editor .ae-input-instrument .ae-mic-body>label{display:grid;gap:6px;font:600 13px var(--sans);color:var(--soft)}
-#amp-editor .ae-input-instrument .ae-mic-body>label select{width:100%}
-#amp-editor .ae-input-instrument .ii-description{font-size:12.5px;line-height:1.45;color:var(--soft)}
-#amp-editor .ae-input-instrument .ii-status{font:500 12.5px var(--mono);color:var(--cyan)}
-#amp-editor .ae-input-instrument button{white-space:normal;text-align:left;padding:8px 12px!important}
-
-/* Ampli: lista de interruptores y perillas con su explicación */
-#amp-editor .ae-amp-panel{display:flex;flex-direction:column;gap:12px}
-#amp-editor .ae-sw-empty{color:var(--soft);font-size:14px}
-#amp-editor .ae-sw-empty[hidden]{display:none}
-#amp-editor .ae-switches h3{margin-bottom:14px}
-#amp-editor .ae-sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-#amp-editor .ae-sw-grid>*{padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel2)}
-#amp-editor .ae-sw-grid small{display:block;font-size:12.5px;line-height:1.4;color:var(--soft);margin-top:6px}
-#amp-editor .ae-sw-choice{grid-column:1/-1}
-#amp-editor .ae-sw-choice>span,#amp-editor .ae-sw-switch span,#amp-editor .ae-sw-knob span{font:700 14px var(--sans);color:var(--text)}
-#amp-editor .ae-sw-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#amp-editor .ae-sw-options button{border-radius:999px!important;font-size:13px!important}
-#amp-editor .ae-sw-options button[aria-checked=true]{border-color:#3D5A12!important;background:#121A08!important;color:#DDFFAA!important;box-shadow:0 0 14px rgba(184,255,60,.18)!important}
-#amp-editor .ae-sw-switch{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;cursor:pointer;min-height:44px}
-#amp-editor .ae-sw-switch input{appearance:none;width:52px;height:30px;border-radius:15px;background:#1a2029;border:1px solid var(--line2);position:relative;margin:0;cursor:pointer;transition:background .15s}
-#amp-editor .ae-sw-switch input::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#eef1f4,#8a939d);transition:left .15s;box-shadow:0 2px 4px #000a}
-#amp-editor .ae-sw-switch input:checked{background:#2a3d0c;border-color:var(--lime);box-shadow:0 0 12px rgba(184,255,60,.25)}
-#amp-editor .ae-sw-switch input:checked::after{left:25px;background:radial-gradient(circle at 35% 30%,#F1FFD0,var(--lime) 60%)}
-#amp-editor .ae-sw-switch input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
-#amp-editor .ae-sw-switch small{grid-column:1/-1}
-#amp-editor .ae-sw-knob{display:grid;grid-template-columns:auto 1fr auto;column-gap:12px;align-items:center}
-#amp-editor .ae-sw-knob small{grid-column:1/-1}
-#amp-editor .ae-mini-knob{--turn:-135deg;width:44px;height:44px;border-radius:50%;border:1px solid #475861;cursor:ns-resize;touch-action:none;padding:0;position:relative;
- background:conic-gradient(from 0deg,#cfd5db,#6d7680,#eef1f4,#5d6670,#cfd5db);box-shadow:0 3px 8px #000c,inset 0 0 0 3px #0b0e13}
-#amp-editor .ae-mini-knob::after{content:'';position:absolute;left:calc(50% - 2px);top:5px;width:4px;height:13px;border-radius:2px;background:var(--lime);box-shadow:0 0 8px var(--lime);transform-origin:2px 17px;transform:rotate(var(--turn))}
-#amp-editor .ae-mini-knob:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
-#amp-editor .ae-mini-knob.ae-turning{box-shadow:0 0 0 3px var(--lime),0 0 18px rgba(184,255,60,.4)}
-#amp-editor .ae-sw-knob output{font:700 14px var(--mono);color:var(--lime)}
-#amp-editor .ae-sw-idle{opacity:.55}
-
-/* Gabinete y micrófono */
-#amp-editor .ae-capture{display:grid;grid-template-columns:minmax(260px,420px) minmax(0,1fr);gap:22px;align-items:start}
-#amp-editor .ae-mic-stage{display:flex;flex-direction:column;gap:12px}
-#amp-editor .ae-speaker{position:relative;width:100%;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-#amp-editor .ae-speaker.ae-dragging{cursor:grabbing}
-#amp-editor .ae-speaker:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
-#amp-editor .ae-speaker svg{display:block;width:100%;height:100%;fill:#000;stroke:none;filter:drop-shadow(0 18px 30px #000c)}
-#amp-editor .ae-speaker .ae-svg-t{font-family:var(--mono);font-size:6.5px;font-weight:700;letter-spacing:.14em;fill:#8F99AB;stroke:none}
-#amp-editor .ae-speaker .ae-mic-g{filter:drop-shadow(0 0 6px rgba(184,255,60,.25))}
-#amp-editor .ae-speaker .ae-mic-handle{cursor:alias}
-#amp-editor .ae-mic-direct{position:absolute;inset:0;display:none;place-content:center;text-align:center;font:700 16px var(--sans);color:var(--text);pointer-events:none}
-#amp-editor .ae-speaker.ae-direct{cursor:default}
-#amp-editor .ae-speaker.ae-direct svg{opacity:.4}
-#amp-editor .ae-speaker.ae-direct .ae-mic-direct{display:grid}
-#amp-editor .ae-mic-how{font-size:12.5px;line-height:1.45;color:var(--soft)}
-#amp-editor .ae-mic-fine{display:grid;gap:4px}
-#amp-editor .ae-mic-fine label,#amp-editor .ae-room-row{display:grid;grid-template-columns:120px minmax(0,1fr) 96px;align-items:center;gap:10px;font:600 13px var(--sans);color:var(--soft);min-height:44px}
-#amp-editor .ae-mic-fine span,#amp-editor .ae-room-row output{font:600 13px var(--mono);color:var(--lime);text-align:right}
-#amp-editor input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:ew-resize}
-#amp-editor input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#050709,#1C222D);box-shadow:inset 0 1px 2px #000,0 1px 0 #ffffff10}
-#amp-editor input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:32px;margin-top:-13px;border-radius:6px;border:1px solid #05070a;
- background:linear-gradient(90deg,#5b646e,#e8ecef 22%,#7d8690 45%,var(--lime) 47% 53%,#7d8690 55%,#c9ced4 80%,#4a525c);box-shadow:0 3px 6px #000c}
-#amp-editor input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#1C222D}
-#amp-editor input[type=range]::-moz-range-thumb{width:22px;height:32px;border-radius:6px;border:1px solid #05070a;background:linear-gradient(90deg,#5b646e,#e8ecef 22%,#7d8690 45%,var(--lime) 47% 53%,#7d8690 55%,#c9ced4 80%,#4a525c)}
-#amp-editor input[type=range]:disabled{opacity:.4;cursor:default}
-#amp-editor .ae-mic-side{display:flex;flex-direction:column;gap:14px;min-width:0}
-#amp-editor .ae-mic-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-#amp-editor .ae-mic-cards button{display:grid!important;grid-template-rows:44px auto auto;gap:4px;justify-items:start;text-align:left;padding:10px 12px!important;min-height:108px!important;border-radius:16px!important;white-space:normal;
- border:1px solid #232A36!important;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012) 40%,rgba(0,0,0,.25)),#0D1016!important}
-#amp-editor .ae-mic-pic{width:100%;height:44px;display:grid;place-items:center start}
-#amp-editor .ae-mic-pic img{max-width:100%;height:40px;object-fit:contain;filter:drop-shadow(0 3px 5px #000a)}
-#amp-editor .ae-mic-pic[data-kind]::before{content:"";width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#7d8794 0 1px,transparent 1.5px) 0 0/5px 5px,radial-gradient(circle at 40% 35%,#c9ced4,#4a525c);box-shadow:0 0 0 3px #1C222D}
-#amp-editor .ae-mic-pic[data-kind=direct]::before{background:none;border:2px dashed #3C4659;box-shadow:none}
-#amp-editor .ae-mic-cards b{font:700 14px var(--sans)}
-#amp-editor .ae-mic-cards small{font-size:12px;line-height:1.3;color:var(--mute)}
-#amp-editor .ae-mic-cards button[aria-pressed=true]{border:2px solid var(--lime)!important;background:linear-gradient(160deg,rgba(184,255,60,.16),rgba(184,255,60,.03) 45%,rgba(0,0,0,.2)),#11180A!important;box-shadow:0 0 0 4px rgba(184,255,60,.08),0 0 22px rgba(184,255,60,.18)!important}
-#amp-editor .ae-mic-cards button[aria-pressed=true] small{color:#DDFFAA}
-#amp-editor .ae-cab-info{font:500 13px var(--mono);color:var(--soft);padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
-#amp-editor .ae-mic-actions{display:flex;flex-wrap:wrap;gap:10px}
-
-/* Sala */
-#amp-editor .ae-room{display:flex;flex-direction:column;gap:16px}
-#amp-editor .ae-room-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px}
-#amp-editor .ae-room-head p{flex:1;min-width:220px;font-size:13px;color:var(--soft)}
-#amp-editor .ae-room-power{display:inline-flex!important;align-items:center;gap:10px;min-width:190px}
-#amp-editor .ae-room-power i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a6272,#1a1f28 70%)}
-#amp-editor .ae-room-power[aria-checked=true]{border-color:#3D5A12!important;background:#121A08!important;color:#DDFFAA}
-#amp-editor .ae-room-power[aria-checked=true] i{background:radial-gradient(circle at 35% 30%,#F1FFD0,var(--lime) 55%,#5f8f10);box-shadow:0 0 12px var(--lime)}
-#amp-editor .ae-room-types{display:flex;flex-wrap:wrap;gap:8px}
-#amp-editor .ae-room-types button{border-radius:999px!important}
-#amp-editor .ae-room-types button[aria-checked=true]{border-color:#1F4652!important;background:#0A1418!important;color:#BDF3FF!important;box-shadow:0 0 14px rgba(56,225,255,.18)!important}
-#amp-editor .ae-room-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:6px 24px}
-#amp-editor .ae-room.ae-room-off .ae-room-sliders,#amp-editor .ae-room.ae-room-off .ae-room-types{opacity:.6}
-
-/* ---------- barra de escucha fija ---------- */
-#amp-editor .ae-listen{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:10px 18px;border-top:1px solid var(--line);background:linear-gradient(180deg,#0B0E13,#080A0E)}
-#amp-editor .ae-listen-l,#amp-editor .ae-listen-r{display:flex;align-items:center;gap:10px;min-width:0}
-#amp-editor .ae-listen-l{flex:1 1 560px}#amp-editor .ae-listen-r{flex:0 1 auto;margin-left:auto}
-#amp-editor .ae-listen label{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--mono);letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
-#amp-editor .ae-listen label select,#amp-editor .ae-listen label input{text-transform:none;letter-spacing:0;font:600 14px var(--sans)}
-#amp-editor .ae-play{display:inline-flex!important;align-items:center;gap:10px;min-width:196px;flex:none;border-color:#1F4652!important;background:#0A1418!important;color:#BDF3FF!important}
-#amp-editor .ae-play i{width:0;height:0;border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent var(--cyan)}
-#amp-editor .ae-play[aria-pressed=true]{border-color:var(--lime)!important;background:#11180A!important;color:#DDFFAA!important;box-shadow:0 0 18px rgba(184,255,60,.2)!important}
-#amp-editor .ae-play[aria-pressed=true] i{width:12px;height:12px;border:0;border-radius:2px;background:var(--lime);box-shadow:0 0 8px var(--lime)}
-#amp-editor .ae-status{flex:1 1 0;min-width:0;font:500 12.5px/1.35 var(--mono);color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#amp-editor .ae-preset{width:min(240px,24vw)}
-#amp-editor .ae-save{background:var(--lime)!important;border-color:var(--lime)!important;color:#06070A!important;font-weight:700!important;box-shadow:0 0 18px rgba(184,255,60,.25)!important}
-
-/* ---------- Buscar sonido por audio: diálogo amplio ---------- */
-#amp-editor .ae-finder-dlg{width:min(1180px,94vw);max-width:94vw;max-height:90dvh;padding:0;border:1px solid #1F4652;border-radius:22px;background:var(--panel);color:var(--text);box-shadow:0 30px 120px #000}
-#amp-editor .ae-finder-dlg[open]{display:flex;flex-direction:column}
-#amp-editor .ae-finder-dlg::backdrop{background:#030406cc}
-#amp-editor .ae-finder-dlg>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
-#amp-editor .ae-finder-dlg h2{font:700 22px var(--sans);letter-spacing:-.02em}
-#amp-editor .ae-finder-body{overflow:auto;padding:16px 18px 20px}
-#amp-editor .tone-find>summary{display:none}
-#amp-editor .tone-find>p{color:var(--soft);margin:0 0 12px;line-height:1.5}
-#amp-editor .tone-find .ae-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0 0 10px}
-#amp-editor .tone-find label{display:inline-flex;align-items:center;gap:8px;color:var(--soft)}
-#amp-editor .tone-find .tf-start{width:90px}
-#amp-editor .tone-find audio{width:100%;margin:6px 0}
-#amp-editor .tf-status{font:500 13px/1.5 var(--mono);color:var(--cyan)}
-#amp-editor .tf-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px 0}
-#amp-editor .tf-results section{padding:14px;background:var(--panel2);border:1px solid var(--line2);border-radius:16px}
-#amp-editor .tf-results p{font-size:13px;line-height:1.5}
-#amp-editor .tf-results section.tf-probing{border-color:var(--lime)!important;box-shadow:0 0 0 1px var(--lime) inset,0 0 18px rgba(184,255,60,.15)!important}
-#amp-editor .tf-score{color:var(--lime)!important}
-
-/* ---------- tamaños ---------- */
-@media (max-width:1180px){
- #amp-editor .ae-guitar{grid-template-columns:1fr}
- #amp-editor .ae-capture{grid-template-columns:minmax(240px,340px) minmax(0,1fr)}
- #amp-editor .ae-chain [role=tab]{padding:8px 10px!important}
- #amp-editor .ae-chain [role=tab] span{font-size:15px}
-}
-@media (max-width:1240px){
- #amp-editor .ae-model-pick span,#amp-editor .ae-lbl-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- #amp-editor .ae-model-pick select{min-width:200px;max-width:260px}
- #amp-editor .ae-head{gap:10px 12px}#amp-editor .ae-head-actions{gap:8px}
- #amp-editor .ae-play{min-width:0}
-}
-@media (max-width:860px){
- #amp-editor{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
- #amp-editor .ae-chain{flex-wrap:wrap}#amp-editor .ae-chain>b{display:none}#amp-editor .ae-chain [role=tab]{flex:1 1 40%}
- #amp-editor .ae-capture{grid-template-columns:1fr}
- #amp-editor .ae-speaker{max-width:360px;margin:0 auto}
- #amp-editor .ae-listen-r{flex:1 1 100%;margin-left:0}#amp-editor .ae-preset-l{flex:1}#amp-editor .ae-preset{width:100%}
- #amp-editor .ae-readout{max-width:100%;margin-left:0;text-align:left}
-}
-@media (max-height:820px){
- #amp-editor .ae-model-cards button{min-height:92px!important;grid-template-rows:44px auto}
- #amp-editor .ae-model-cards img{height:44px}
- #amp-editor .ae-title{font-size:24px}
- #amp-editor .ae-bay{gap:6px;padding:10px 14px}
-}
-@media (prefers-reduced-motion:reduce){#amp-editor *{transition:none!important;scroll-behavior:auto!important}}
-
-/* ---------- consola principal (fuera del editor) ---------- */
+.ae-model-library{margin:.4rem .65rem;color:#d8f5ff}
+.ae-model-library summary{cursor:pointer;width:fit-content;padding:.45rem .7rem;border:1px solid #386273;border-radius:.35rem;background:#101f28;font-weight:650}
+.ae-model-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.4rem;max-height:27dvh;overflow:auto;padding:.45rem 0}
+.ae-model-cards button{display:grid;align-content:start;justify-items:center;gap:.25rem;padding:.35rem;background:#101920;border:1px solid #31434f;color:#dce8f0;cursor:pointer;border-radius:.35rem;min-width:0;font-size:.77rem}
+.ae-model-cards img{width:100%;height:3.5rem;object-fit:contain}
+.ae-model-cards button[aria-pressed=true]{border-color:#57d9ff}
 .console-navigation .console-tabs { min-width: 0; max-width: 100%; overflow-x: auto; }
 .console-tabs > .console-tab { flex-shrink: 0; white-space: nowrap; }
 .console-tabs > button.console-tab { cursor: pointer; }
@@ -297,3 +93,29 @@
  body.guitair-live .console-navigation { height:auto !important; flex-wrap:wrap; }
  .console-navigation .console-tabs { display:flex; flex-wrap:wrap; }
 }
+
+/* Interruptores y perillas propios del ampli */
+#amp-editor .ae-switches{margin:10px 0 0;padding:10px 12px;border:1px solid #2c3a41;border-radius:8px;background:#11181c}
+#amp-editor .ae-switches h3{margin:0 0 8px;font-size:13px;font-weight:700;color:#d8e6ec;letter-spacing:.02em}
+#amp-editor .ae-sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;align-items:start}
+#amp-editor .ae-sw-grid small{display:block;font-size:11.5px;line-height:1.35;color:#9fb3bc;margin-top:3px}
+#amp-editor .ae-sw-choice{grid-column:1/-1}
+#amp-editor .ae-sw-choice>span,#amp-editor .ae-sw-switch span,#amp-editor .ae-sw-knob span{font-size:12.5px;font-weight:700;color:#e3eef2}
+#amp-editor .ae-sw-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#amp-editor .ae-sw-options button{padding:4px 10px;border-radius:14px;border:1px solid #3a4a52;background:#1a2328;color:#d4e2e8;font-weight:600}
+#amp-editor .ae-sw-options button[aria-checked=true]{background:#e0b25a;border-color:#e0b25a;color:#151515}
+#amp-editor .ae-sw-switch{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;cursor:pointer}
+#amp-editor .ae-sw-switch input{appearance:none;width:34px;height:18px;border-radius:9px;background:#2b363c;position:relative;margin:0;cursor:pointer;transition:background .15s}
+#amp-editor .ae-sw-switch input::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cfd9de;transition:left .15s}
+#amp-editor .ae-sw-switch input:checked{background:#e0b25a}#amp-editor .ae-sw-switch input:checked::after{left:18px;background:#fff}
+#amp-editor .ae-sw-switch input:focus-visible{outline:2px solid #82eafa;outline-offset:2px}
+#amp-editor .ae-sw-switch small{grid-column:1/-1}
+#amp-editor .ae-sw-knob{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center}
+#amp-editor .ae-sw-knob small{grid-column:1/-1}
+#amp-editor .ae-mini-knob{--turn:-135deg;width:34px;height:34px;border-radius:50%;border:1px solid #475861;cursor:ns-resize;touch-action:none;
+ background:radial-gradient(circle at 35% 30%,#7d8c94,#2a3338 60%,#101417);position:relative;padding:0}
+#amp-editor .ae-mini-knob::after{content:'';position:absolute;left:calc(50% - 1.5px);top:3px;width:3px;height:11px;border-radius:2px;background:#f2f7f9;transform-origin:1.5px 14px;transform:rotate(var(--turn))}
+#amp-editor .ae-mini-knob:focus-visible{outline:2px solid #82eafa;outline-offset:2px}
+#amp-editor .ae-mini-knob.ae-turning{box-shadow:0 0 0 2px #e0b25a}
+#amp-editor .ae-sw-knob output{font-variant-numeric:tabular-nums;color:#e0b25a;font-weight:700;font-size:12.5px}
+#amp-editor .ae-sw-idle{opacity:.55}
