@@ -1,4 +1,4 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-20';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-21';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
@@ -220,7 +220,7 @@ async function model(id,change=true){
  if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
  if(change&&id!==store.params.amp_type){
   const [gain,level]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
-  apply({amp_type:id,amp_enabled:true,amp_gain:gain,amp_level_db:level},'Abrir '+names[ids.indexOf(id)]);
+  apply({amp_type:id,amp_enabled:true,amp_gain:gain,amp_level_db:level,...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
  }
  type=id;for(const button of cards.children)button.setAttribute('aria-pressed',String(Number(button.dataset.ampId)===id));q('.ae-title').textContent=currentName().replace(/^Benzai /i,'');q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
  pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
