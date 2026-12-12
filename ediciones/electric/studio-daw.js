@@ -5,6 +5,7 @@
 // de mezcla y stems en WAV con normalización por plataforma. La sesión se guarda sola en este navegador.
 import { listTakes, loadAudio, saveAudio, saveProject, loadProject, channel } from './studio-store.js?v=web-studio-3';
 import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=web-studio-8';
+import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=web-studio-9';
 import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
 installSkin();
 
@@ -406,6 +407,7 @@ async function inspector() {
     box.insertAdjacentHTML('beforeend', `<div class="sub">CLIP · ${esc(c.name || 'sin nombre')}</div>`);
     box.append(row('Ganancia', c.gain, -24, 24, .1, ' dB', v => { c.gain = v; redrawTrack(t); }), row('Fade in', +c.fin.toFixed(2), 0, Math.min(20, c.dur), .01, ' s', v => { c.fin = v; redrawTrack(t); }), row('Fade out', +c.fout.toFixed(2), 0, Math.min(20, c.dur), .01, ' s', v => { c.fout = v; redrawTrack(t); }));
     box.insertAdjacentHTML('beforeend', `<p class="hint">Inicio ${bbt(c.start)} · duración ${c.dur.toFixed(2)} s</p>`);
+    if (await desktopToken()) vst3Section(box, t, c);
   }
   box.insertAdjacentHTML('beforeend', '<div class="sub">ENTRADA</div>');
   const src = document.createElement('label'); src.className = 'row'; src.innerHTML = '<span>Fuente</span><select style="grid-column:2/4"><option value="mic">Micrófono / interfaz</option><option value="pedal">Pedalera GuitAIr (sonido procesado)</option></select>'; src.querySelector('select').value = t.source; src.querySelector('select').onchange = e => { t.source = e.target.value; if (t.mon) startMonitor(t); render(); };
@@ -491,6 +493,50 @@ async function doExport() {
   }
   if (what !== 'mix') for (const t of P.tracks) { if (!t.clips.length) continue; status('Exportando pista ' + t.name + '…'); const out = await render0(t, a, b); download(wavOf(out, bits), `${base} - ${t.name.replace(/[^\p{L}\p{N} _.-]/gu, '')}.wav`); await new Promise(r => setTimeout(r, 400)); }
   if (what !== 'mix') status('Pistas exportadas.');
+}
+
+// ---------- VST3 (escritorio) ----------
+function vst3Section(box, t, c) {
+  const d = document.createElement('div'); d.className = 'fx plug';
+  d.innerHTML = `<header><span>Procesar con VST3</span><span class="pbtns"><button data-a="scan" title="Buscar plugins instalados">⟳</button></span></header>
+    <div class="pbody"><label class="row"><span>Plugin</span><select style="grid-column:2/4"><option value="">Buscando plugins…</option></select></label>
+    <button class="wide" data-a="ui">▣ Abrir interfaz del plugin</button><button class="wide primary" data-a="apply">Aplicar al clip</button>
+    <p class="hint">${c.vst3?.length ? 'Ya procesado con: ' + c.vst3.map(esc).join(' → ') + '. ' : ''}El plugin corre aparte de la pedalera y procesa el clip sin conexión (como AudioSuite). Deshacer con Ctrl+Z.</p></div>`;
+  const sel = d.querySelector('select');
+  const fill = async refresh => {
+    sel.innerHTML = '<option value="">Buscando plugins…</option>';
+    try {
+      const r = await vst3List(refresh); sel.innerHTML = '';
+      if (!r.plugins.length) sel.append(new Option(r.folders.length ? 'No hay plugins VST3 de efectos instalados' : 'No se encontró la carpeta VST3', ''));
+      for (const pl of r.plugins) sel.append(new Option(`${pl.name} · ${pl.vendor}`, pl.id));
+      if (r.failed.length) status(`${r.failed.length} plugin(s) VST3 no se pudieron leer y se omitieron.`);
+      if (P.vst3Last && r.plugins.some(x => x.id === P.vst3Last)) sel.value = P.vst3Last;
+    } catch (e) { sel.innerHTML = ''; sel.append(new Option(e.message, '')); }
+  };
+  fill(false); sel.onchange = () => { P.vst3Last = sel.value; };
+  d.querySelector('[data-a=scan]').onclick = () => fill(true);
+  P.vst3State ??= {};
+  d.querySelector('[data-a=ui]').onclick = async () => {
+    const id = sel.value; if (!id) return; status('Interfaz del plugin abierta en otra ventana: ajústalo y ciérrala para guardar.');
+    try { const r = await vst3Editor(id, P.vst3State[id]); P.vst3State[id] = r.state; dirty(); status(r.editor ? 'Ajustes del plugin guardados.' : 'Este plugin no tiene interfaz propia: se usará su ajuste por defecto.'); }
+    catch (e) { status('No se pudo abrir el plugin: ' + e.message); }
+  };
+  d.querySelector('[data-a=apply]').onclick = async () => {
+    const id = sel.value; if (!id) return; const name = sel.selectedOptions[0].text.split(' · ')[0];
+    const b = c.buf, sr = b.sampleRate, s0 = Math.floor(c.offset * sr), n = Math.max(1, Math.floor(c.dur * sr));
+    const slice = ac.createBuffer(b.numberOfChannels, n, sr); for (let ch = 0; ch < b.numberOfChannels; ch++) slice.copyToChannel(b.getChannelData(ch).subarray(s0, s0 + n), ch);
+    status(`Procesando «${c.name || 'clip'}» con ${name}…`);
+    try {
+      const out = await ac.decodeAudioData(await vst3Render(id, P.vst3State[id], wavOf(slice, 32)));
+      // recorta la cola en silencio, pero nunca por debajo de la duración original
+      let end = out.length; const floor = 1e-5; outer: for (; end > n; end--) for (let ch = 0; ch < out.numberOfChannels; ch++) if (Math.abs(out.getChannelData(ch)[end - 1]) > floor) break outer;
+      const nb = ac.createBuffer(out.numberOfChannels, Math.max(end, Math.min(out.length, n)), out.sampleRate); for (let ch = 0; ch < out.numberOfChannels; ch++) nb.copyToChannel(out.getChannelData(ch).subarray(0, nb.length), ch);
+      commit(); c.buf = nb; const key = bufId(nb); c.offset = 0; c.dur = nb.duration; c.vst3 = [...(c.vst3 || []), name];
+      saveAudio('b:' + key, [...Array(nb.numberOfChannels)].map((_, i) => nb.getChannelData(i))).catch(() => { });
+      rebuild(); status(`Clip procesado con ${name}.`); dirty(true);
+    } catch (e) { status('No se pudo procesar: ' + e.message); }
+  };
+  box.append(d);
 }
 
 // ---------- plugins ----------
