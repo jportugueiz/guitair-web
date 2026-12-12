@@ -43,6 +43,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
  box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
+  '<label class="ii-pickup">Tu pastilla <select class="ii-src"><option value="0">Humbucker de puente</option><option value="1">Humbucker de mástil</option><option value="2">Single coil (tipo Strat)</option><option value="3">Telecaster de puente</option><option value="4">P-90</option><option value="5">Activa (EMG y similares)</option></select></label><small class="ii-src-note"></small>'+
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
   '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Ajuste experimental para pastilla de puente. Comparado en 45 notas DI reservadas de FlameStudios. Mejora el espectro; el ataque, medido con la señal previa a la pulsación, casi no cambia frente a la entrada directa. Una segunda fuente independiente (IDMT, Stratocaster → Les Paul, 42 notas reservadas) confirma la mejora del espectro.</small>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
@@ -52,7 +53,13 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   '<button class="ii-fit">Calibrar y comprobar</button><button class="ii-apply" disabled>Activar emulación calibrada</button>'+
   '<button class="ii-bypass">'+originalLabel+'</button><span class="ii-status" role="status"></span></div>';
  anchor.before(box);
- const q=s=>box.querySelector(s),select=q('select'),status=s=>q('.ii-status').textContent=s;
+ const q=s=>box.querySelector(s),select=q('select:not(.ii-src)'),status=s=>q('.ii-status').textContent=s;
+ // Pastilla de la guitarra del usuario: convierte su circuito al de la referencia o del instrumento objetivo.
+ const sourceNotes=['Referencia de las emulaciones (ProBucker 3, datos del fabricante).','Humbucker de mástil tipo PAF · calculado con datos publicados (Seymour Duncan Antiquity: 7,8 kΩ, 4,22 H).','Single coil tipo Strat · calculado con datos publicados (Fender Pure Vintage 59: 5,8 kΩ, 2,2 H).','Telecaster de puente · calculado con datos publicados (Fender Pure Vintage 52: 6,6 kΩ, 3,8 H).','P-90 · calculado con datos publicados (Seymour Duncan Antiquity: 8,6 kΩ, 7,41 H).','Activa · salida con preamplificador, sin resonancia de pastilla.'];
+ const srcSelect=q('.ii-src');q('.ii-pickup').hidden=q('.ii-src-note').hidden=edition!=='electric';
+ const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
+ srcSelect.onchange=()=>{try{apply({instrument_source:Number(srcSelect.value)},'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);}catch(err){status(err.message);}showSource();};
+ showSource();
  for(const [id,label] of targets[edition])select.add(new Option(label,id));
  const portrait=q('.ii-portrait'),thumb=portrait.querySelector('img');
  const gallery=document.createElement('dialog');
@@ -151,6 +158,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
   q('.ii-description').textContent=(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  showSource();
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===plain(active));
   const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
