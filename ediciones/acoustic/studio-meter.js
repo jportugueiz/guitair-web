@@ -16,7 +16,8 @@ class LoudnessMeter extends AudioWorkletProcessor {
     super();
     this.f = [kWeight(sampleRate), kWeight(sampleRate)];
     this.block = Math.round(sampleRate * 0.1); this.acc = 0; this.n = 0; this.blocks = []; this.hist = [[], []]; this.tp = 0; this.peak = 0; this.gated = [];
-    this.port.onmessage = e => { if (e.data === 'reset') { this.blocks = []; this.gated = []; this.tp = 0; this.peak = 0; } };
+    this.port.onmessage = e => { if (e.data === 'reset') { this.blocks = []; this.gated = []; this.tp = 0; this.peak = 0; this.st = []; this.lra = NaN; this.maxM = -Infinity; this.maxS = -Infinity; this.k = 0; } };
+    this.st = []; this.lra = NaN; this.maxM = -Infinity; this.maxS = -Infinity; this.k = 0;
   }
   process(inputs) {
     const ch = inputs[0]; if (!ch || !ch[0]) return true;
@@ -42,7 +43,11 @@ class LoudnessMeter extends AudioWorkletProcessor {
     if (m4.length === 4) { const z = m4.reduce((a, b) => a + b, 0) / 4; if (L(z) > -70) this.gated.push(z); }
     let I = -Infinity;
     if (this.gated.length) { const abs = this.gated.reduce((a, b) => a + b, 0) / this.gated.length; const rel = L(abs) - 10; const g = this.gated.filter(z => L(z) > rel); if (g.length) I = L(g.reduce((a, b) => a + b, 0) / g.length); }
-    this.port.postMessage({ m, s, I, tp: this.tp > 0 ? 20 * Math.log10(this.tp) : -Infinity, peak: this.peak > 0 ? 20 * Math.log10(this.peak) : -Infinity });
+    // Rango de sonoridad (EBU Tech 3342): corto plazo cada 100 ms, compuerta absoluta −70 y relativa −20 LU, P95 − P10.
+    if (this.blocks.length === 30) { const z = this.blocks.reduce((a, b) => a + b, 0) / 30; if (L(z) > -70) this.st.push(z); }
+    if (m > this.maxM) this.maxM = m; if (this.blocks.length === 30 && s > this.maxS) this.maxS = s;
+    if (++this.k % 10 === 0 && this.st.length > 10) { const abs = this.st.reduce((a, b) => a + b, 0) / this.st.length, rel = L(abs) - 20, v = this.st.filter(z => L(z) > rel).map(L).sort((a, b) => a - b); if (v.length > 2) this.lra = v[Math.round((v.length - 1) * .95)] - v[Math.round((v.length - 1) * .10)]; }
+    this.port.postMessage({ lra: this.lra, maxM: this.maxM, maxS: this.maxS, m, s, I, tp: this.tp > 0 ? 20 * Math.log10(this.tp) : -Infinity, peak: this.peak > 0 ? 20 * Math.log10(this.peak) : -Infinity });
     this.peak *= 0.6;
   }
 }

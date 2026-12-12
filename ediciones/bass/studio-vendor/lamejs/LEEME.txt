@@ -1,0 +1,5 @@
+lamejs 1.2.1 (codificador MP3, port en JavaScript de LAME 3.100)
+Origen: paquete npm "lamejs" 1.2.1 (https://github.com/zhuker/lamejs), archivo lame.min.js sin modificar.
+Licencia: LGPL-3.0 (texto completo en COPYING.LESSER, que remite a COPYING; nota original del proyecto en USO-LAME.txt). Proyecto LAME: https://lame.sourceforge.io
+Uso en GuitAIr Studio: se carga como archivo aparte (separable y reemplazable por el usuario) dentro de
+studio-mp3-worker.js, solo para exportar a MP3. No se ha modificado.

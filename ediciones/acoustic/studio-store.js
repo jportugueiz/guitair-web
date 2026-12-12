@@ -26,3 +26,5 @@ export async function saveAudio(key, channels) { return tx(['audio'], 'readwrite
 export async function deleteTake(info) { await tx(['takes', 'audio'], 'readwrite', t => { t.objectStore('takes').delete(info.id); info.tracks.forEach(k => t.objectStore('audio').delete(k.key)); }); channel?.postMessage({ type: 'deleted', id: info.id }); }
 export async function saveProject(p) { return tx(['projects'], 'readwrite', t => { t.objectStore('projects').put(p); }); }
 export async function loadProject(id = 'current') { return tx(['projects'], 'readonly', t => req(t.objectStore('projects').get(id))); }
+export async function deleteAudio(keys) { return tx(['audio'], 'readwrite', t => { for (const k of keys) t.objectStore('audio').delete(k); }); }
+export async function audioKeys(prefix) { return tx(['audio'], 'readonly', t => req(t.objectStore('audio').getAllKeys())).then(ks => ks.filter(k => String(k).startsWith(prefix))); }

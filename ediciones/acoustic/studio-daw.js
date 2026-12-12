@@ -1,12 +1,19 @@
-// GuitAIr Studio · estación de grabación multipista en el navegador.
-// Sesión con tempo y cuadrícula, pistas ilimitadas, grabación simultánea (micrófono/interfaz o la pedalera GuitAIr) con
-// cuenta previa, metrónomo, punch y monitoreo de entrada; edición no destructiva con deshacer; mezclador con inserciones
-// (EQ de 4 bandas, compresor), envíos a reverb y delay, master con limitador y medidor LUFS/pico verdadero; exportación
-// de mezcla y stems en WAV con normalización por plataforma. La sesión se guarda sola en este navegador.
-import { listTakes, loadAudio, saveAudio, saveProject, loadProject, channel } from './studio-store.js?v=web-studio-3';
-import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=web-studio-8';
-import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=web-studio-9';
+// GuitAIr Studio PRO · estación de grabación multipista en el navegador.
+// Sesión con tempo y cuadrícula; pistas de audio, buses auxiliares y VCA; grabación (micro/interfaz o pedalera GuitAIr)
+// con cuenta previa, metrónomo, punch, grabación en ciclo con tomas y comping por barrido; edición no destructiva con
+// fundidos cruzados automáticos; automatización con carriles, puntos y curvas (Read/Touch/Latch); mezclador con la
+// tira de canal del motor BENZAI AUDIO (EQ SVF + compresor con sidechain, WASM), envíos pre/post, grupos y VCA; master
+// con limitador de pico verdadero BENZAI, medición EBU R128 completa, espectro, goniómetro, correlación y referencia A/B
+// con volumen igualado; exportación WAV/BWF, FLAC y MP3 de mezcla, stems y regiones. La sesión se guarda sola.
+import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-1';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-1';
+import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-1';
 import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-1';
+import * as A from './studio-auto.js?v=studio-pro-1';
+import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-1';
+import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-1';
+import { createAnalysis } from './studio-analysis.js?v=studio-pro-1';
 installSkin();
 
 const $ = id => document.getElementById(id);
@@ -16,14 +23,15 @@ const db2g = d => Math.pow(10, d / 20);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const COLORS = ['#3fd0ff', '#ff8a3d', '#8f7bff', '#39d98a', '#ff5d8f', '#ffd24d', '#4de0c8', '#c07bff', '#ff6b4a', '#7bb6ff'];
-const HEAD = 236;
+const HEAD = 236, TAKE_H = 40, AUTO_H = 64, DPR = () => Math.min(2, devicePixelRatio || 1);
+const GROUPS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
 
 const opener = (() => { try { return window.opener && window.opener.guitairStudioTap ? window.opener : null; } catch { return null; } })();
 const ac = new AudioContext({ latencyHint: 'interactive', ...(opener?.guitairStudioRate?.() ? { sampleRate: opener.guitairStudioRate() } : {}) });
 
-const P = { name: 'Proyecto sin título', bpm: 120, sig: [4, 4], markers: [], tracks: [], snap: true, grid: .25, loop: null, punch: false, click: false, count: true };
-const UI = { pps: 50, pos: 0, sel: { track: null, clip: null }, playing: false, rec: null, undo: [], redo: [], monitors: new Map(), lh: 92 };
-let G = null, play = null, saveTimer = null;
+const P = { version: 2, name: 'Proyecto sin título', bpm: 120, sig: [4, 4], markers: [], tracks: [], snap: true, grid: .25, loop: null, punch: false, click: false, count: true, xfadeMs: 10 };
+const UI = { pps: 50, pos: 0, sel: { track: null, clip: null }, playing: false, rec: null, undo: [], redo: [], monitors: new Map(), lh: 92, ab: 'A', mono: false, dim: false, faders: new Map(), writing: new Map() };
+let G = null, play = null, saveTimer = null, AN = null, REF = null;
 
 // ---------- tiempo musical ----------
 const beatLen = () => (60 / P.bpm) * (4 / P.sig[1]);
@@ -36,281 +44,501 @@ const projectEnd = () => P.tracks.reduce((e, t) => t.clips.reduce((x, c) => Math
 function status(t) { $('status').textContent = t; }
 
 // ---------- modelo ----------
+const isAudio = t => (t.kind || 'audio') === 'audio', isBus = t => t.kind === 'bus', isVca = t => t.kind === 'vca';
+function normTrack(t) {
+  t.kind ??= 'audio'; t.out ??= ''; t.sends ??= {}; t.group ??= ''; t.vca ??= ''; t.revPre ??= false; t.dlyPre ??= false;
+  t.auto ??= {}; t.autoShow ??= []; t.autoMode ??= 'read'; t.takes ??= []; t.showTakes ??= false; t.fx ??= []; t.clips ??= [];
+  t.eq = eqDefaults(t.eq); t.comp = compDefaults(t.comp); t.rev ??= 0; t.dly ??= 0; t.vol ??= 0; t.pan ??= 0;
+  return t;
+}
 function newTrack(name, extra = {}) {
   const i = P.tracks.length;
-  return { id: uid(), name, color: COLORS[i % COLORS.length], vol: 0, pan: 0, mute: false, solo: false, arm: false, mon: false, source: 'mic', device: '', inCh: 'mono0',
-    eq: { on: false, hp: 20, low: 0, mid: 0, midf: 1000, midq: 1, high: 0 }, comp: { on: false, thr: -18, ratio: 3, att: 10, rel: 150, makeup: 0 },
-    rev: 0, dly: 0, fx: [], clips: [], ...extra };
+  return normTrack({ id: uid(), name, color: COLORS[i % COLORS.length], vol: 0, pan: 0, mute: false, solo: false, arm: false, mon: false, source: 'mic', device: '', inCh: 'mono0', rev: 0, dly: 0, ...extra });
 }
 const bufId = b => b.__id || (b.__id = uid());
 function clip(buf, start, extra = {}) { bufId(buf); return { id: uid(), buf, start, offset: 0, dur: buf.duration, gain: 0, fin: 0, fout: 0, name: '', ...extra }; }
-const fxCopy = l => (l || []).map(f => ({ ...f, p: { ...f.p } }));
-const snapshot = () => P.tracks.map(t => ({ ...t, eq: { ...t.eq }, comp: { ...t.comp }, fx: fxCopy(t.fx), clips: t.clips.map(c => ({ ...c })) }));
-function commit() { UI.undo.push({ tracks: snapshot(), markers: P.markers.map(m => ({ ...m })) }); if (UI.undo.length > 100) UI.undo.shift(); UI.redo = []; dirty(); }
+// copia profunda que conserva las referencias a AudioBuffer (para deshacer)
+function dc(o) { if (o === null || typeof o !== 'object' || o instanceof AudioBuffer) return o; if (Array.isArray(o)) return o.map(dc); const r = {}; for (const k in o) r[k] = dc(o[k]); return r; }
+const snapshot = () => ({ tracks: dc(P.tracks), markers: dc(P.markers) });
+function commit() { UI.undo.push(snapshot()); if (UI.undo.length > 100) UI.undo.shift(); UI.redo = []; dirty(); }
 function restore(s) { P.tracks = s.tracks; P.markers = s.markers; const t = P.tracks.find(x => x.id === UI.sel.track?.id); UI.sel.track = t || null; UI.sel.clip = t?.clips.find(c => c.id === UI.sel.clip?.id) || null; rebuild(); dirty(); }
-function undo() { if (!UI.undo.length) return; UI.redo.push({ tracks: snapshot(), markers: P.markers.map(m => ({ ...m })) }); restore(UI.undo.pop()); status('Deshecho'); }
-function redo() { if (!UI.redo.length) return; UI.undo.push({ tracks: snapshot(), markers: P.markers.map(m => ({ ...m })) }); restore(UI.redo.pop()); status('Rehecho'); }
+function undo() { if (!UI.undo.length) return; UI.redo.push(snapshot()); restore(UI.undo.pop()); status('Deshecho'); }
+function redo() { if (!UI.redo.length) return; UI.undo.push(snapshot()); restore(UI.redo.pop()); status('Rehecho'); }
+const byId = id => P.tracks.find(t => t.id === id);
+const busesFor = t => P.tracks.filter(b => isBus(b) && b !== t && !feeds(b, t));
+// ¿b alimenta (directa o indirectamente) a t? (evita ciclos de ruteo)
+function feeds(b, t, seen = new Set()) { if (b === t) return true; if (seen.has(b.id)) return false; seen.add(b.id); const outs = [b.out, ...Object.keys(b.sends || {}).filter(k => b.sends[k].lvl > 0)].map(byId).filter(Boolean); return outs.some(o => o === t || feeds(o, t, seen)); }
 
 // ---------- motor de audio ----------
-function impulse(ctx, sec = 2.4) { const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let s = 9301 + c * 49297; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; const env = Math.pow(1 - i / n, 3) * (i < ctx.sampleRate * .012 ? i / (ctx.sampleRate * .012) : 1); d[i] = ((s / 2147483647) * 2 - 1) * env * .6; } } return b; }
+function revParams() { return { type: P.revType || 1, rt60: P.revSize || 2.4, size: P.revRoom ?? .7, damp: P.revDamp ?? .35, pre: P.revPre ?? 15, width: 1 }; }
+function dlyParams() { const dt = P.dlySync === false ? (P.dlyTime || .35) : beatLen() * (P.dlyNote || .75); return { type: P.dlyPing ? 5 : 4, time: clamp(dt, .02, 2) * 1000, fb: Math.min(.8, P.dlyFb ?? .35), tone: P.dlyTone ?? 5000, width: 1 }; }
 function trackChain(ctx, t, G) {
-  const n = {}; n.input = ctx.createGain();
-  n.hp = ctx.createBiquadFilter(); n.hp.type = 'highpass'; n.hp.Q.value = .707;
-  n.low = ctx.createBiquadFilter(); n.low.type = 'lowshelf'; n.low.frequency.value = 110;
-  n.mid = ctx.createBiquadFilter(); n.mid.type = 'peaking';
-  n.high = ctx.createBiquadFilter(); n.high.type = 'highshelf'; n.high.frequency.value = 7000;
-  n.comp = ctx.createDynamicsCompressor(); n.comp.knee.value = 4; n.wet = ctx.createGain(); n.dry = ctx.createGain(); n.makeup = ctx.createGain(); n.sum = ctx.createGain();
-  n.pan = ctx.createStereoPanner(); n.fader = ctx.createGain(); n.meter = ctx.createAnalyser(); n.meter.fftSize = 1024;
-  n.revS = ctx.createGain(); n.dlyS = ctx.createGain();
-  n.fxIn = ctx.createGain(); n.input.connect(n.fxIn); n.hp.connect(n.low).connect(n.mid).connect(n.high);
-  n.fx = buildInserts(ctx, t.fx, n.fxIn, n.hp, fxError);
-  n.high.connect(n.comp).connect(n.makeup).connect(n.wet).connect(n.sum); n.high.connect(n.dry).connect(n.sum);
-  n.sum.connect(n.pan).connect(n.fader); n.fader.connect(G.bus); n.fader.connect(n.meter);
-  n.fader.connect(n.revS).connect(G.revIn); n.fader.connect(n.dlyS).connect(G.dlyIn);
-  setTrack(n, t, ctx); return n;
+  const n = { t }; n.input = ctx.createGain(); n.fxIn = ctx.createGain(); n.stripIn = ctx.createGain();
+  n.strip = createStrip(ctx, t.eq, t.comp, 0, !!t.comp.sc); n.muteG = ctx.createGain(); n.amute = ctx.createGain();
+  n.pan = ctx.createStereoPanner(); n.fader = ctx.createGain(); n.vcaG = ctx.createGain(); n.meter = ctx.createAnalyser(); n.meter.fftSize = 2048; n.meter.smoothingTimeConstant = .7;
+  n.revS = ctx.createGain(); n.dlyS = ctx.createGain(); n.sends = new Map();
+  n.input.connect(n.fxIn); n.stripIn.connect(n.strip, 0, 0);
+  n.fx = buildInserts(ctx, t.fx, n.fxIn, n.stripIn, fxError);
+  n.strip.connect(n.muteG).connect(n.amute).connect(n.pan).connect(n.fader).connect(n.vcaG); n.vcaG.connect(n.meter);
+  const tap = pre => pre ? n.pan : n.vcaG;
+  tap(t.revPre).connect(n.revS).connect(G.revIn); tap(t.dlyPre).connect(n.dlyS).connect(G.dlyIn);
+  return n;
 }
-const audible = t => !t.mute && (!P.tracks.some(x => x.solo) || t.solo);
-function setTrack(n, t, ctx) {
-  const k = ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, k, .008), e = t.eq.on, c = t.comp.on;
-  s(n.hp.frequency, e ? t.eq.hp : 10); s(n.low.gain, e ? t.eq.low : 0); s(n.mid.gain, e ? t.eq.mid : 0); s(n.mid.frequency, t.eq.midf); s(n.mid.Q, t.eq.midq); s(n.high.gain, e ? t.eq.high : 0);
-  n.comp.threshold.value = t.comp.thr; n.comp.ratio.value = t.comp.ratio; n.comp.attack.value = t.comp.att / 1000; n.comp.release.value = t.comp.rel / 1000;
-  s(n.makeup.gain, db2g(t.comp.makeup)); s(n.wet.gain, c ? 1 : 0); s(n.dry.gain, c ? 0 : 1);
-  s(n.pan.pan, t.pan); s(n.fader.gain, audible(t) ? db2g(t.vol) : 0); s(n.revS.gain, t.rev); s(n.dlyS.gain, t.dly);
+// Solo con buses: un bus suena si recibe de una pista en solo; una pista suena si alimenta a un bus en solo.
+function soloSet() {
+  const soloed = P.tracks.filter(t => t.solo && !isVca(t)); if (!soloed.length) return null;
+  const on = new Set(soloed.map(t => t.id));
+  for (const s of soloed) for (const b of P.tracks) if (isBus(b) && feeds(s, b)) on.add(b.id);
+  for (const s of soloed.filter(isBus)) for (const t of P.tracks) if (!isVca(t) && feeds(t, s)) on.add(t.id);
+  return on;
+}
+const vcaOf = t => t.vca ? byId(t.vca) : null;
+function audible(t, solo = soloSet()) { const v = vcaOf(t); return !t.mute && !(v && v.mute) && (!solo || solo.has(t.id)); }
+// Valor efectivo de un destino: el del carril de automatización (modo distinto de Off) en la posición dada o el del modelo.
+function eff(t, key, base, at = UI.pos) { const lane = t.auto?.[key]; if (t.autoMode === 'off' || !A.has(lane) || UI.writing.has(t.id + key)) return base; const d = defOf(t, key); return d ? A.valueAt(d, lane, at) : base; }
+function defOf(t, key) { return A.targets(t, CATALOG, busesFor(t)).find(d => d.key === key); }
+function setTrack(n, t, ctx, solo = soloSet()) {
+  const k = ctx.currentTime, s = (p, v) => { if (!p.__auto) p.setTargetAtTime(v, k, .008); };
+  n.strip.setStrip({ ...t.eq, low: eff(t, 'eq.low', t.eq.low), mid: eff(t, 'eq.mid', t.eq.mid), hmid: eff(t, 'eq.hmid', t.eq.hmid), high: eff(t, 'eq.high', t.eq.high) }, { ...t.comp, thr: eff(t, 'comp.thr', t.comp.thr) }, 0, !!t.comp.sc);
+  s(n.muteG.gain, audible(t, solo) ? 1 : 0); s(n.amute.gain, eff(t, 'mute', 0) >= .5 ? 0 : 1);
+  s(n.pan.pan, eff(t, 'pan', t.pan)); s(n.fader.gain, dbGain(eff(t, 'vol', t.vol)));
+  const v = vcaOf(t); s(n.vcaG.gain, v ? dbGain(v.vol) : 1);
+  s(n.revS.gain, eff(t, 'rev', t.rev)); s(n.dlyS.gain, eff(t, 'dly', t.dly));
+  for (const [id, g] of n.sends) s(g.gain, eff(t, 'send:' + id, t.sends[id]?.lvl ?? 0));
 }
 function buildGraph(ctx, dest, live) {
-  const G = {}; G.bus = ctx.createGain(); G.master = ctx.createGain(); G.lim = ctx.createDynamicsCompressor(); G.limOn = ctx.createGain(); G.limOff = ctx.createGain(); G.out = ctx.createGain();
-  G.lim.threshold.value = -1; G.lim.ratio.value = 20; G.lim.attack.value = .001; G.lim.release.value = .08; G.lim.knee.value = 0;
-  G.mfx = buildInserts(ctx, P.masterFx, G.bus, G.master, fxError); G.master.connect(G.lim).connect(G.limOn).connect(G.out); G.master.connect(G.limOff).connect(G.out); G.out.connect(dest);
-  G.revIn = ctx.createGain(); G.conv = ctx.createConvolver(); G.conv.buffer = impulse(ctx, P.revSize || 2.4); G.revRet = ctx.createGain(); G.revIn.connect(G.conv).connect(G.revRet).connect(G.bus);
-  G.dlyIn = ctx.createGain(); G.delay = ctx.createDelay(4); G.fb = ctx.createGain(); G.dlyHp = ctx.createBiquadFilter(); G.dlyHp.type = 'highpass'; G.dlyHp.frequency.value = 180; G.dlyRet = ctx.createGain();
-  G.dlyIn.connect(G.delay).connect(G.dlyHp).connect(G.dlyRet).connect(G.bus); G.dlyHp.connect(G.fb).connect(G.delay);
+  const G = { ctx, live }; G.bus = ctx.createGain(); G.mstripIn = ctx.createGain(); G.master = ctx.createGain(); G.out = ctx.createGain();
+  G.mstrip = createStrip(ctx, P.masterEq, P.masterComp); G.lim = createLimiter(ctx);
+  G.mfx = buildInserts(ctx, P.masterFx, G.bus, G.mstripIn, fxError); G.mstripIn.connect(G.mstrip, 0, 0);
+  G.mstrip.connect(G.master).connect(G.lim).connect(G.out);
+  if (live) {
+    G.mixMon = ctx.createGain(); G.refGain = ctx.createGain(); G.refGain.gain.value = 0; G.mon = ctx.createGain(); G.monoN = ctx.createGain(); G.dimG = ctx.createGain();
+    G.out.connect(G.mixMon).connect(G.mon); G.refGain.connect(G.mon); G.mon.connect(G.monoN).connect(G.dimG).connect(dest);
+    G.spl = ctx.createChannelSplitter(2); G.anL = ctx.createAnalyser(); G.anR = ctx.createAnalyser(); G.anL.fftSize = G.anR.fftSize = 2048; G.spec = ctx.createAnalyser(); G.spec.fftSize = 8192; G.spec.smoothingTimeConstant = .75;
+    G.monoN.connect(G.spl); G.spl.connect(G.anL, 0); G.spl.connect(G.anR, 1); G.monoN.connect(G.spec);
+  } else G.out.connect(dest);
+  G.revIn = ctx.createGain(); G.rev = createFx(ctx, revParams()); G.revRet = ctx.createGain(); G.revIn.connect(G.rev).connect(G.revRet).connect(G.bus);
+  G.dlyIn = ctx.createGain(); G.dly = createFx(ctx, dlyParams()); G.dlyRet = ctx.createGain(); G.dlyIn.connect(G.dly).connect(G.dlyRet).connect(G.bus);
   G.revM = ctx.createAnalyser(); G.dlyM = ctx.createAnalyser(); G.revRet.connect(G.revM); G.dlyRet.connect(G.dlyM);
   G.meter = ctx.createAnalyser(); G.meter.fftSize = 2048; G.out.connect(G.meter);
-  G.tracks = new Map(P.tracks.map(t => [t.id, trackChain(ctx, t, G)]));
+  G.tracks = new Map(P.tracks.filter(t => !isVca(t)).map(t => [t.id, trackChain(ctx, t, G)]));
+  // ruteo: salida a master o a un bus; envíos a buses; llaves de sidechain
+  for (const [id, n] of G.tracks) {
+    const t = n.t, o = t.out && G.tracks.get(t.out); (o && !feeds(byId(t.out), t) ? n.vcaG.connect(o.input) : n.vcaG.connect(G.bus));
+    for (const [bid, sd] of Object.entries(t.sends || {})) { const b = G.tracks.get(bid); if (!b || feeds(byId(bid), t)) continue; const g = ctx.createGain(); (sd.pre ? n.pan : n.vcaG).connect(g).connect(b.input); n.sends.set(bid, g); }
+    const key = t.comp.sc && G.tracks.get(t.comp.sc); if (key && key !== n) key.strip.connect(n.strip, 0, 1);
+  }
   G.ready = Promise.all([G.mfx.ready, ...[...G.tracks.values()].map(n => n.fx.ready)]);
+  const solo = soloSet(); for (const n of G.tracks.values()) setTrack(n, n.t, ctx, solo);
   setMaster(G, ctx); return G;
 }
 function setMaster(G, ctx) {
   const k = ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, k, .008);
-  s(G.master.gain, db2g(P.masterVol || 0)); s(G.limOn.gain, P.limiter !== false ? 1 : 0); s(G.limOff.gain, P.limiter !== false ? 0 : 1);
-  s(G.revRet.gain, db2g(P.revRet ?? 0)); s(G.dlyRet.gain, db2g(P.dlyRet ?? 0));
-  const dt = P.dlySync === false ? (P.dlyTime || .35) : beatLen() * (P.dlyNote || .75); s(G.delay.delayTime, clamp(dt, .02, 3.9)); s(G.fb.gain, P.dlyFb ?? .35);
+  s(G.master.gain, dbGain(P.masterVol || 0)); G.lim.set(P.limiter !== false, P.ceiling ?? -1);
+  G.mstrip.setStrip(P.masterEq, P.masterComp);
+  s(G.revRet.gain, dbGain(P.revRet ?? 0)); s(G.dlyRet.gain, dbGain(P.dlyRet ?? 0));
+  G.rev.set(revParams()); G.dly.set(dlyParams());
+  if (G.live) { G.monoN.channelCountMode = 'explicit'; G.monoN.channelCount = UI.mono ? 1 : 2; s(G.dimG.gain, UI.dim ? db2g(-20) : 1); abGains(G); }
 }
 async function ensureLoudness() {
-  if (G.loud || !ac.audioWorklet) return;
-  try { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=web-studio-3', import.meta.url)); G.loud = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); G.out.connect(G.loud); G.loud.port.onmessage = e => UI.loud = e.data; } catch (e) { console.warn(e); }
+  if (!ac.audioWorklet) return; const g = G;
+  try {
+    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-1', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
+    if (g && !g.loud) { g.out.connect(UI.loudNode); g.loud = UI.loudNode; }
+  } catch (e) { console.warn(e); }
+}
+// Libera los procesadores del grafo anterior (los AudioWorklet seguirían corriendo aunque estén desconectados).
+function disposeGraph(g) {
+  try { g.dimG?.disconnect(); g.out.disconnect(); } catch { }
+  for (const n of g.tracks.values()) { try { n.input.disconnect(); n.vcaG.disconnect(); } catch { } n.fx.dispose(); n.strip.kill(); }
+  g.mfx.dispose(); for (const x of [g.mstrip, g.lim, g.rev, g.dly]) x.kill();
 }
 function rebuild() {
-  const wasPlaying = UI.playing && !UI.rec, pos = UI.pos;
+  const wasPlaying = UI.playing && !UI.rec, pos = wasPlaying ? now() : UI.pos;
   if (play) stopSources();
-  if (G) { try { G.out.disconnect(); } catch { } for (const [, m] of UI.monitors) try { m.src.disconnect(); } catch { } }
-  G = buildGraph(ac, ac.destination, true); ensureLoudness();
+  if (G) { disposeGraph(G); for (const [, m] of UI.monitors) try { m.src.disconnect(); } catch { } }
+  G = buildGraph(ac, ac.destination, true); AN?.attach({ spec: G.spec, l: G.anL, r: G.anR }); ensureLoudness();
   for (const t of P.tracks) if (t.mon) startMonitor(t);
   render(); if (wasPlaying) startPlay(pos);
 }
-function live(t) { const n = G?.tracks.get(t.id); if (n) for (const x of P.tracks) { const m = G.tracks.get(x.id); if (m) setTrack(m, x, ac); } dirty(); }
+function live() { if (!G) return; const solo = soloSet(); for (const n of G.tracks.values()) setTrack(n, n.t, ac, solo); dirty(); }
+
+// ---------- clips: fundidos cruzados automáticos ----------
+function xfades(t) {
+  const m = new Map(), cs = t.clips.slice().sort((a, b) => a.start - b.start);
+  for (const c of cs) m.set(c, { xin: 0, xout: 0 });
+  for (let i = 0; i < cs.length; i++) for (let j = 0; j < i; j++) {
+    const a = cs[j], b = cs[i], ae = a.start + a.dur, be = b.start + b.dur;
+    if (ae > b.start + 1e-4 && ae < be && a.start < b.start) { const o = ae - b.start; m.get(b).xin = Math.max(m.get(b).xin, o); m.get(a).xout = Math.max(m.get(a).xout, o); }
+  }
+  return m;
+}
+// Envolvente de ganancia del clip en el tiempo tt (s desde el inicio del clip): fundidos del usuario (lineales) y cruzados (igual potencia).
+function clipEnv(c, x) {
+  const base = db2g(c.gain);
+  return tt => { let f = base; if (c.fin && tt < c.fin) f *= tt / c.fin; if (c.fout && tt > c.dur - c.fout) f *= Math.max(0, (c.dur - tt) / c.fout); if (x?.xin && tt < x.xin) f *= Math.sin(Math.PI / 2 * clamp(tt / x.xin, 0, 1)); if (x?.xout && tt > c.dur - x.xout) f *= Math.cos(Math.PI / 2 * clamp((tt - (c.dur - x.xout)) / x.xout, 0, 1)); return f; };
+}
 function scheduleClips(ctx, G, from, when, until = Infinity, only) {
   const srcs = [];
   for (const t of P.tracks) {
-    if (only && t !== only) continue;
-    const n = G.tracks.get(t.id);
+    if (!isAudio(t) || (only && t !== only)) continue;
+    const n = G.tracks.get(t.id); if (!n) continue; const X = xfades(t);
     for (const c of t.clips) {
       const end = c.start + c.dur; if (end <= from || c.start >= until) continue;
       const skip = Math.max(0, from - c.start), at = when + Math.max(0, c.start - from), dur = Math.min(c.dur - skip, until - Math.max(c.start, from)); if (dur <= 0) continue;
       const s = ctx.createBufferSource(); s.buffer = c.buf; const g = ctx.createGain(); s.connect(g).connect(n.input);
-      const base = db2g(c.gain), p = g.gain, t0 = at - skip;
-      p.setValueAtTime(c.fin && skip < c.fin ? base * skip / c.fin : base, Math.max(0, at - .001));
-      if (c.fin && skip < c.fin) p.linearRampToValueAtTime(base, t0 + c.fin);
-      if (c.fout) { const fs = t0 + c.dur - c.fout; if (fs > at) p.setValueAtTime(base, fs); p.linearRampToValueAtTime(0, t0 + c.dur); }
+      const x = X.get(c), env = clipEnv(c, x), A1 = Math.max(c.fin || 0, x.xin), B1 = Math.max(c.fout || 0, x.xout), p = g.gain, t0 = at - skip;
+      const seg = (a, b) => { const len = b - a; if (len <= 1e-4) return; const N = Math.max(8, Math.min(20000, Math.ceil(len * 400))), arr = new Float32Array(N); for (let i = 0; i < N; i++) arr[i] = env(a + len * i / (N - 1)); p.setValueCurveAtTime(arr, t0 + a, len); };
+      if (!A1 && !B1) p.setValueAtTime(env(skip), at);
+      else if (A1 + B1 >= c.dur - skip || c.dur - skip < 2) seg(skip, skip + dur);
+      else { if (skip < A1) seg(skip, A1); else p.setValueAtTime(env(skip), at); const fs = Math.max(skip, c.dur - B1); if (fs < skip + dur) { if (fs > A1) p.setValueAtTime(db2g(c.gain), t0 + Math.max(A1, skip) + 1e-4); seg(fs + 2e-4, Math.min(c.dur, skip + dur)); } }
       s.start(at, c.offset + skip, dur); srcs.push(s);
     }
   }
   return srcs;
 }
-function clicks(from, when, bars) {
-  const out = [], b = beatLen(), first = Math.ceil(from / b - 1e-6);
-  for (let i = first; i * b < from + bars; i++) {
-    const t = when + (i * b - from); if (t < ac.currentTime) continue;
+
+// ---------- automatización en el grafo ----------
+function autoParam(n, t, key) {
+  if (key === 'vol') return [n.fader.gain, v => dbGain(v)];
+  if (key === 'pan') return [n.pan.pan, v => v];
+  if (key === 'mute') return [n.amute.gain, v => v >= .5 ? 0 : 1];
+  if (key === 'rev') return [n.revS.gain, v => v];
+  if (key === 'dly') return [n.dlyS.gain, v => v];
+  if (key.startsWith('send:')) { const g = n.sends.get(key.slice(5)); return g ? [g.gain, v => v] : null; }
+  if (key.startsWith('eq.')) { const nm = { 'eq.low': 'lowG', 'eq.mid': 'lmidG', 'eq.hmid': 'hmidG', 'eq.high': 'highG' }[key]; return [n.strip.parameters.get(nm), v => t.eq.on ? v : 0]; }
+  if (key === 'comp.thr') return [n.strip.parameters.get('thr'), v => v];
+  return null;
+}
+// Programa la automatización de [from, until) a partir del instante when. Devuelve los destinos de plugin (se aplican aparte).
+function scheduleAuto(ctx, G, from, when, until, first) {
+  const fxl = [];
+  for (const t of P.tracks) {
+    if (t.autoMode === 'off') continue; const n = G.tracks.get(t.id); if (!n) continue;
+    for (const [key, lane] of Object.entries(t.auto || {})) {
+      if (!A.has(lane) || UI.writing.has(t.id + key)) continue; const d = defOf(t, key); if (!d) continue;
+      if (key.startsWith('fx:')) { fxl.push({ t, key, d, lane }); continue; }
+      const pm = autoParam(n, t, key); if (!pm || !pm[0]) continue; const [p, map] = pm;
+      const last = lane.pts[lane.pts.length - 1].t, end = Number.isFinite(until) ? until : Math.max(from, last) + .25, dur = end - from - .003;
+      if (first) { p.cancelScheduledValues(0); p.__auto = true; (G.autoParams ??= new Set()).add(p); p.setValueAtTime(map(A.valueAt(d, lane, from)), Math.max(0, when - .002)); }
+      if (dur > .01) p.setValueCurveAtTime(A.curve(d, lane, from, dur, map, d.kind === 'step' ? 1000 : 200), when, dur);
+    }
+  }
+  return fxl;
+}
+function cancelAuto() { if (!G?.autoParams) return; for (const p of G.autoParams) { p.cancelScheduledValues(0); p.__auto = false; } G.autoParams.clear(); live(); }
+function applyFxAuto(list, time, g = G) { for (const { key, d, lane } of list) { const [, fxid, k] = key.split(':'), node = liveNode({ id: fxid }, g), v = A.valueAt(d, lane, time); if (node && d.fx && node.__last?.[k] !== v) { (node.__last ??= {})[k] = v; node.set({ ...fxDefaults(d.fx.type), ...d.fx.p, [k]: v }); } } }
+
+// ---------- transporte (ciclo sin huecos: cada pasada se programa por adelantado) ----------
+function clicksIn(a, b, whenOfT) {
+  const out = [], bl = beatLen();
+  for (let i = Math.ceil(a / bl - 1e-6); i * bl < b - 1e-6; i++) {
+    const t = whenOfT(i * bl); if (t < ac.currentTime) continue;
     const o = ac.createOscillator(), g = ac.createGain(), acc = ((i % P.sig[0]) + P.sig[0]) % P.sig[0] === 0;
     o.frequency.value = acc ? 1760 : 1180; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(acc ? .5 : .3, t + .001); g.gain.exponentialRampToValueAtTime(.0001, t + .06);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08); out.push(o);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08); o.__t = t; out.push(o);
   }
   return out;
 }
+function schedulePass(from, when, until, first) {
+  const s = Math.max(0, from), w = when + Math.max(0, -from);
+  play.srcs.push(...scheduleClips(ac, G, s, w, until));
+  play.fxAuto = scheduleAuto(ac, G, s, w, until, first);
+  if (REF) refStart(s, w, until);
+  if (Number.isFinite(until)) { const lim = P.click ? until : first ? Math.min(until, from + play.pre) : from; if (lim > from) play.clicks.push(...clicksIn(from, lim, x => when + (x - from))); }
+  else { play.open = { from, when }; play.clickTo = from; }
+}
 async function startPlay(from = UI.pos, pre = 0) {
   await ac.resume(); stopSources();
-  const when = ac.currentTime + .06, until = P.loop && !UI.rec ? P.loop.b : Infinity;
-  const srcs = scheduleClips(ac, G, Math.max(0, from), when + Math.max(0, -from), until);
-  play = { srcs, when, from, clicks: P.click || pre ? clicks(from, when, P.click ? 3600 : pre) : [] };
-  UI.playing = true; $('t-play').textContent = '❚❚'; requestAnimationFrame(tick);
+  const loop = P.loop && !(UI.rec && P.punch) && from < P.loop.b ? { ...P.loop } : null, when = ac.currentTime + .06;
+  play = { srcs: [], clicks: [], when, from, loop, pre, clickTo: from, refs: [] };
+  const end = loop ? loop.b : Infinity;
+  schedulePass(from, when, end, true);
+  play.nextWhen = when + (end - from);
+  UI.playing = true; $('t-play').textContent = '❚❚'; if (from <= .05) G.loud?.port.postMessage('reset'); requestAnimationFrame(tick);
 }
-function stopSources() { if (!play) return; for (const s of [...play.srcs, ...play.clicks]) try { s.stop(); } catch { } play = null; }
-function stopPlay() { stopSources(); UI.playing = false; $('t-play').textContent = '▶'; }
-const now = () => play ? play.from + Math.max(0, ac.currentTime - play.when) : UI.pos;
+function pump() { // programa la siguiente pasada del ciclo y el metrónomo con anticipación
+  if (!play) return; const L = play.loop;
+  while (L && ac.currentTime > play.nextWhen - .5) {  schedulePass(L.a, play.nextWhen, L.b, false); play.passStart = play.nextWhen; play.nextWhen += L.b - L.a; }
+  const o = play.open;
+  if (o && (P.click || play.pre)) { const lim = P.click ? Infinity : play.from + play.pre, b = Math.min(o.from + (ac.currentTime - o.when) + .8, lim); if (b > play.clickTo) { play.clicks.push(...clicksIn(play.clickTo, b, x => o.when + (x - o.from))); play.clickTo = b; } }
+  if (play.clicks.length > 64) play.clicks = play.clicks.filter(c => c.__t === undefined || c.__t > ac.currentTime - 1);
+  if (play.fxAuto?.length) applyFxAuto(play.fxAuto, now());
+}
+function stopSources() { if (!play) return; for (const s of [...play.srcs, ...play.clicks, ...(play.refs || [])]) try { s.stop(); } catch { } play = null; cancelAuto(); }
+function stopPlay() { stopSources(); UI.playing = false; $('t-play').textContent = '▶'; for (const k of [...UI.writing.keys()]) UI.writing.delete(k); live(); }
+function now() {
+  if (!play) return UI.pos; const e = play.from + Math.max(0, ac.currentTime - play.when), L = play.loop;
+  return L && e >= L.b ? L.a + ((e - L.b) % (L.b - L.a)) : e;
+}
 const mbuf = new Float32Array(2048);
 function peakOf(an) { an.getFloatTimeDomainData(mbuf); let p = 0; for (let i = 0; i < an.fftSize && i < mbuf.length; i++) { const a = Math.abs(mbuf[i]); if (a > p) p = a; } return p; }
-const meterW = p => clamp((g2db(p) + 60) / 60 * 100, 0, 100);
+const meterW = p => clamp((g2db(p) + 60) / 66 * 100, 0, 100);
 function tick() {
   if (UI.playing) {
-    UI.pos = now();
-    if (P.loop && !UI.rec && UI.pos >= P.loop.b) { startPlay(P.loop.a); return; }
-    if (!P.loop && !UI.rec && UI.pos > projectEnd() + 2 && !P.click) { stopPlay(); UI.pos = projectEnd(); }
-    follow();
+    pump(); UI.pos = now();
+    if (!play?.loop && !UI.rec && UI.pos > projectEnd() + 2 && !P.click) { stopPlay(); UI.pos = projectEnd(); }
+    latchWrite(); follow(); autoFaders();
   }
-  meters(); drawCursor(); if (UI.playing || UI.monitors.size) requestAnimationFrame(tick);
+  meters(); drawCursor(); AN?.draw(UI.loud); if (UI.playing || UI.monitors.size) requestAnimationFrame(tick);
 }
+let idleN = 0; function idleTick() { if (!UI.playing && !UI.monitors.size && ++idleN % 3 === 0) { meters(); AN?.draw(UI.loud); } requestAnimationFrame(idleTick); }
 function meters() {
   if (!G) return;
-  for (const t of P.tracks) { const n = G.tracks.get(t.id); if (!n) continue; const w = meterW(peakOf(n.meter)) + '%'; document.querySelectorAll(`[data-meter="${t.id}"]`).forEach(e => e.style[e.classList.contains('v') ? 'height' : 'width'] = w); }
+  for (const [id, n] of G.tracks) { const w = meterW(peakOf(n.meter)) + '%'; document.querySelectorAll(`[data-meter="${id}"]`).forEach(e => e.style[e.classList.contains('v') ? 'height' : 'width'] = w); }
   const mw = meterW(peakOf(G.meter)) + '%'; document.querySelectorAll('[data-meter=master]').forEach(e => e.style.height = mw);
   document.querySelectorAll('[data-meter=rev]').forEach(e => e.style.height = meterW(peakOf(G.revM)) + '%'); document.querySelectorAll('[data-meter=dly]').forEach(e => e.style.height = meterW(peakOf(G.dlyM)) + '%');
-  const L = UI.loud; if (L) { const f = v => Number.isFinite(v) ? v.toFixed(1) : '—'; const el = $('loud'); if (el) el.innerHTML = `<span>M</span><b>${f(L.m)}</b><span>S</span><b>${f(L.s)}</b><span>INT</span><b>${f(L.I)} LUFS</b><span>TP</span><b style="color:${L.tp > -1 ? '#ff6b6b' : '#7ef0ff'}">${f(L.tp)} dBTP</b>`; }
+  const gr = $('lim-gr'); if (gr) gr.textContent = 'GR ' + (G.lim.gr < -.05 ? G.lim.gr.toFixed(1) : '0,0') + ' dB';
+  const L = UI.loud; if (L) { const f = v => Number.isFinite(v) ? v.toFixed(1) : '—'; const el = $('loud'); if (el) el.innerHTML = `<span>S</span><b>${f(L.s)}</b><span>INT</span><b>${f(L.I)}</b><span>TP</span><b style="color:${L.tp > -1 ? '#ff6b6b' : '#7ef0ff'}">${f(L.tp)}</b>`; }
 }
 function follow() { const a = $('arrange'), x = HEAD + UI.pos * UI.pps; if (x > a.scrollLeft + a.clientWidth - 60 || x < a.scrollLeft + HEAD) a.scrollLeft = Math.max(0, x - HEAD - 120); }
+function autoFaders() { for (const t of P.tracks) { const f = UI.faders.get(t.id); if (f && t.autoMode !== 'off' && A.has(t.auto.vol) && !UI.writing.has(t.id + 'vol')) f.show(A.valueAt(defOf(t, 'vol'), t.auto.vol, UI.pos)); } }
+
+// ---------- escritura de automatización (Touch / Latch) ----------
+function touchValue(t, key, v) {
+  if (!UI.playing || UI.rec || !['touch', 'latch'].includes(t.autoMode)) return false;
+  const id = t.id + key, d = defOf(t, key); if (!d) return false;
+  if (!UI.writing.has(id)) { commit(); const n = G.tracks.get(t.id), pm = n && autoParam(n, t, key); if (pm?.[0]) { pm[0].cancelScheduledValues(0); pm[0].__auto = false; } t.auto[key] ??= { pts: [] }; UI.writing.set(id, { t, key, d, last: now(), v }); if (!t.autoShow.includes(key)) t.autoShow.push(key); }
+  const w = UI.writing.get(id), tt = now(); A.writeRange(t.auto[key], Math.min(w.last, tt), tt, v); w.last = tt; w.v = v; return true;
+}
+function touchRelease(t, key) { const w = UI.writing.get(t.id + key); if (!w || t.autoMode === 'latch') return; UI.writing.delete(t.id + key); A.thin(w.d, t.auto[key]); if (UI.playing) startPlay(now()); render(); }
+function latchWrite() { for (const w of UI.writing.values()) { const tt = now(); if (tt > w.last + .1 || tt < w.last) { A.writeRange(w.t.auto[w.key], tt < w.last ? tt : w.last, tt, w.v); w.last = tt; } } }
 
 // ---------- monitoreo y grabación ----------
 async function micStream(t) { return navigator.mediaDevices.getUserMedia({ audio: { deviceId: t.device ? { exact: t.device } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } }); }
-function routeInput(src, t) { // devuelve un nodo con la selección de canal, estéreo
+function routeInput(src, t) {
   if (t.inCh === 'stereo') return src;
   const sp = ac.createChannelSplitter(2), mg = ac.createChannelMerger(2), k = t.inCh === 'mono1' ? 1 : 0; src.connect(sp); sp.connect(mg, k, 0); sp.connect(mg, k, 1); return mg;
 }
 async function startMonitor(t) {
-  stopMonitor(t); if (t.source !== 'mic') return;
+  stopMonitor(t); if (t.source !== 'mic' || !isAudio(t)) return;
   try { const stream = await micStream(t), src = ac.createMediaStreamSource(stream), node = routeInput(src, t); node.connect(G.tracks.get(t.id).input); UI.monitors.set(t.id, { stream, src: node }); requestAnimationFrame(tick); }
   catch (e) { t.mon = false; status('No se pudo abrir la entrada: ' + e.message); render(); }
 }
 function stopMonitor(t) { const m = UI.monitors.get(t.id); if (!m) return; try { m.src.disconnect(); } catch { } m.stream.getTracks().forEach(x => x.stop()); UI.monitors.delete(t.id); }
 async function recNode() { if (!ac.__rec) { await ac.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-3', import.meta.url)); ac.__rec = true; } return new AudioWorkletNode(ac, 'guitair-studio-recorder', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); }
+const latencySec = () => (P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000)) / 1000 + (G?.lim?.latency || 0) / ac.sampleRate;
 async function startRecord() {
-  const armed = P.tracks.filter(t => t.arm);
+  const armed = P.tracks.filter(t => t.arm && isAudio(t));
   if (!armed.length) { status('Arma una pista (botón R) o crea una con «+ Pista».'); return; }
   await ac.resume();
-  const pre = P.count ? barLen() : 0, start = (P.punch && P.loop ? P.loop.a : UI.pos);
-  const takes = [];
+  const cycle = !!P.loop && !P.punch, pre = P.count ? barLen() : 0, start = (P.loop && (P.punch || cycle) ? P.loop.a : UI.pos);
+  const takes = [], recId = 'r' + Date.now().toString(36);
   for (const t of armed) {
-    const buf = { l: [], r: [], n: 0 }; let stop;
+    const buf = { l: [], r: [], n: 0, flushed: 0, parts: 0 }; let stop;
     if (t.source === 'pedal') {
       if (!opener) { status('Abre el estudio desde la pedalera (ABRIR ESTUDIO) con el audio iniciado para grabar su sonido.'); return; }
       stop = await opener.guitairStudioTap((l, r) => { buf.l.push(l); buf.r.push(r); buf.n += l.length; });
       if (!stop) { status('Inicia el audio en la pedalera para grabar su sonido.'); return; }
     } else {
-      const m = UI.monitors.get(t.id); let stream = m?.stream, owned = false, node;
+      const m = UI.monitors.get(t.id); let stream = m?.stream, owned = false;
       if (!stream) { stream = await micStream(t); owned = true; }
       const src = ac.createMediaStreamSource(stream), routed = routeInput(src, t), rn = await recNode();
       routed.connect(rn, 0, 0);
       rn.port.onmessage = e => { if (e.data.l) { buf.l.push(e.data.l); buf.r.push(e.data.r); buf.n += e.data.l.length; } };
       rn.port.postMessage('start');
       stop = () => { rn.port.postMessage('stop'); setTimeout(() => { try { routed.disconnect(); } catch { } if (owned) stream.getTracks().forEach(x => x.stop()); }, 120); };
-      node = rn;
     }
     takes.push({ t, buf, stop });
   }
   const t0 = ac.currentTime;
-  UI.rec = { takes, start, pre, rate: ac.sampleRate, t0, lead: 0 };
-  $('t-rec').classList.add('on'); status(`● Grabando en ${armed.map(t => t.name).join(', ')}${pre ? ' · cuenta previa' : ''}`);
+  UI.rec = { id: recId, takes, start, pre, rate: ac.sampleRate, t0, lead: 0, cycle, loop: P.loop ? { ...P.loop } : null, lat: latencySec() };
+  $('t-rec').classList.add('on'); status(`● Grabando en ${armed.map(t => t.name).join(', ')}${cycle ? ' · ciclo: cada pasada es una toma' : ''}${pre ? ' · cuenta previa' : ''}`);
   await startPlay(start - pre, pre);
   if (UI.rec && play) UI.rec.lead = Math.max(0, play.when - t0);
+  journal();
 }
+// Diario de grabación: cada 4 s se guarda el audio nuevo en IndexedDB; si el navegador se cierra, se recupera al abrir.
+async function journal() {
+  const r = UI.rec; if (!r) return;
+  try {
+    for (const [i, k] of r.takes.entries()) { const b = k.buf, nl = b.l.length; if (nl <= b.flushed) continue; const L = concat(b.l.slice(b.flushed, nl)), R = concat(b.r.slice(b.flushed, nl)); b.flushed = nl; await saveAudio(`rec:${r.id}:${i}:${b.parts++}`, [L, R]); }
+    await saveProject({ id: 'recjournal', rec: r.id, start: r.start, pre: r.pre, lead: r.lead, lat: r.lat, rate: r.rate, tracks: r.takes.map((k, i) => ({ id: k.t.id, name: k.t.name, parts: k.buf.parts, i })), t: Date.now() });
+  } catch (e) { console.warn('diario', e); }
+  if (UI.rec === r) setTimeout(journal, 4000);
+}
+const concat = list => { const n = list.reduce((a, b) => a + b.length, 0), o = new Float32Array(n); let k = 0; for (const c of list) { o.set(c, k); k += c.length; } return o; };
+async function recoverJournal() {
+  const j = await loadProject('recjournal').catch(() => null); if (!j || j.done || !j.tracks) return 0;
+  let n = 0;
+  for (const tr of j.tracks) {
+    const parts = []; for (let p = 0; p < tr.parts; p++) { const a = await loadAudio(`rec:${j.rec}:${tr.i}:${p}`).catch(() => null); if (a) parts.push(a); }
+    if (!parts.length) continue;
+    const L = concat(parts.map(p => p[0])), R = concat(parts.map(p => p[1])), b = ac.createBuffer(2, L.length, j.rate); b.copyToChannel(L, 0); b.copyToChannel(R, 1);
+    const off = j.pre + j.lat + (j.lead || 0); if (off >= b.duration) continue;
+    let t = byId(tr.id); if (!t) { t = newTrack(tr.name + ' (recuperada)'); P.tracks.push(t); }
+    const c = clip(b, j.start, { offset: off, dur: b.duration - off, name: 'Recuperada' }); t.clips.push(c); t.takes.push({ id: uid(), name: 'Recuperada', clip: { ...c } });
+    await saveAudio('b:' + bufId(b), [L, R]); n++;
+  }
+  await closeJournal(j.rec, j.tracks);
+  return n;
+}
+async function closeJournal(id, tracks) { try { const keys = []; for (const tr of tracks) for (let p = 0; p < (tr.parts ?? 999); p++) keys.push(`rec:${id}:${tr.i}:${p}`); await deleteAudio(keys.slice(0, 5000)); await saveProject({ id: 'recjournal', done: true }); } catch { } }
 function stopRecord() {
   const r = UI.rec; if (!r) return; UI.rec = null; $('t-rec').classList.remove('on');
   r.takes.forEach(k => k.stop()); stopPlay();
   setTimeout(() => {
-    commit();
-    const lat = (P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000)) / 1000;
-    let added = 0;
+    commit(); let added = 0, takesN = 0;
     for (const { t, buf } of r.takes) {
       if (!buf.n) continue;
       const b = ac.createBuffer(2, buf.n, r.rate), L = b.getChannelData(0), R = b.getChannelData(1); let o = 0;
       buf.l.forEach((c, i) => { L.set(c, o); R.set(buf.r[i], o); o += c.length; });
-      // la toma empieza en (start - pre); se quita la cuenta previa y la latencia de ida y vuelta.
-      let offset = r.pre + lat + (r.lead || 0), cs = r.start; if (offset >= b.duration) continue;
-      let dur = b.duration - offset;
-      if (P.punch && P.loop) { dur = Math.min(dur, P.loop.b - P.loop.a); }
-      const take = (t.clips.filter(c => c.name.startsWith('Toma')).length) + 1;
-      t.clips.push(clip(b, cs, { offset, dur, name: 'Toma ' + take })); added++;
+      const offset = r.pre + r.lat + (r.lead || 0); if (offset >= b.duration) continue;
+      const num = () => t.takes.length + 1;
+      if (r.cycle && r.loop) {
+        const Lp = r.loop.b - r.loop.a, total = b.duration - offset; let passes = Math.floor(total / Lp + 1e-6); const rem = total - passes * Lp; if (rem > Math.min(1, Lp * .25)) passes++;
+        let lastFull = null;
+        for (let k = 0; k < passes; k++) { const off = offset + k * Lp, dur = Math.min(Lp, b.duration - off); if (dur <= .05) continue; const c = clip(b, r.loop.a, { offset: off, dur, name: 'Toma ' + num() }); t.takes.push({ id: uid(), name: c.name, clip: c }); takesN++; if (dur >= Lp - .01) lastFull = c; else if (!lastFull) lastFull = c; }
+        if (lastFull) { replaceRange(t, r.loop.a, r.loop.a + lastFull.dur, { ...lastFull, id: uid() }); t.showTakes = true; added++; }
+      } else {
+        let dur = b.duration - offset; if (P.punch && r.loop) dur = Math.min(dur, r.loop.b - r.loop.a);
+        const c = clip(b, r.start, { offset, dur, name: 'Toma ' + num() }); t.takes.push({ id: uid(), name: c.name, clip: { ...c, id: uid() } }); replaceRange(t, c.start, c.start + c.dur, c); added++; takesN++;
+      }
       saveAudio('b:' + bufId(b), [L, R]).catch(() => { });
     }
-    status(added ? `Grabación agregada · latencia compensada ${Math.round(lat * 1000)} ms` : 'No llegó audio de la entrada.'); UI.pos = r.start; render(); dirty(true);
+    closeJournal(r.id, r.takes.map((k, i) => ({ i, parts: k.buf.parts })));
+    status(added ? `Grabación agregada${takesN > 1 ? ` · ${takesN} tomas: arrastra sobre un carril de toma para elegir fragmentos (comping)` : ''} · latencia compensada ${Math.round(r.lat * 1000)} ms` : 'No llegó audio de la entrada.'); UI.pos = r.start; rebuild(); dirty(true);
   }, 160);
 }
+// Sustituye el material de la pista entre s y e por el clip nuevo (sin pérdida: los clips existentes se recortan).
+// Deja un solape de P.xfadeMs a cada lado para que el fundido cruzado automático evite clics.
+function replaceRange(t, s, e, nc) {
+  const xf = (P.xfadeMs ?? 10) / 1000 / 2, out = [];
+  for (const c of t.clips) {
+    const ce = c.start + c.dur; if (ce <= s || c.start >= e) { out.push(c); continue; }
+    if (c.start < s) { const keep = Math.min(ce, s + xf) - c.start; out.push({ ...c, dur: keep, fout: Math.min(c.fout, keep / 3) }); }
+    if (ce > e) { const ns = Math.max(c.start, e - xf), cut = ns - c.start; out.push({ ...c, id: uid(), start: ns, offset: c.offset + cut, dur: ce - ns, fin: 0 }); }
+  }
+  if (nc) { const ext0 = Math.max(0, Math.min(xf, nc.offset, nc.start)), ext1 = Math.max(0, Math.min(xf, nc.buf.duration - nc.offset - nc.dur)); out.push({ ...nc, start: nc.start - ext0, offset: nc.offset - ext0, dur: nc.dur + ext0 + ext1 }); }
+  t.clips = out;
+}
+function compRange(t, take, s, e) {
+  const tc = take.clip, a = Math.max(s, tc.start), b = Math.min(e, tc.start + tc.dur); if (b - a < .01) return;
+  commit(); replaceRange(t, a, b, { ...tc, id: uid(), start: a, offset: tc.offset + (a - tc.start), dur: b - a, name: take.name, fin: 0, fout: 0 });
+  UI.sel = { track: t, clip: null }; render(); status(`Comping: ${take.name} de ${bbt(a)} a ${bbt(b)}`);
+}
 
-// ---------- dibujo del arreglo ----------
-const peaksCache = new WeakMap();
-function peaks(b) { let p = peaksCache.get(b); if (p) return p; const per = Math.max(1, Math.floor(b.sampleRate / 500)), n = Math.ceil(b.length / per), mn = new Float32Array(n), mx = new Float32Array(n), ch = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i)); for (let i = 0; i < n; i++) { let a = 0, z = 0; const s = i * per, e = Math.min(b.length, s + per); for (const d of ch) for (let j = s; j < e; j++) { const v = d[j]; if (v < a) a = v; else if (v > z) z = v; } mn[i] = a; mx[i] = z; } p = { mn, mx, rate: b.sampleRate / per }; peaksCache.set(b, p); return p; }
+// ---------- dibujo del arreglo (lienzos del tamaño de la vista) ----------
 const contentW = () => Math.max(($('arrange').clientWidth || 900) - HEAD, (Math.max(projectEnd(), UI.pos, P.loop?.b || 0) + 40) * UI.pps);
+const viewW = () => Math.max(50, ($('arrange').clientWidth || 900) - HEAD);
+const v0 = () => $('arrange').scrollLeft / UI.pps;
+function prep(cv, h) { const d = DPR(), w = viewW(); if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = w + 'px'; cv.style.height = h + 'px'; } const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h, d]; }
+function gridLines(g, w, h, vs) {
+  const bar = barLen() * UI.pps, beat = beatLen() * UI.pps, x0 = -((vs * UI.pps) % bar);
+  if (bar > 80) { g.fillStyle = '#10151b'; for (let x = -((vs * UI.pps) % beat); x < w; x += beat) g.fillRect(Math.round(x), 0, 1, h); }
+  g.fillStyle = '#18202a'; for (let x = x0; x < w; x += bar) g.fillRect(Math.round(x), 0, 1, h);
+}
 function drawRuler() {
-  const c = $('ruler'), w = contentW(); c.width = w; c.style.width = w + 'px'; const g = c.getContext('2d'); g.fillStyle = '#12161b'; g.fillRect(0, 0, w, 34);
-  if (P.loop) { g.fillStyle = P.punch ? '#5a1a22' : '#14485a'; g.fillRect(P.loop.a * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, 14); }
+  const c = $('ruler'), [g, w] = prep(c, 34), vs = v0(); $('rspace').style.width = contentW() + 'px';
+  g.fillStyle = '#12161b'; g.fillRect(0, 0, w, 34);
+  if (P.loop) { g.fillStyle = P.punch ? '#5a1a22' : '#14485a'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, 14); }
   const bar = barLen(), bpx = bar * UI.pps, every = bpx < 28 ? Math.ceil(28 / bpx) * (bpx < 8 ? 4 : 1) : 1;
   g.font = '10px Inter,system-ui';
-  for (let i = 0; i * bar * UI.pps < w; i++) {
-    const x = Math.round(i * bpx) + .5;
+  for (let i = Math.max(0, Math.floor(vs / bar) - 1); (i * bar - vs) * UI.pps < w; i++) {
+    const x = Math.round((i * bar - vs) * UI.pps) + .5;
     if (i % every === 0) { g.fillStyle = '#5c6d7a'; g.fillRect(x, 14, 1, 20); g.fillStyle = '#aab7c2'; g.fillText(String(i + 1), x + 3, 25); }
     if (bpx > 60) for (let k = 1; k < P.sig[0]; k++) { g.fillStyle = '#2b3540'; g.fillRect(x + k * beatLen() * UI.pps, 26, 1, 8); }
   }
-  for (const m of P.markers) { const x = m.t * UI.pps; g.fillStyle = '#ffd24d'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x, 9); g.fill(); g.fillStyle = '#ffd24d'; g.fillText(m.label.slice(0, 22), x + 10, 9); }
+  for (const m of P.markers) { const x = (m.t - vs) * UI.pps; if (x < -200 || x > w) continue; g.fillStyle = '#ffd24d'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x, 9); g.fill(); g.fillText(m.label.slice(0, 22), x + 10, 9); }
 }
-function drawLane(t, cv) {
-  const w = contentW(), h = UI.lh - 1; cv.width = w; cv.height = h; cv.style.width = w + 'px'; const g = cv.getContext('2d');
-  g.fillStyle = UI.sel.track === t ? '#0f141a' : '#0b0e12'; g.fillRect(0, 0, w, h);
-  if (P.loop) { g.fillStyle = '#0f2630'; g.fillRect(P.loop.a * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, h); }
-  const bar = barLen() * UI.pps; g.fillStyle = '#151b22'; for (let x = 0; x < w; x += bar) g.fillRect(Math.round(x), 0, 1, h);
-  if (bar > 80) { g.fillStyle = '#10151b'; const b = beatLen() * UI.pps; for (let x = 0; x < w; x += b) g.fillRect(Math.round(x), 0, 1, h); }
-  for (const c of t.clips) {
-    const x = c.start * UI.pps, cw = Math.max(3, c.dur * UI.pps), sel = UI.sel.clip === c, aud = audible(t);
-    g.fillStyle = t.color + (aud ? '33' : '14'); g.fillRect(x, 1, cw, h - 2);
-    g.fillStyle = t.color + (aud ? 'cc' : '55'); g.fillRect(x, 1, cw, 14);
-    g.strokeStyle = sel ? '#ffffff' : t.color; g.lineWidth = sel ? 2 : 1; g.strokeRect(x + .5, 1.5, cw - 1, h - 3);
-    g.fillStyle = '#071015'; g.font = '600 10px Inter,system-ui'; g.save(); g.beginPath(); g.rect(x, 0, cw, 15); g.clip(); g.fillText((c.name || t.name) + (c.gain ? `  ${c.gain > 0 ? '+' : ''}${c.gain.toFixed(1)} dB` : ''), x + 5, 11); g.restore();
-    const p = peaks(c.buf), mid = 15 + (h - 17) / 2, amp = (h - 19) / 2, gain = db2g(c.gain);
-    g.fillStyle = aud ? t.color : '#3a4752';
-    const x0 = Math.max(0, Math.floor(-x)), x1 = Math.min(cw, $('arrange').scrollLeft + ($('arrange').clientWidth || 2000) - x + 50);
-    for (let px = Math.max(x0, Math.floor($('arrange').scrollLeft - HEAD - x)); px < x1; px++) {
-      if (px < 0) continue;
-      const a0 = c.offset + px / UI.pps, i0 = Math.floor(a0 * p.rate), i1 = Math.max(i0 + 1, Math.floor((a0 + 1 / UI.pps) * p.rate)); let lo = 0, hi = 0;
-      for (let i = i0; i < i1 && i < p.mn.length; i++) { if (p.mn[i] < lo) lo = p.mn[i]; if (p.mx[i] > hi) hi = p.mx[i]; }
-      const tt = px / UI.pps; let f = gain; if (c.fin && tt < c.fin) f *= tt / c.fin; if (c.fout && tt > c.dur - c.fout) f *= Math.max(0, (c.dur - tt) / c.fout);
-      g.fillRect(x + px, mid - clamp(hi * f, 0, 1) * amp, 1, Math.max(1, clamp((hi - lo) * f, 0, 2) * amp));
-    }
+function drawClip(g, t, c, x, h, vs, sel, aud, X, dim) {
+  const cw = Math.max(3, c.dur * UI.pps), w = viewW(); if (x > w || x + cw < 0) return;
+  g.fillStyle = t.color + (dim ? '14' : aud ? '33' : '14'); g.fillRect(x, 1, cw, h - 2);
+  if (!dim) { g.fillStyle = t.color + (aud ? 'cc' : '55'); g.fillRect(x, 1, cw, 14); }
+  g.strokeStyle = sel ? '#ffffff' : t.color + (dim ? '66' : ''); g.lineWidth = sel ? 2 : 1; g.strokeRect(x + .5, 1.5, cw - 1, h - 3);
+  const top = dim ? 2 : 15;
+  if (!dim) { g.fillStyle = '#071015'; g.font = '600 10px Inter,system-ui'; g.save(); g.beginPath(); g.rect(x, 0, cw, 15); g.clip(); g.fillText((c.name || t.name) + (c.gain ? `  ${c.gain > 0 ? '+' : ''}${c.gain.toFixed(1)} dB` : ''), Math.max(x, 0) + 5, 11); g.restore(); }
+  const px0 = Math.max(0, Math.floor(-x)), px1 = Math.min(Math.ceil(cw), Math.ceil(w - x) + 1);
+  drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid: top + (h - top - 2) / 2, amp: (h - top - 4) / 2, env: clipEnv(c, X?.get(c)), color: dim ? t.color + '88' : aud ? t.color : '#3a4752' });
+  const xv = X?.get(c);
+  if (xv?.xin) { const xw = xv.xin * UI.pps; g.strokeStyle = '#ffe9a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, h - 2); g.lineTo(x + xw, top); g.moveTo(x, top); g.lineTo(x + xw, h - 2); g.stroke(); g.fillStyle = '#ffe9a822'; g.fillRect(x, top, xw, h - top - 2); }
+  if (!dim) {
     g.strokeStyle = '#ffffffaa'; g.lineWidth = 1;
     if (c.fin) { g.beginPath(); g.moveTo(x, h - 2); g.lineTo(x + c.fin * UI.pps, 16); g.stroke(); }
     if (c.fout) { g.beginPath(); g.moveTo(x + cw - c.fout * UI.pps, 16); g.lineTo(x + cw, h - 2); g.stroke(); }
     g.fillStyle = '#fff8'; g.fillRect(x + c.fin * UI.pps - 3, 16, 6, 6); g.fillRect(x + cw - c.fout * UI.pps - 3, 16, 6, 6);
   }
 }
+function drawLane(t, cv) {
+  const h = UI.lh - 1, [g, w] = prep(cv, h), vs = v0();
+  g.fillStyle = UI.sel.track === t ? '#0f141a' : isBus(t) ? '#0d0f14' : '#0b0e12'; g.fillRect(0, 0, w, h);
+  if (P.loop) { g.fillStyle = '#0f2630'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, h); }
+  gridLines(g, w, h, vs);
+  if (!isAudio(t)) { g.fillStyle = '#4a5866'; g.font = '11px Inter,system-ui'; g.fillText(isBus(t) ? 'Bus auxiliar · recibe de: ' + (P.tracks.filter(x => x.out === t.id || x.sends?.[t.id]?.lvl > 0).map(x => x.name).join(', ') || '—') : 'VCA · controla: ' + (P.tracks.filter(x => x.vca === t.id).map(x => x.name).join(', ') || '—'), 10, h / 2); return; }
+  const aud = audible(t), X = xfades(t);
+  for (const c of t.clips) drawClip(g, t, c, (c.start - vs) * UI.pps, h, vs, UI.sel.clip === c, aud, X);
+}
+// carril de toma: el material usado en el comp se resalta
+function drawTake(t, take, cv) {
+  const h = TAKE_H - 1, [g, w] = prep(cv, h), vs = v0(); g.fillStyle = '#080a0d'; g.fillRect(0, 0, w, h); gridLines(g, w, h, vs);
+  const tc = take.clip; drawClip(g, t, tc, (tc.start - vs) * UI.pps, h, vs, false, true, null, true);
+  for (const c of t.clips) { if (c.buf !== tc.buf) continue; const a = Math.max(c.offset, tc.offset), b = Math.min(c.offset + c.dur, tc.offset + tc.dur); if (b <= a) continue; const s = tc.start + (a - tc.offset); g.fillStyle = t.color + '55'; g.fillRect((s - vs) * UI.pps, 1, (b - a) * UI.pps, h - 2); g.fillStyle = t.color; g.fillRect((s - vs) * UI.pps, h - 4, (b - a) * UI.pps, 3); }
+  if (UI.swipe?.take === take) { const a = Math.min(UI.swipe.a, UI.swipe.b), b = Math.max(UI.swipe.a, UI.swipe.b); g.fillStyle = '#ffffff30'; g.fillRect((a - vs) * UI.pps, 0, (b - a) * UI.pps, h); }
+}
+function drawAuto(t, key, cv) {
+  const h = AUTO_H - 1, [g, w, , d] = prep(cv, h), dd = defOf(t, key); if (!dd) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  A.drawLane(g, dd, t.auto[key], { w: w * d, h: h * d, pps: UI.pps, v0: v0(), color: t.color, dpr: d, sel: UI.autoSel, grid: gg => { gg.save(); gg.scale(d, d); gridLines(gg, w, h, v0()); gg.restore(); } });
+}
 function drawCursor() {
   $('lcd-bars').textContent = bbt(UI.pos); $('lcd-time').textContent = hms(UI.pos);
   const cur = $('cursor'); cur.style.left = (HEAD + UI.pos * UI.pps) + 'px'; cur.style.height = Math.max($('lanes').scrollHeight + 34, $('arrange').clientHeight) + 'px';
 }
+let drawPending = false;
+function drawAll() { if (drawPending) return; drawPending = true; requestAnimationFrame(() => { drawPending = false; drawRuler(); document.querySelectorAll('#lanes canvas[data-draw]').forEach(cv => cv.__draw?.()); }); }
+drawWave.onReady = drawAll;
 function render() {
   $('empty').hidden = P.tracks.length > 0; document.documentElement.style.setProperty('--lh', UI.lh + 'px');
   drawRuler();
-  const lanes = $('lanes'); lanes.replaceChildren();
-  P.tracks.forEach((t, i) => {
-    const lane = document.createElement('div'); lane.className = 'lane' + (UI.sel.track === t ? ' sel' : ''); lane.dataset.id = t.id;
-    lane.innerHTML = `<div class="thead"><div class="col" style="background:${t.color}"></div><div class="body">
-      <div class="top"><input value="${esc(t.name)}" aria-label="Nombre de pista"><button class="tb r ${t.arm ? 'on' : ''}" data-k="arm" title="Armar para grabar">R</button><button class="tb i ${t.mon ? 'on' : ''}" data-k="mon" title="Escuchar la entrada">I</button><button class="tb m ${t.mute ? 'on' : ''}" data-k="mute" title="Silencio">M</button><button class="tb s ${t.solo ? 'on' : ''}" data-k="solo" title="Solo">S</button></div>
-      <div class="src">${t.source === 'pedal' ? '🎸 Pedalera GuitAIr' : '🎙 ' + (t.inCh === 'stereo' ? 'Entradas 1–2' : t.inCh === 'mono1' ? 'Entrada 2' : 'Entrada 1')} · ${t.vol > 0 ? '+' : ''}${t.vol} dB${t.eq.on ? ' · EQ' : ''}${t.comp.on ? ' · COMP' : ''}</div>
-      <div class="hmeter"><i data-meter="${t.id}"></i></div></div></div>`;
-    const cv = document.createElement('canvas'); lane.append(cv); lanes.append(lane);
+  const lanes = $('lanes'), cw = contentW(); lanes.replaceChildren();
+  const row = (cls, h, head, draw, mouse) => { const lane = document.createElement('div'); lane.className = 'lane ' + cls; lane.style.height = h + 'px'; lane.innerHTML = `<div class="thead">${head}</div><div class="lcont" style="width:${cw}px"><canvas data-draw></canvas></div>`; const cv = lane.querySelector('canvas'); cv.__draw = () => draw(cv); lanes.append(lane); draw(cv); mouse?.(cv); return lane; };
+  for (const t of P.tracks) {
+    const sel = UI.sel.track === t, kindIc = isBus(t) ? '⇉ BUS' : isVca(t) ? '▤ VCA' : t.source === 'pedal' ? '🎸 Pedalera GuitAIr' : '🎙 ' + (t.inCh === 'stereo' ? 'Entradas 1–2' : t.inCh === 'mono1' ? 'Entrada 2' : 'Entrada 1');
+    const head = `<div class="col" style="background:${t.color}"></div><div class="body">
+      <div class="top"><input value="${esc(t.name)}" aria-label="Nombre de pista">${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm" title="Armar para grabar">R</button><button class="tb i ${t.mon ? 'on' : ''}" data-k="mon" title="Escuchar la entrada">I</button>` : ''}<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute" title="Silencio">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo" title="Solo">S</button>`}</div>
+      <div class="src">${kindIc} · ${formatDb(t.vol)} dB${t.group ? ' · G' + t.group : ''}${t.out ? ' → ' + esc(byId(t.out)?.name || '') : ''}</div>
+      <div class="hrow"><div class="hmeter"><i data-meter="${t.id}"></i></div><button class="tb a ${t.autoShow.length ? 'on' : ''}" data-k="auto" title="Carriles de automatización · A">A</button>${t.takes.length ? `<button class="tb t ${t.showTakes ? 'on' : ''}" data-k="takes" title="Carriles de tomas (comping)">T${t.takes.length}</button>` : ''}</div></div>`;
+    const lane = row((sel ? 'sel ' : '') + (isBus(t) ? 'bus' : isVca(t) ? 'vca' : ''), UI.lh, head, cv => drawLane(t, cv), cv => laneMouse(t, cv));
+    lane.dataset.id = t.id;
     lane.querySelector('input').onchange = e => { commit(); t.name = e.target.value; render(); };
     lane.querySelectorAll('[data-k]').forEach(b => b.onclick = ev => { ev.stopPropagation(); toggleTrack(t, b.dataset.k); });
     lane.querySelector('.thead').onmousedown = e => { if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') select(t, null); };
-    drawLane(t, cv); laneMouse(t, cv);
-  });
+    if (t.showTakes) t.takes.forEach((tk, i) => {
+      const r = row('take', TAKE_H, `<div class="col" style="background:${t.color}55"></div><div class="body tk"><span title="${esc(tk.name)}">${esc(tk.name)}</span><button class="tb" data-a="use" title="Usar la toma entera en el comp">▶</button><button class="tb" data-a="up" title="Subir">▲</button><button class="tb" data-a="del" title="Quitar la toma de la lista (el audio usado en el comp se conserva)">✕</button></div>`, cv => drawTake(t, tk, cv), cv => takeMouse(t, tk, cv));
+      r.dataset.id = t.id; r.querySelector('[data-a=use]').onclick = () => compRange(t, tk, tk.clip.start, tk.clip.start + tk.clip.dur);
+      r.querySelector('[data-a=del]').onclick = () => { commit(); t.takes = t.takes.filter(x => x !== tk); render(); };
+      r.querySelector('[data-a=up]').onclick = () => { if (!i) return; commit(); [t.takes[i - 1], t.takes[i]] = [t.takes[i], t.takes[i - 1]]; render(); };
+    });
+    for (const key of t.autoShow) {
+      const defs = A.targets(t, CATALOG, busesFor(t)), d = defs.find(x => x.key === key); if (!d) continue;
+      const opts = defs.map(x => `<option value="${x.key}" ${x.key === key ? 'selected' : ''}>${A.has(t.auto[x.key]) ? '● ' : ''}${esc(x.label)}</option>`).join('');
+      const r = row('auto', AUTO_H, `<div class="col" style="background:${t.color}33"></div><div class="body au"><select data-a="key" title="Parámetro automatizado">${opts}</select><div class="aurow"><select data-a="mode" title="Modo de automatización de la pista"><option value="off">Off</option><option value="read">Read</option><option value="touch">Touch</option><option value="latch">Latch</option></select><button class="tb" data-a="add" title="Otro carril">＋</button><button class="tb" data-a="clr" title="Borrar la automatización de este parámetro">⌫</button><button class="tb" data-a="hide" title="Ocultar carril">−</button></div></div>`, cv => drawAuto(t, key, cv), cv => autoMouse(t, key, cv));
+      r.dataset.id = t.id; const ks = r.querySelector('[data-a=key]'), ms = r.querySelector('[data-a=mode]'); ms.value = t.autoMode;
+      ks.onchange = () => { t.autoShow[t.autoShow.indexOf(key)] = ks.value; t.autoShow = [...new Set(t.autoShow)]; render(); };
+      ms.onchange = () => { t.autoMode = ms.value; if (UI.playing) startPlay(now()); live(); render(); dirty(); };
+      r.querySelector('[data-a=add]').onclick = () => { const nx = defs.find(x => !t.autoShow.includes(x.key)); if (nx) { t.autoShow.push(nx.key); render(); } };
+      r.querySelector('[data-a=clr]').onclick = () => { commit(); delete t.auto[key]; live(); render(); };
+      r.querySelector('[data-a=hide]').onclick = () => { t.autoShow = t.autoShow.filter(k => k !== key); render(); };
+    }
+  }
   strips(); drawCursor(); inspector(); browserMarkers();
 }
 function select(t, c) { UI.sel.track = t; UI.sel.clip = c; render(); }
+function groupOf(t) { return t.group ? P.tracks.filter(x => x.group === t.group && x !== t) : []; }
 function toggleTrack(t, k) {
+  if (k === 'auto') { t.autoShow = t.autoShow.length ? [] : [Object.keys(t.auto).find(x => A.has(t.auto[x])) || 'vol']; render(); return; }
+  if (k === 'takes') { t.showTakes = !t.showTakes; render(); return; }
   if (k === 'arm') { t.arm = !t.arm; if (t.arm) UI.sel.track = t; }
   else if (k === 'mon') { t.mon = !t.mon; t.mon ? startMonitor(t) : stopMonitor(t); }
-  else { t[k] = !t[k]; }
-  live(t); render();
+  else { t[k] = !t[k]; for (const o of groupOf(t)) o[k] = t[k]; }
+  live(); render();
 }
-function laneAt(y) { const lanes = [...document.querySelectorAll('.lane')]; for (const l of lanes) { const r = l.getBoundingClientRect(); if (y >= r.top && y < r.bottom) return P.tracks.find(t => t.id === l.dataset.id); } return null; }
+const laneAt = y => { for (const l of document.querySelectorAll('.lane:not(.take):not(.auto)')) { const r = l.getBoundingClientRect(); if (y >= r.top && y < r.bottom) return byId(l.dataset.id); } return null; };
 function laneMouse(t, cv) {
+  if (!isAudio(t)) { cv.onmousedown = () => select(t, null); return; }
+  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left + v0() * UI.pps, e.clientY - r.top]; };
   cv.onmousedown = e => {
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, time = x / UI.pps;
+    const [x, y] = at(e), time = x / UI.pps;
     const c = t.clips.slice().reverse().find(c => time >= c.start && time <= c.start + c.dur);
     if (!c) { UI.pos = snapT(time, e); select(t, null); if (UI.playing && !UI.rec) startPlay(UI.pos); return; }
     select(t, c);
@@ -320,21 +548,54 @@ function laneMouse(t, cv) {
     const mv = ev => {
       if (!moved && Math.abs(ev.clientX - x0) < 3 && mode !== 'm') return; if (!moved) { commit(); moved = true; }
       const d = (ev.clientX - x0) / UI.pps;
-      if (mode === 'm') { c.start = snapT(o.start + d, ev); const nt = laneAt(ev.clientY); if (nt && nt !== owner) { owner.clips = owner.clips.filter(x => x !== c); nt.clips.push(c); owner = nt; UI.sel.track = nt; render(); return; } }
+      if (mode === 'm') { c.start = snapT(o.start + d, ev); const nt = laneAt(ev.clientY); if (nt && nt !== owner && isAudio(nt)) { owner.clips = owner.clips.filter(x => x !== c); nt.clips.push(c); owner = nt; UI.sel.track = nt; render(); return; } }
       else if (mode === 'l') { const ns = clamp(snapT(o.start + d, ev), o.start - o.offset, o.start + o.dur - .02), dd = ns - o.start; c.start = ns; c.offset = o.offset + dd; c.dur = o.dur - dd; }
       else if (mode === 'r') { const ne = clamp(snapT(o.start + o.dur + d, ev), o.start + .02, o.start + c.buf.duration - o.offset); c.dur = ne - o.start; }
       else if (mode === 'fin') c.fin = clamp(o.fin + d, 0, c.dur - c.fout);
       else if (mode === 'fout') c.fout = clamp(o.fout - d, 0, c.dur - c.fin);
-      const lc = document.querySelector(`.lane[data-id="${owner.id}"] canvas`); if (lc) drawLane(owner, lc);
+      const lc = document.querySelector(`.lane[data-id="${owner.id}"]:not(.take):not(.auto) canvas`); if (lc) drawLane(owner, lc);
     };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (moved) { if (UI.playing && !UI.rec) startPlay(now()); render(); dirty(); } };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   };
-  cv.onmousemove = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tm = x / UI.pps, c = t.clips.find(c => tm >= c.start && tm <= c.start + c.dur); if (!c) { cv.style.cursor = 'text'; return; } const cx = c.start * UI.pps, cw = c.dur * UI.pps; cv.style.cursor = (y < 24 && (Math.abs(x - cx - c.fin * UI.pps) < 7 || Math.abs(x - cx - cw + c.fout * UI.pps) < 7)) ? 'crosshair' : (Math.abs(x - cx) < 7 || Math.abs(x - cx - cw) < 7) ? 'ew-resize' : 'grab'; };
+  cv.onmousemove = e => { const [x, y] = at(e), tm = x / UI.pps, c = t.clips.find(c => tm >= c.start && tm <= c.start + c.dur); if (!c) { cv.style.cursor = 'text'; return; } const cx = c.start * UI.pps, cw = c.dur * UI.pps; cv.style.cursor = (y < 24 && (Math.abs(x - cx - c.fin * UI.pps) < 7 || Math.abs(x - cx - cw + c.fout * UI.pps) < 7)) ? 'crosshair' : (Math.abs(x - cx) < 7 || Math.abs(x - cx - cw) < 7) ? 'ew-resize' : 'grab'; };
+}
+// Comping por barrido: arrastrar sobre un carril de toma lleva ese fragmento al comp; un clic usa la toma entera.
+function takeMouse(t, take, cv) {
+  cv.style.cursor = 'cell';
+  cv.onmousedown = e => {
+    const r = cv.getBoundingClientRect(), tm = ev => snapT((ev.clientX - r.left) / UI.pps + v0(), ev);
+    UI.swipe = { take, a: tm(e), b: tm(e) }; let moved = false;
+    const mv = ev => { UI.swipe.b = tm(ev); moved = moved || Math.abs(UI.swipe.b - UI.swipe.a) > 0; drawTake(t, take, cv); };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); const s = UI.swipe; UI.swipe = null; if (moved && Math.abs(s.b - s.a) > .02) compRange(t, take, Math.min(s.a, s.b), Math.max(s.a, s.b)); else compRange(t, take, take.clip.start, take.clip.start + take.clip.dur); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  };
+}
+// Carril de automatización: clic añade punto, arrastrar mueve, doble clic borra, Alt+arrastrar sobre un tramo curva.
+function autoMouse(t, key, cv) {
+  const d = defOf(t, key);
+  cv.onmousedown = e => {
+    const r = cv.getBoundingClientRect(), h = r.height, geo = ev => ({ x: ev.clientX - r.left, y: ev.clientY - r.top, h, pps: UI.pps, v0: v0() });
+    const lane = t.auto[key] ??= { pts: [] }, gm = geo(e), hit = A.hitPoint(d, lane, gm), time = gm.x / UI.pps + gm.v0;
+    commit();
+    if (e.altKey && !hit) { // curvatura del tramo
+      const seg = lane.pts.slice().reverse().find(p => p.t <= time); if (!seg) return; const c0 = seg.c || 0, y0 = e.clientY;
+      const mv = ev => { seg.c = clamp(c0 + (y0 - ev.clientY) / 80, -1, 1); drawAuto(t, key, cv); };
+      const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); live(); if (UI.playing) startPlay(now()); dirty(); };
+      addEventListener('mousemove', mv); addEventListener('mouseup', up); return;
+    }
+    let p = hit;
+    if (!p) { p = { t: snapT(time, e), v: A.denorm(d, A.laneY(h, gm.y)), c: 0 }; if (!lane.pts.length) lane.pts.push({ t: 0, v: d.def(), c: 0 }); lane.pts.push(p); lane.pts.sort((a, b) => a.t - b.t); }
+    UI.autoSel = new Set([p]); drawAuto(t, key, cv);
+    const mv = ev => { const g2 = geo(ev); p.t = Math.max(0, ev.shiftKey ? p.t : snapT(g2.x / UI.pps + g2.v0, ev)); p.v = A.denorm(d, A.laneY(h, g2.y)); lane.pts.sort((a, b) => a.t - b.t); drawAuto(t, key, cv); const o = $('status'); o.textContent = `${d.label}: ${d.fmt(p.v)} en ${bbt(p.t)}`; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); live(); if (UI.playing && !UI.rec) startPlay(now()); dirty(); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  };
+  cv.ondblclick = e => { const r = cv.getBoundingClientRect(), lane = t.auto[key]; const hit = A.hitPoint(d, lane, { x: e.clientX - r.left, y: e.clientY - r.top, h: r.height, pps: UI.pps, v0: v0() }); if (hit) { commit(); lane.pts = lane.pts.filter(p => p !== hit); drawAuto(t, key, cv); live(); dirty(); } };
 }
 
 // ---------- mezclador ----------
-function knob(value, min, max, label, set, fmt, size = 34, accent = '#3fd0ff', style = 'alu') {
+function knob(value, min, max, label, set, fmt, size = 34, accent = '#3fd0ff', style = 'alu', onEnd) {
   const w = document.createElement('div'); w.style.textAlign = 'center';
   const L = knobLayers(size, accent, style), k = document.createElement('div'); k.className = 'hwknob'; k.title = label + ' · arrastra; doble clic para restablecer; Mayús para ajuste fino';
   k.style.width = k.style.height = size + 'px'; k.style.margin = '0 auto';
@@ -342,95 +603,199 @@ function knob(value, min, max, label, set, fmt, size = 34, accent = '#3fd0ff', s
   const l = document.createElement('div'); l.className = 'knob-l';
   const show = v => { cap.style.transform = `rotate(${-135 + 270 * (v - min) / (max - min)}deg)`; l.textContent = fmt ? fmt(v) : label; };
   show(value);
-  k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = value; k.onpointermove = ev => { value = clamp(v0 + (y0 - ev.clientY) * (max - min) / (ev.shiftKey ? 600 : 150), min, max); show(value); set(value); }; k.onpointerup = () => { k.onpointermove = null; dirty(); }; };
-  k.ondblclick = () => { value = (min < 0 && max > 0) ? 0 : min; show(value); set(value); };
+  k.onpointerdown = e => { k.setPointerCapture(e.pointerId); const y0 = e.clientY, v0 = value; k.onpointermove = ev => { value = clamp(v0 + (y0 - ev.clientY) * (max - min) / (ev.shiftKey ? 600 : 150), min, max); show(value); set(value); }; k.onpointerup = () => { k.onpointermove = null; onEnd?.(); dirty(); }; };
+  k.ondblclick = () => { value = (min < 0 && max > 0) ? 0 : min; show(value); set(value); onEnd?.(); };
   k.onwheel = e => { e.preventDefault(); value = clamp(value - Math.sign(e.deltaY) * (max - min) / 50, min, max); show(value); set(value); dirty(); };
   w.append(k, l); return w;
 }
-function fader(value, min, max, set) { const f = document.createElement('input'); f.type = 'range'; f.className = 'fader'; f.min = min; f.max = max; f.step = .1; f.value = value; f.oninput = () => set(+f.value); f.ondblclick = () => { f.value = 0; set(0); }; return f; }
+// Fader con la ley de la consola BENZAI (+10 arriba, 0 dB al 76 %, −∞ abajo) y piezas de su acabado hardware.
+function hwFader(db, set, onEnd, max = 10) {
+  const f = document.createElement('div'); f.className = 'bzfader'; f.tabIndex = 0; f.title = 'Arrastra · doble clic: 0 dB · Mayús: ajuste fino · rueda';
+  f.innerHTML = '<div class="slot"></div><div class="scale">' + [10, 5, 0, -5, -10, -20, -30, -40, -60].filter(x => x <= max).map(x => `<span style="bottom:${dbToPos(x) * 100}%">${x > 0 ? '+' + x : x}</span>`).join('') + '<span style="bottom:0">∞</span></div><div class="cap"></div>';
+  const cap = f.querySelector('.cap'); let v = db;
+  const show = x => { v = x; cap.style.bottom = `calc(${dbToPos(x)} * (100% - 40px))`; };
+  const H = () => f.clientHeight - 40;
+  f.onpointerdown = e => { f.setPointerCapture(e.pointerId); const y0 = e.clientY, p0 = dbToPos(v); const r = cap.getBoundingClientRect(); if (e.target !== cap && (e.clientY < r.top || e.clientY > r.bottom)) { const fr = f.getBoundingClientRect(); const p = clamp((fr.bottom - 20 - e.clientY) / H(), 0, 1); show(Math.min(max, posToDb(p))); set(v); }
+    const p1 = dbToPos(v); f.onpointermove = ev => { const p = clamp(p1 + (y0 - ev.clientY) / H() * (ev.shiftKey ? .15 : 1), 0, 1); show(Math.min(max, posToDb(p))); set(v); }; f.onpointerup = () => { f.onpointermove = null; onEnd?.(); dirty(); }; void p0; };
+  f.ondblclick = () => { show(0); set(0); onEnd?.(); };
+  f.onwheel = e => { e.preventDefault(); const nv = v <= OFF_DB ? -60 : clamp(Math.round((v - Math.sign(e.deltaY) * .5) * 10) / 10, -60, max); show(nv); set(nv); dirty(); };
+  f.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const nv = clamp(v + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? .1 : 1), -60, max); show(nv); set(nv); dirty(); } };
+  show(db); f.show = show; return f;
+}
 function strips() {
-  const box = $('strips'); box.replaceChildren();
+  const box = $('strips'); box.replaceChildren(); UI.faders.clear();
   for (const t of P.tracks) {
-    const s = document.createElement('div'); s.className = 'strip' + (UI.sel.track === t ? ' sel' : '');
-    s.innerHTML = `<div class="cap" style="background:${t.color}"></div><div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ</button><button class="${t.comp.on ? 'on' : ''}" data-i="comp">COMP</button><button class="${t.fx?.some(f => f.on) ? 'on' : ''}" data-fx title="Plugins de la pista">FX${t.fx?.length ? ' ' + t.fx.length : ''}</button></div>`;
-    s.querySelector('[data-fx]').onclick = () => { UI.sel.track = t; UI.sel.clip = null; render(); setTimeout(() => document.querySelector('#inspector .plugins')?.scrollIntoView({ block: 'start' }), 60); };
-    s.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { commit(); t[b.dataset.i].on = !t[b.dataset.i].on; UI.sel.track = t; live(t); render(); });
-    const k = document.createElement('div'); k.className = 'knobs';
-    k.append(knob(t.rev, 0, 1, 'Envío a reverb', v => { t.rev = v; live(t); }, v => 'REV ' + Math.round(v * 100), 28, '#8f7bff', 'black'), knob(t.dly, 0, 1, 'Envío a delay', v => { t.dly = v; live(t); }, v => 'DLY ' + Math.round(v * 100), 28, '#ffd24d', 'black'));
-    s.append(k, knob(t.pan, -1, 1, 'Paneo', v => { t.pan = v; live(t); }, v => Math.abs(v) < .01 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 100), 34, t.color));
+    const s = document.createElement('div'); s.className = 'strip' + (UI.sel.track === t ? ' sel' : '') + (isBus(t) ? ' bus' : isVca(t) ? ' vca' : '');
+    const outOpts = isVca(t) ? '' : `<select class="route" title="Salida de la pista"><option value="">→ Master</option>${busesFor(t).map(b => `<option value="${b.id}" ${t.out === b.id ? 'selected' : ''}>→ ${esc(b.name)}</option>`).join('')}</select>`;
+    s.innerHTML = `<div class="cap" style="background:${t.color}"></div>${isVca(t) ? '<div class="vcatag">VCA</div>' : `<div class="ins"><button class="${t.eq.on ? 'on' : ''}" data-i="eq">EQ</button><button class="${t.comp.on ? 'on' : ''}${t.comp.sc ? ' sc' : ''}" data-i="comp" title="${t.comp.sc ? 'Sidechain desde ' + esc(byId(t.comp.sc)?.name || '') : 'Compresor'}">DYN</button><button class="${t.fx?.some(f => f.on) ? 'on' : ''}" data-fx title="Plugins de la pista">FX${t.fx?.length ? ' ' + t.fx.length : ''}</button></div>${outOpts}`}`;
+    s.querySelector('.route')?.addEventListener('change', e => { commit(); t.out = e.target.value; rebuild(); });
+    s.querySelector('[data-fx]')?.addEventListener('click', () => { UI.sel.track = t; UI.sel.clip = null; render(); setTimeout(() => document.querySelector('#inspector .plugins')?.scrollIntoView({ block: 'start' }), 60); });
+    s.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { commit(); t[b.dataset.i].on = !t[b.dataset.i].on; UI.sel.track = t; live(); render(); });
+    if (!isVca(t)) {
+      const k = document.createElement('div'); k.className = 'knobs';
+      k.append(knob(t.rev, 0, 1, 'Envío a reverb' + (t.revPre ? ' (pre)' : ''), v => { touchValue(t, 'rev', v); t.rev = v; live(); }, v => (t.revPre ? 'pR' : 'R') + Math.round(v * 100), 26, '#8f7bff', 'black', () => touchRelease(t, 'rev')), knob(t.dly, 0, 1, 'Envío a delay' + (t.dlyPre ? ' (pre)' : ''), v => { touchValue(t, 'dly', v); t.dly = v; live(); }, v => (t.dlyPre ? 'pD' : 'D') + Math.round(v * 100), 26, '#ffd24d', 'black', () => touchRelease(t, 'dly')),
+        knob(t.pan, -1, 1, 'Paneo', v => { touchValue(t, 'pan', v); t.pan = v; live(); }, v => Math.abs(v) < .01 ? 'C' : (v < 0 ? 'L' : 'R') + Math.round(Math.abs(v) * 100), 28, t.color, 'alu', () => touchRelease(t, 'pan')));
+      s.append(k);
+    }
     const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db';
-    const fd = fader(t.vol, -60, 12, v => { t.vol = Math.round(v * 10) / 10; db.textContent = (t.vol > 0 ? '+' : '') + t.vol.toFixed(1); live(t); });
-    const vm = document.createElement('div'); vm.className = 'vm'; vm.innerHTML = `<i class="v" data-meter="${t.id}"></i>`;
-    fb.append(fd, vm); db.textContent = (t.vol > 0 ? '+' : '') + t.vol.toFixed(1);
-    const msr = document.createElement('div'); msr.className = 'msr'; msr.innerHTML = `<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute">M</button><button class="tb s ${t.solo ? 'on' : ''}" data-k="solo">S</button><button class="tb r ${t.arm ? 'on' : ''}" data-k="arm">R</button>`;
+    const fd = hwFader(eff(t, 'vol', t.vol), v => {
+      const delta = v - t.vol; touchValue(t, 'vol', v); t.vol = v; db.textContent = formatDb(v);
+      for (const o of groupOf(t)) { o.vol = o.vol <= OFF_DB ? o.vol : clamp(Math.round((o.vol + delta) * 10) / 10, -60, 10); UI.faders.get(o.id)?.show(o.vol); }
+      if (isVca(t)) live(); else live();
+    }, () => touchRelease(t, 'vol'));
+    UI.faders.set(t.id, { show: x => { fd.show(x); db.textContent = formatDb(x); } });
+    const vm = document.createElement('div'); vm.className = 'vm'; vm.innerHTML = isVca(t) ? '' : `<i class="v" data-meter="${t.id}"></i>`;
+    fb.append(fd, vm); db.textContent = formatDb(eff(t, 'vol', t.vol));
+    const msr = document.createElement('div'); msr.className = 'msr'; msr.innerHTML = `<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo">S</button>`}${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm">R</button>` : ''}`;
     msr.querySelectorAll('[data-k]').forEach(b => b.onclick = () => toggleTrack(t, b.dataset.k));
+    const am = document.createElement('div'); am.className = 'amode ' + t.autoMode; am.title = 'Modo de automatización (clic para cambiar)'; am.textContent = { off: 'OFF', read: 'READ', touch: 'TOUCH', latch: 'LATCH' }[t.autoMode] + (t.group ? ' · ' + t.group : '');
+    am.onclick = () => { const m = ['read', 'touch', 'latch', 'off']; t.autoMode = m[(m.indexOf(t.autoMode) + 1) % 4]; live(); render(); dirty(); };
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = t.name; nm.style.borderBottom = '2px solid ' + t.color;
-    s.append(fb, db, msr, nm); s.onmousedown = e => { if (e.target === s || e.target === nm) select(t, null); };
+    msr.append(am); s.append(fb, db, msr, nm); s.onmousedown = e => { if (e.target === s || e.target === nm) select(t, null); };
     box.append(s);
   }
   const ret = (name, key, meter, extra) => {
-    const s = document.createElement('div'); s.className = 'strip'; s.innerHTML = `<div class="cap" style="background:#55606b"></div><div class="knob-l" style="margin:2px 0 4px">RETORNO</div>`;
+    const s = document.createElement('div'); s.className = 'strip fxret'; s.innerHTML = `<div class="cap" style="background:#55606b"></div><div class="knob-l" style="margin:2px 0 4px">RETORNO BENZAI</div>`;
     extra?.(s);
-    const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db'; const v0 = P[key] ?? 0; db.textContent = v0.toFixed(1);
-    fb.append(fader(v0, -60, 6, v => { P[key] = v; db.textContent = v.toFixed(1); setMaster(G, ac); dirty(); }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: `<i data-meter="${meter}"></i>` }));
+    const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db'; const v0_ = P[key] ?? 0; db.textContent = formatDb(v0_);
+    fb.append(hwFader(v0_, v => { P[key] = v; db.textContent = formatDb(v); setMaster(G, ac); dirty(); }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: `<i class="v" data-meter="${meter}"></i>` }));
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name; s.append(fb, db, nm); box.append(s);
   };
-  ret('REVERB', 'revRet', 'rev', s => { const k = document.createElement('div'); k.className = 'knobs'; k.append(knob(P.revSize || 2.4, .4, 8, 'Tamaño', v => { P.revSize = Math.round(v * 10) / 10; clearTimeout(ret.t); ret.t = setTimeout(() => { G.conv.buffer = impulse(ac, P.revSize); }, 250); }, v => v.toFixed(1) + ' s')); s.append(k); });
-  ret('DELAY', 'dlyRet', 'dly', s => { const k = document.createElement('div'); k.className = 'knobs'; const notes = [.25, .5, .75, 1, 1.5]; k.append(knob(P.dlyNote || .75, .25, 1.5, 'Tiempo', v => { P.dlyNote = notes.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); setMaster(G, ac); }, v => ({ .25: '1/16', .5: '1/8', .75: '1/8·', 1: '1/4', 1.5: '1/4·' })[notes.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a)]), knob(P.dlyFb ?? .35, 0, .9, 'Rep.', v => { P.dlyFb = v; setMaster(G, ac); }, v => 'FB ' + Math.round(v * 100))); s.append(k); });
+  ret('REVERB', 'revRet', 'rev', s => { const k = document.createElement('div'); k.className = 'knobs'; k.append(knob(P.revSize || 2.4, .4, 8, 'Tiempo RT60', v => { P.revSize = Math.round(v * 10) / 10; G.rev.set(revParams()); }, v => v.toFixed(1) + ' s'), knob(P.revType || 1, 1, 3, 'Tipo: hall / plate / room', v => { P.revType = Math.round(v); G.rev.set(revParams()); }, v => ['HALL', 'PLATE', 'ROOM'][Math.round(v) - 1])); s.append(k); });
+  ret('DELAY', 'dlyRet', 'dly', s => { const k = document.createElement('div'); k.className = 'knobs'; const notes = [.25, .5, .75, 1, 1.5], near = v => notes.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); k.append(knob(P.dlyNote || .75, .25, 1.5, 'Tiempo (sincronizado al tempo)', v => { P.dlyNote = near(v); setMaster(G, ac); }, v => ({ .25: '1/16', .5: '1/8', .75: '1/8·', 1: '1/4', 1.5: '1/4·' })[near(v)]), knob(P.dlyFb ?? .35, 0, .8, 'Repeticiones', v => { P.dlyFb = v; setMaster(G, ac); }, v => 'FB ' + Math.round(v * 100))); s.append(k); });
   const m = document.createElement('div'); m.className = 'strip master';
-  m.innerHTML = `<div class="cap" style="background:#fff"></div><div class="ins"><button class="${P.limiter !== false ? 'on' : ''}" id="lim">Limitador −1 dB</button></div><div class="loud" id="loud"><span>INT</span><b>— LUFS</b></div>`;
-  const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db'; db.textContent = (P.masterVol || 0).toFixed(1);
-  fb.append(fader(P.masterVol || 0, -60, 6, v => { P.masterVol = v; db.textContent = v.toFixed(1); setMaster(G, ac); dirty(); }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i data-meter="master"></i>' }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i data-meter="master"></i>' }));
+  m.innerHTML = `<div class="cap" style="background:#fff"></div><div class="ins"><button class="${P.limiter !== false ? 'on' : ''}" id="lim" title="Limitador de pico verdadero BENZAI (4×, anticipación 1,5 ms)">TP LIM ${String(P.ceiling ?? -1).replace('.', ',').replace('-', '−')}</button></div><div class="lim-gr" id="lim-gr">GR 0,0 dB</div>
+    <div class="ins mon"><button id="mono" class="${UI.mono ? 'on' : ''}" title="Escucha en mono (comprobar fase)">MONO</button><button id="dim" class="${UI.dim ? 'on' : ''}" title="Atenuar la escucha −20 dB">DIM</button></div>
+    <div class="ins ab"><button id="ab-a" class="${UI.ab === 'A' ? 'on' : ''}" title="Escuchar la mezcla">MEZCLA</button><button id="ab-b" class="${UI.ab === 'B' ? 'on ref' : ''}" title="${REF ? 'Escuchar la referencia «' + esc(P.ref?.name) + '» con volumen igualado · Q' : 'Carga una referencia en el inspector de sesión'}">REF</button></div><div class="loud" id="loud"><span>INT</span><b>—</b></div>`;
+  const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db'; db.textContent = formatDb(P.masterVol || 0);
+  fb.append(hwFader(P.masterVol || 0, v => { P.masterVol = v; db.textContent = formatDb(v); setMaster(G, ac); dirty(); }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i class="v" data-meter="master"></i>' }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i class="v" data-meter="master"></i>' }));
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = 'MASTER'; m.append(fb, db, nm); box.append(m);
   m.querySelector('#lim').onclick = () => { P.limiter = P.limiter === false; setMaster(G, ac); render(); };
+  m.querySelector('#mono').onclick = () => { UI.mono = !UI.mono; setMaster(G, ac); strips(); };
+  m.querySelector('#dim').onclick = () => { UI.dim = !UI.dim; setMaster(G, ac); strips(); };
+  m.querySelector('#ab-a').onclick = () => setAB('A'); m.querySelector('#ab-b').onclick = () => setAB('B');
   m.querySelector('#loud').ondblclick = () => G.loud?.port.postMessage('reset');
+  const an = document.createElement('div'); an.className = 'analysis'; box.append(an);
+  AN = createAnalysis(an); AN.attach({ spec: G.spec, l: G.anL, r: G.anR }); AN.source(UI.ab === 'B' ? 'REFERENCIA · igualada ' + (REF ? formatDb(REF.match) + ' dB' : '') : 'MEZCLA', UI.ab === 'B');
+}
+
+// ---------- referencia A/B con volumen igualado ----------
+function abGains(g = G) { if (!g?.live) return; const k = ac.currentTime, b = UI.ab === 'B' && REF; g.mixMon.gain.setTargetAtTime(b ? 0 : 1, k, .012); g.refGain.gain.setTargetAtTime(b ? db2g(REF.match) : 0, k, .012); }
+function setAB(v) { if (v === 'B' && !REF) { status('Carga primero una canción de referencia (inspector de sesión → Referencia A/B).'); return; } UI.ab = v; abGains(); strips(); status(v === 'B' ? `Escuchando la referencia «${P.ref.name}» igualada a la mezcla (${formatDb(REF.match)} dB)` : 'Escuchando la mezcla'); }
+function refStart(from, when, until) {
+  if (!REF || !G.live) return; const s = ac.createBufferSource(); s.buffer = REF.buf; s.loop = true; s.connect(G.refGain);
+  const off = from % REF.buf.duration; s.start(when, off); if (Number.isFinite(until)) s.stop(when + (until - from)); play.refs.push(s);
+}
+async function loadReference(file) {
+  status('Analizando la referencia…');
+  const b = await ac.decodeAudioData(await file.arrayBuffer()); const L = lufs(b);
+  P.ref = { name: file.name.replace(/\.[^.]+$/, ''), bufId: bufId(b), rate: b.sampleRate, chs: b.numberOfChannels, lufs: L };
+  await saveAudio('b:' + bufId(b), [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i))).catch(() => { });
+  REF = { buf: b, lufs: L, match: 0 }; await matchReference(); dirty(true); render();
+}
+async function matchReference() {
+  if (!REF) return; let mix = UI.loud?.I;
+  if (!Number.isFinite(mix) && projectEnd() > 0) { status('Midiendo la sonoridad de la mezcla para igualar…'); const out = await render0(null, 0, Math.min(projectEnd(), 120)); mix = lufs(out); }
+  REF.mix = mix; REF.match = Number.isFinite(mix) && Number.isFinite(REF.lufs) ? clamp(mix - REF.lufs, -30, 12) : 0; if (P.ref) P.ref.match = REF.match; abGains(); dirty();
+  status(`Referencia «${P.ref.name}»: ${REF.lufs.toFixed(1)} LUFS · mezcla ${Number.isFinite(mix) ? mix.toFixed(1) : '—'} LUFS · ganancia de igualación ${formatDb(REF.match)} dB`);
 }
 
 // ---------- inspector ----------
-function row(label, v, min, max, step, unit, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><output>${v}${unit}</output>`; const i = l.querySelector('input'), o = l.querySelector('output'); i.oninput = () => { o.textContent = (+i.value) + unit; set(+i.value); }; i.onchange = () => dirty(); return l; }
-function drawEq(cv, t) {
-  const n = G?.tracks.get(t.id); if (!n) return; const W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = 90 * devicePixelRatio, g = cv.getContext('2d');
-  const N = 200, f = new Float32Array(N), mag = new Float32Array(N), ph = new Float32Array(N), tot = new Float32Array(N).fill(0);
-  for (let i = 0; i < N; i++) f[i] = 20 * Math.pow(1000, i / (N - 1));
-  for (const b of [n.hp, n.low, n.mid, n.high]) { b.getFrequencyResponse(f, mag, ph); for (let i = 0; i < N; i++) tot[i] += 20 * Math.log10(mag[i] + 1e-9); }
-  g.fillStyle = '#06090b'; g.fillRect(0, 0, W, H); g.strokeStyle = '#18222b'; for (const fr of [100, 1000, 10000]) { const x = Math.log10(fr / 20) / 3 * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-  g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
-  g.strokeStyle = t.eq.on ? t.color : '#4a5866'; g.lineWidth = 2 * devicePixelRatio; g.beginPath(); for (let i = 0; i < N; i++) { const x = i / (N - 1) * W, y = H / 2 - clamp(tot[i], -18, 18) / 18 * (H / 2 - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+function row(label, v, min, max, step, unit, set, key, t) {
+  const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><output>${v}${unit}</output>`;
+  const i = l.querySelector('input'), o = l.querySelector('output');
+  i.oninput = () => { o.textContent = (+i.value) + unit; if (key && t) touchValue(t, key, +i.value); set(+i.value); }; i.onchange = () => { if (key && t) touchRelease(t, key); dirty(); };
+  if (key && t && A.has(t.auto[key])) l.classList.add('automated');
+  return l;
+}
+function sel(label, options, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><select style="grid-column:2/4">${options.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>`; const s = l.querySelector('select'); s.value = value; s.onchange = () => set(s.value); return l; }
+function chk(label, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="checkbox" style="justify-self:start" ${value ? 'checked' : ''}>`; l.querySelector('input').onchange = e => set(e.target.checked); return l; }
+const specBuf = new Float32Array(1024);
+function drawEq(cv, eq, color, an) {
+  if (!cv.isConnected) return; const d = DPR(), W = cv.width = cv.clientWidth * d, H = cv.height = 110 * d, g = cv.getContext('2d'), fs = ac.sampleRate;
+  g.fillStyle = '#06090b'; g.fillRect(0, 0, W, H); const X = f => Math.log10(f / 20) / 3 * W, Y = db => H / 2 - clamp(db, -18, 18) / 18 * (H / 2 - 6);
+  g.strokeStyle = '#18222b'; g.lineWidth = 1; for (const fr of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = X(fr); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (const db of [-12, -6, 0, 6, 12]) { g.beginPath(); g.moveTo(0, Y(db)); g.lineTo(W, Y(db)); g.stroke(); }
+  if (an && UI.playing) { an.getFloatFrequencyData(specBuf); const bin = fs / an.fftSize; g.beginPath(); g.moveTo(0, H); for (let x = 0; x < W; x += 2 * d) { const f = 20 * Math.pow(1000, x / W), i = Math.min(specBuf.length - 1, Math.round(f / bin)); g.lineTo(x, H - clamp((specBuf[i] + 100) / 90, 0, 1) * H); } g.lineTo(W, H); g.fillStyle = '#ffffff12'; g.fill(); }
+  g.strokeStyle = eq.on ? color : '#4a5866'; g.lineWidth = 2 * d; g.beginPath(); for (let i = 0; i <= 240; i++) { const f = 20 * Math.pow(1000, i / 240), x = X(f), y = Y(eqResponseDb(eq, f, fs)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  g.fillStyle = '#4a5c6a'; g.font = `${9 * d}px Inter,system-ui`; for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, X(f) + 2, H - 3 * d);
+  if (an && UI.playing) setTimeout(() => drawEq(cv, eq, color, an), 120);
+}
+function stripEditor(box, owner, eq, comp, color, onChange, t, an) {
+  const fx = (title, obj, build) => { const d = document.createElement('div'); d.className = 'fx bz'; d.innerHTML = `<header><span>${title}</span><button class="${obj.on ? 'on' : ''}">${obj.on ? 'ACTIVO' : 'APAGADO'}</button></header>`; d.querySelector('button').onclick = () => { commit(); obj.on = !obj.on; onChange(); inspector(); strips(); }; build(d); box.append(d); };
+  fx('EQ · BENZAI SVF', eq, d => {
+    const cv = document.createElement('canvas'); cv.className = 'eq'; d.append(cv); const upd = () => { onChange(); drawEq(cv, eq, color, an); };
+    const hp = document.createElement('div'); hp.className = 'inl';
+    d.append(chk('Paso alto', eq.hpOn ?? eq.hp > 20.5, v => { eq.hpOn = v; upd(); }), row('Frec. PA', eq.hp, 20, 600, 1, ' Hz', v => { eq.hp = v; upd(); }), sel('Pendiente', [[0, '12 dB/oct'], [1, '18 dB/oct'], [2, '24 dB/oct']], eq.hpSlope, v => { eq.hpSlope = +v; upd(); }),
+      row('Graves', eq.low, -15, 15, .5, ' dB', v => { eq.low = v; upd(); }, 'eq.low', t), row('Frec. graves', eq.lowf, 40, 500, 1, ' Hz', v => { eq.lowf = v; upd(); }),
+      row('Medios graves', eq.mid, -15, 15, .5, ' dB', v => { eq.mid = v; upd(); }, 'eq.mid', t), row('Frec.', eq.midf, 100, 3000, 10, ' Hz', v => { eq.midf = v; upd(); }), row('Q', eq.midq, .3, 8, .1, '', v => { eq.midq = v; upd(); }),
+      row('Medios agudos', eq.hmid, -15, 15, .5, ' dB', v => { eq.hmid = v; upd(); }, 'eq.hmid', t), row('Frec.', eq.hmidf, 800, 12000, 10, ' Hz', v => { eq.hmidf = v; upd(); }), row('Q', eq.hmidq, .3, 8, .1, '', v => { eq.hmidq = v; upd(); }),
+      row('Agudos', eq.high, -15, 15, .5, ' dB', v => { eq.high = v; upd(); }, 'eq.high', t), row('Frec. agudos', eq.highf, 2000, 16000, 10, ' Hz', v => { eq.highf = v; upd(); }),
+      chk('Paso bajo', eq.lpOn, v => { eq.lpOn = v; upd(); }), row('Frec. PB', eq.lp, 1000, 20000, 10, ' Hz', v => { eq.lp = v; upd(); }));
+    setTimeout(() => drawEq(cv, eq, color, an), 30);
+  });
+  fx('Compresor · BENZAI', comp, d => {
+    d.append(row('Umbral', comp.thr, -50, 0, .5, ' dB', v => { comp.thr = v; onChange(); }, 'comp.thr', t), row('Relación', comp.ratio, 1, 20, .1, ':1', v => { comp.ratio = v; onChange(); }), row('Ataque', comp.att, .1, 100, .1, ' ms', v => { comp.att = v; onChange(); }), row('Liberación', comp.rel, 10, 2000, 5, ' ms', v => { comp.rel = v; onChange(); }), row('Rodilla', comp.knee, 0, 24, .5, ' dB', v => { comp.knee = v; onChange(); }), row('Ganancia', comp.makeup, 0, 24, .5, ' dB', v => { comp.makeup = v; onChange(); }),
+      chk('Detector RMS', comp.rms, v => { comp.rms = v; onChange(); }), chk('Liberación auto', comp.auto, v => { comp.auto = v; onChange(); }), row('PA lateral', comp.scHpf, 0, 400, 5, ' Hz', v => { comp.scHpf = v; onChange(); }));
+    if (t) d.append(sel('Sidechain', [['', 'Interna (la propia pista)'], ...P.tracks.filter(x => x !== t && !isVca(x) && !feeds(t, x)).map(x => [x.id, 'Llave: ' + x.name])], comp.sc || '', v => { commit(); comp.sc = v; rebuild(); }));
+    const gr = document.createElement('p'); gr.className = 'hint gr'; d.append(gr); const up = () => { if (!gr.isConnected) return; const n = owner(); gr.innerHTML = `Reducción <b>${n ? Math.min(0, n.gr).toFixed(1) : '0,0'} dB</b>`; setTimeout(up, 120); }; up();
+  });
 }
 async function inspector() {
   const box = $('inspector'), t = UI.sel.track; box.className = 'inspector insp';
-  if (!t) { box.innerHTML = `<h3>Sesión</h3><p class="hint">Selecciona una pista o un clip para ver sus ajustes.</p><div class="sub">COMPENSACIÓN DE LATENCIA</div>`; box.append(row('Latencia', P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000), 0, 400, 1, ' ms', v => P.latencyMs = v)); box.insertAdjacentHTML('beforeend', '<p class="hint">Se resta al grabar para que lo nuevo quede alineado con lo que escuchabas. Usa auriculares.</p>'); P.masterFx ??= []; box.insertAdjacentHTML('beforeend', '<div class="sub">MASTER</div>'); pluginRack(box, P.masterFx, () => refxMaster(), 'Master'); return; }
-  box.innerHTML = `<h3 style="display:flex;align-items:center;gap:8px"><input type="color" value="${t.color}" style="width:26px;height:22px;border:0;background:none;padding:0">${esc(t.name)}</h3>`;
+  if (!t) {
+    box.innerHTML = `<h3>Sesión</h3><p class="hint">Selecciona una pista o un clip para ver sus ajustes.</p><div class="sub">COMPENSACIÓN DE LATENCIA</div>`;
+    box.append(row('Latencia', P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000), 0, 400, 1, ' ms', v => P.latencyMs = v));
+    box.insertAdjacentHTML('beforeend', `<p class="hint">Se resta al grabar para que lo nuevo quede alineado con lo que escuchabas (más ${G?.lim ? (G.lim.latency / ac.sampleRate * 1000).toFixed(1) : '2'} ms del limitador del master). Usa auriculares.</p><div class="sub">EDICIÓN</div>`);
+    box.append(row('Fundido cruzado', P.xfadeMs ?? 10, 0, 100, 1, ' ms', v => { P.xfadeMs = v; dirty(); }));
+    box.insertAdjacentHTML('beforeend', '<p class="hint">Solape automático al hacer comping o grabar encima. Al solapar dos clips a mano se crea un fundido cruzado de igual potencia en todo el solape.</p><div class="sub">REFERENCIA A/B</div>');
+    const rf = document.createElement('div'); rf.className = 'fx'; rf.innerHTML = `<p class="hint">${REF ? `<b>${esc(P.ref.name)}</b> · ${REF.lufs.toFixed(1)} LUFS · igualación ${formatDb(REF.match)} dB` : 'Carga una canción terminada para compararla con tu mezcla al mismo volumen (botón REF del master, tecla Q).'}</p><label class="drop small">Elegir referencia<input type="file" accept="audio/*" hidden id="ref-file"></label>${REF ? '<button class="wide" id="ref-match">Volver a igualar</button><button class="wide" id="ref-del">Quitar referencia</button>' : ''}`;
+    box.append(rf); rf.querySelector('#ref-file').onchange = e => e.target.files[0] && loadReference(e.target.files[0]).catch(er => status('No se pudo leer la referencia: ' + er.message));
+    rf.querySelector('#ref-match')?.addEventListener('click', () => matchReference()); rf.querySelector('#ref-del')?.addEventListener('click', () => { REF = null; P.ref = null; UI.ab = 'A'; abGains(); render(); dirty(); });
+    box.insertAdjacentHTML('beforeend', '<div class="sub">MASTER</div>');
+    P.masterEq = eqDefaults(P.masterEq); P.masterComp = compDefaults(P.masterComp);
+    stripEditor(box, () => G?.mstrip, P.masterEq, P.masterComp, '#ffffff', () => { setMaster(G, ac); dirty(); }, null, G?.spec);
+    box.append(sel('Techo del limitador', [[-0.1, '−0,1 dBTP'], [-0.3, '−0,3 dBTP'], [-1, '−1,0 dBTP'], [-2, '−2,0 dBTP']], String(P.ceiling ?? -1), v => { P.ceiling = +v; setMaster(G, ac); strips(); dirty(); }));
+    P.masterFx ??= []; pluginRack(box, P.masterFx, () => refxMaster(), 'Master');
+    box.insertAdjacentHTML('beforeend', '<div class="sub">RETORNOS BENZAI</div>');
+    box.append(sel('Reverb', [[1, 'Hall (FDN 8 líneas)'], [2, 'Plate'], [3, 'Room']], String(P.revType || 1), v => { P.revType = +v; setMaster(G, ac); dirty(); }), row('Tamaño', P.revRoom ?? .7, 0, 1, .01, '', v => { P.revRoom = v; setMaster(G, ac); }), row('Amortiguación', P.revDamp ?? .35, 0, 1, .01, '', v => { P.revDamp = v; setMaster(G, ac); }), row('Pre-delay', P.revPre ?? 15, 0, 150, 1, ' ms', v => { P.revPre = v; setMaster(G, ac); }),
+      chk('Delay ping-pong', !!P.dlyPing, v => { P.dlyPing = v; setMaster(G, ac); dirty(); }), row('Tono delay', P.dlyTone ?? 5000, 800, 16000, 50, ' Hz', v => { P.dlyTone = v; setMaster(G, ac); }));
+    return;
+  }
+  box.innerHTML = `<h3 style="display:flex;align-items:center;gap:8px"><input type="color" value="${t.color}" style="width:26px;height:22px;border:0;background:none;padding:0">${esc(t.name)} <small class="kind">${isBus(t) ? 'BUS' : isVca(t) ? 'VCA' : 'AUDIO'}</small></h3>`;
   box.querySelector('input[type=color]').oninput = e => { t.color = e.target.value; render(); };
   const c = UI.sel.clip;
   if (c) {
     box.insertAdjacentHTML('beforeend', `<div class="sub">CLIP · ${esc(c.name || 'sin nombre')}</div>`);
     box.append(row('Ganancia', c.gain, -24, 24, .1, ' dB', v => { c.gain = v; redrawTrack(t); }), row('Fade in', +c.fin.toFixed(2), 0, Math.min(20, c.dur), .01, ' s', v => { c.fin = v; redrawTrack(t); }), row('Fade out', +c.fout.toFixed(2), 0, Math.min(20, c.dur), .01, ' s', v => { c.fout = v; redrawTrack(t); }));
-    box.insertAdjacentHTML('beforeend', `<p class="hint">Inicio ${bbt(c.start)} · duración ${c.dur.toFixed(2)} s</p>`);
+    box.insertAdjacentHTML('beforeend', `<p class="hint">Inicio ${bbt(c.start)} · duración ${c.dur.toFixed(2)} s · edición sin pérdida: estira los bordes para recuperar audio.</p>`);
     if (await desktopToken()) vst3Section(box, t, c);
   }
-  box.insertAdjacentHTML('beforeend', '<div class="sub">ENTRADA</div>');
-  const src = document.createElement('label'); src.className = 'row'; src.innerHTML = '<span>Fuente</span><select style="grid-column:2/4"><option value="mic">Micrófono / interfaz</option><option value="pedal">Pedalera GuitAIr (sonido procesado)</option></select>'; src.querySelector('select').value = t.source; src.querySelector('select').onchange = e => { t.source = e.target.value; if (t.mon) startMonitor(t); render(); };
-  box.append(src);
-  if (t.source === 'mic') {
-    const dv = document.createElement('label'); dv.className = 'row'; dv.innerHTML = '<span>Dispositivo</span><select style="grid-column:2/4"><option value="">Predeterminado</option></select>'; box.append(dv);
-    try { const ins = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'audioinput'); ins.forEach((x, i) => dv.querySelector('select').append(new Option(x.label || 'Entrada ' + (i + 1), x.deviceId))); } catch { }
-    dv.querySelector('select').value = t.device; dv.querySelector('select').onchange = e => { t.device = e.target.value; if (t.mon) startMonitor(t); };
-    const ch = document.createElement('label'); ch.className = 'row'; ch.innerHTML = '<span>Canal</span><select style="grid-column:2/4"><option value="mono0">Entrada 1 (mono)</option><option value="mono1">Entrada 2 (mono)</option><option value="stereo">Entradas 1–2 (estéreo)</option></select>'; box.append(ch);
-    ch.querySelector('select').value = t.inCh; ch.querySelector('select').onchange = e => { t.inCh = e.target.value; if (t.mon) startMonitor(t); render(); };
-  } else if (!opener) box.insertAdjacentHTML('beforeend', '<p class="hint">Para grabar la pedalera abre el estudio con ABRIR ESTUDIO desde la pedalera, con el audio iniciado.</p>');
-  const fx = (title, key, build) => { const d = document.createElement('div'); d.className = 'fx'; d.innerHTML = `<header><span>${title}</span><button class="${t[key].on ? 'on' : ''}">${t[key].on ? 'ACTIVO' : 'APAGADO'}</button></header>`; d.querySelector('button').onclick = () => { commit(); t[key].on = !t[key].on; live(t); render(); }; build(d); box.append(d); };
-  box.insertAdjacentHTML('beforeend', '<div class="sub">INSERCIONES</div>');
-  fx('EQ de 4 bandas', 'eq', d => { const cv = document.createElement('canvas'); cv.className = 'eq'; d.append(cv); const upd = () => { live(t); setTimeout(() => drawEq(cv, t), 30); };
-    d.append(row('Paso alto', t.eq.hp, 20, 400, 1, ' Hz', v => { t.eq.hp = v; upd(); }), row('Graves', t.eq.low, -15, 15, .5, ' dB', v => { t.eq.low = v; upd(); }), row('Medios', t.eq.mid, -15, 15, .5, ' dB', v => { t.eq.mid = v; upd(); }), row('Frec. medios', t.eq.midf, 150, 8000, 10, ' Hz', v => { t.eq.midf = v; upd(); }), row('Ancho (Q)', t.eq.midq, .3, 8, .1, '', v => { t.eq.midq = v; upd(); }), row('Agudos', t.eq.high, -15, 15, .5, ' dB', v => { t.eq.high = v; upd(); }));
-    setTimeout(() => drawEq(cv, t), 30); });
-  fx('Compresor', 'comp', d => { d.append(row('Umbral', t.comp.thr, -50, 0, 1, ' dB', v => { t.comp.thr = v; live(t); }), row('Relación', t.comp.ratio, 1, 20, .5, ':1', v => { t.comp.ratio = v; live(t); }), row('Ataque', t.comp.att, 1, 100, 1, ' ms', v => { t.comp.att = v; live(t); }), row('Liberación', t.comp.rel, 20, 1000, 10, ' ms', v => { t.comp.rel = v; live(t); }), row('Ganancia', t.comp.makeup, 0, 24, .5, ' dB', v => { t.comp.makeup = v; live(t); }));
-    const gr = document.createElement('p'); gr.className = 'hint'; d.append(gr); const up = () => { if (!gr.isConnected) return; const n = G?.tracks.get(t.id); gr.textContent = 'Reducción: ' + (n ? n.comp.reduction.toFixed(1) : '0') + ' dB'; setTimeout(up, 120); }; up(); });
+  box.insertAdjacentHTML('beforeend', '<div class="sub">RUTEO</div>');
+  if (!isVca(t)) box.append(sel('Salida', [['', 'Master'], ...busesFor(t).map(b => [b.id, b.name])], t.out, v => { commit(); t.out = v; rebuild(); }));
+  box.append(sel('Grupo', GROUPS.map(g => [g, g ? 'Grupo ' + g + ' (fader, mute y solo enlazados)' : 'Sin grupo']), t.group, v => { t.group = v; render(); dirty(); }));
+  if (!isVca(t)) box.append(sel('VCA', [['', 'Ninguno'], ...P.tracks.filter(isVca).map(v => [v.id, v.name])], t.vca, v => { t.vca = v; live(); render(); }));
+  box.append(sel('Automatización', [['off', 'Off'], ['read', 'Read (reproduce)'], ['touch', 'Touch (escribe mientras tocas)'], ['latch', 'Latch (escribe hasta parar)']], t.autoMode, v => { t.autoMode = v; if (UI.playing) startPlay(now()); live(); render(); dirty(); }));
+  if (isVca(t)) return;
+  if (isAudio(t)) {
+    box.insertAdjacentHTML('beforeend', '<div class="sub">ENTRADA</div>');
+    box.append(sel('Fuente', [['mic', 'Micrófono / interfaz'], ['pedal', 'Pedalera GuitAIr (sonido procesado)']], t.source, v => { t.source = v; if (t.mon) startMonitor(t); render(); }));
+    if (t.source === 'mic') {
+      const dv = sel('Dispositivo', [['', 'Predeterminado']], t.device, v => { t.device = v; if (t.mon) startMonitor(t); }); box.append(dv);
+      try { const ins = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'audioinput'); ins.forEach((x, i) => dv.querySelector('select').append(new Option(x.label || 'Entrada ' + (i + 1), x.deviceId))); dv.querySelector('select').value = t.device; } catch { }
+      box.append(sel('Canal', [['mono0', 'Entrada 1 (mono)'], ['mono1', 'Entrada 2 (mono)'], ['stereo', 'Entradas 1–2 (estéreo)']], t.inCh, v => { t.inCh = v; if (t.mon) startMonitor(t); render(); }));
+    } else if (!opener) box.insertAdjacentHTML('beforeend', '<p class="hint">Para grabar la pedalera abre el estudio con ABRIR ESTUDIO desde la pedalera, con el audio iniciado.</p>');
+  }
+  box.insertAdjacentHTML('beforeend', '<div class="sub">TIRA DE CANAL · MOTOR BENZAI AUDIO</div>');
+  stripEditor(box, () => G?.tracks.get(t.id)?.strip, t.eq, t.comp, t.color, () => live(), t, G?.tracks.get(t.id)?.meter);
   pluginRack(box, (t.fx ??= []), () => refx(t), t.name);
   box.insertAdjacentHTML('beforeend', '<div class="sub">ENVÍOS</div>');
-  box.append(row('Reverb', t.rev, 0, 1, .01, '', v => { t.rev = v; live(t); }), row('Delay', t.dly, 0, 1, .01, '', v => { t.dly = v; live(t); }));
+  const send = (label, get, setv, pre, setPre, key) => { const r = row(label, +get().toFixed(2), 0, 1, .01, '', v => { setv(v); live(); }, key, t); const b = document.createElement('button'); b.className = 'prebtn' + (pre ? ' on' : ''); b.textContent = pre ? 'PRE' : 'POST'; b.title = 'Envío antes o después del fader'; b.onclick = e => { e.preventDefault(); commit(); setPre(!pre); rebuild(); }; r.append(b); r.classList.add('send'); box.append(r); };
+  send('Reverb', () => t.rev, v => t.rev = v, t.revPre, v => t.revPre = v, 'rev');
+  send('Delay', () => t.dly, v => t.dly = v, t.dlyPre, v => t.dlyPre = v, 'dly');
+  for (const b of busesFor(t)) { const sd = t.sends[b.id] ?? { lvl: 0, pre: false }; send('→ ' + b.name, () => sd.lvl, v => { t.sends[b.id] = { ...sd, lvl: v }; sd.lvl = v; if (!G.tracks.get(t.id)?.sends.has(b.id) && v > 0) { clearTimeout(inspector.rb); inspector.rb = setTimeout(rebuild, 400); } }, sd.pre, v => { t.sends[b.id] = { ...sd, pre: v }; }, 'send:' + b.id); }
+  if (!busesFor(t).length) box.insertAdjacentHTML('beforeend', '<p class="hint">Crea un bus (+ Bus) para enviar o agrupar pistas: subgrupos de guitarras, bus de batería, reverb dedicada…</p>');
 }
-function redrawTrack(t) { const cv = document.querySelector(`.lane[data-id="${t.id}"] canvas`); if (cv) drawLane(t, cv); dirty(); }
+function redrawTrack(t) { const cv = document.querySelector(`.lane[data-id="${t.id}"]:not(.take):not(.auto) canvas`); if (cv) drawLane(t, cv); dirty(); }
 
 // ---------- edición ----------
 const targetClip = () => { const t = UI.sel.track; return t ? (UI.sel.clip || t.clips.find(c => UI.pos > c.start && UI.pos < c.start + c.dur)) : null; };
@@ -439,8 +804,20 @@ function del() { const t = UI.sel.track, c = UI.sel.clip; if (!c) return; commit
 function dup() { const t = UI.sel.track, c = UI.sel.clip; if (!c) return; commit(); const b = { ...c, id: uid(), start: snapT(c.start + c.dur) }; t.clips.push(b); UI.sel.clip = b; render(); }
 function fade(k) { const c = UI.sel.clip; if (!c) return; commit(); c[k] = c[k] ? 0 : Math.min(barLen() / 2, c.dur / 3); render(); }
 function normalize() { const c = UI.sel.clip; if (!c) return; let pk = 0; const s0 = Math.floor(c.offset * c.buf.sampleRate), s1 = Math.floor((c.offset + c.dur) * c.buf.sampleRate); for (let ch = 0; ch < c.buf.numberOfChannels; ch++) { const d = c.buf.getChannelData(ch); for (let i = s0; i < s1; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } } if (!pk) return; commit(); c.gain = Math.round((-1 - g2db(pk)) * 10) / 10; render(); status(`Normalizado a −1 dBFS (${c.gain > 0 ? '+' : ''}${c.gain} dB)`); }
+// Cortar silencios: divide el clip seleccionado en las partes que superan el umbral (sin pérdida).
+function stripSilence(thrDb = -48, minSil = .25, pad = .04) {
+  const t = UI.sel.track, c = UI.sel.clip; if (!c) { status('Selecciona un clip para cortar sus silencios.'); return; }
+  const b = c.buf, fs = b.sampleRate, win = Math.round(fs * .01), thr = db2g(thrDb), s0 = Math.floor(c.offset * fs), s1 = Math.floor((c.offset + c.dur) * fs), chs = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
+  const loud = []; for (let s = s0; s < s1; s += win) { let p = 0; for (const d of chs) for (let i = s; i < Math.min(s1, s + win); i++) { const a = Math.abs(d[i]); if (a > p) p = a; } loud.push(p > thr); }
+  const parts = []; let st = -1, quiet = 0;
+  loud.forEach((l, i) => { if (l) { if (st < 0) st = i; quiet = 0; } else if (st >= 0 && ++quiet * win / fs >= minSil) { parts.push([st, i - quiet + 1]); st = -1; quiet = 0; } }); if (st >= 0) parts.push([st, loud.length]);
+  if (!parts.length) { status('El clip está por debajo del umbral.'); return; }
+  commit(); t.clips = t.clips.filter(x => x !== c);
+  for (const [a, e] of parts) { const ta = Math.max(0, a * win / fs - pad), te = Math.min(c.dur, e * win / fs + pad); t.clips.push({ ...c, id: uid(), start: c.start + ta, offset: c.offset + ta, dur: te - ta, fin: Math.min(.01, (te - ta) / 4), fout: Math.min(.03, (te - ta) / 4) }); }
+  UI.sel.clip = null; render(); status(`Silencios cortados: ${parts.length} fragmento(s) por encima de ${thrDb} dBFS`);
+}
 function addMarker() { commit(); P.markers.push({ t: UI.pos, label: 'Marca ' + (P.markers.length + 1), kind: 'marca' }); P.markers.sort((a, b) => a.t - b.t); render(); }
-function addTrack() { commit(); const t = newTrack('Pista ' + (P.tracks.length + 1), { arm: true }); P.tracks.forEach(x => x.arm = false); P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); }
+function addTrack(kind = 'audio') { commit(); const n = P.tracks.filter(x => (x.kind || 'audio') === kind).length + 1, t = newTrack(kind === 'bus' ? 'Bus ' + n : kind === 'vca' ? 'VCA ' + n : 'Pista ' + (P.tracks.length + 1), { kind, arm: kind === 'audio' }); if (kind === 'audio') P.tracks.forEach(x => x.arm = false); if (kind === 'vca') t.color = '#c9d3dc'; if (kind === 'bus') t.color = '#e0a040'; P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); status(kind === 'bus' ? 'Bus creado: elige «Salida → ' + t.name + '» en las pistas o usa sus envíos.' : kind === 'vca' ? 'VCA creado: asígnalo a pistas en su inspector (VCA).' : 'Pista creada y armada.'); }
 
 // ---------- exportación ----------
 function lufs(buf) {
@@ -450,8 +827,13 @@ function lufs(buf) {
   for (const d of chs) { let s = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < d.length; i++) { let x = d[i]; const [a, b] = coefs; let y = a[0] * x + a[1] * s[0] + a[2] * s[1] - a[3] * s[2] - a[4] * s[3]; s[1] = s[0]; s[0] = x; s[3] = s[2]; s[2] = y; x = y; y = b[0] * x + b[1] * s[4] + b[2] * s[5] - b[3] * s[6] - b[4] * s[7]; s[5] = s[4]; s[4] = x; s[7] = s[6]; s[6] = y; sq[Math.floor(i / step)] += y * y * (chs.length === 1 ? 2 : 1); } }
   for (let i = 0; i + 3 < sq.length; i++) pw.push((sq[i] + sq[i + 1] + sq[i + 2] + sq[i + 3]) / (4 * step));
   const L = p => -.691 + 10 * Math.log10(p), abs = pw.filter(p => L(p) > -70); if (!abs.length) return -Infinity;
-  const rel = L(abs.reduce((a, b) => a + b, 0) / abs.length) - 10, g = abs.filter(p => L(p) > rel); return L(g.reduce((a, b) => a + b, 0) / g.length);
+  const rel = L(abs.reduce((a, b) => a + b, 0) / abs.length) - 10, g = abs.filter(p => L(p) > rel); const I = L(g.reduce((a, b) => a + b, 0) / g.length);
+  // LRA (EBU 3342) con ventanas de 3 s cada 100 ms
+  const st = []; for (let i = 0; i + 30 <= sq.length; i++) { let s = 0; for (let k2 = 0; k2 < 30; k2++) s += sq[i + k2]; st.push(s / (30 * step)); }
+  const sa = st.filter(p => L(p) > -70); if (sa.length > 2) { const rl = L(sa.reduce((a, b) => a + b, 0) / sa.length) - 20, v = sa.filter(p => L(p) > rl).map(L).sort((a, b) => a - b); lufs.lra = v.length > 2 ? v[Math.round((v.length - 1) * .95)] - v[Math.round((v.length - 1) * .1)] : NaN; } else lufs.lra = NaN;
+  lufs.maxM = Math.max(...pw.map(L)); return I;
 }
+function truePeak(buf) { let tp = 0; const taps = [.25, .5, .75].map(f => { const t = []; for (let k = -8; k < 8; k++) { const x = k + f, s = Math.sin(Math.PI * x) / (Math.PI * x), w = .5 + .5 * Math.cos(Math.PI * x / 8); t.push(s * w); } return t; }); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { let p = Math.abs(d[i]); if (p > tp) tp = p; if (i >= 8 && i < d.length - 8 && p > tp * .5) for (const t of taps) { let v = 0; for (let k = 0; k < 16; k++) v += d[i - 8 + k] * t[k]; v = Math.abs(v); if (v > tp) tp = v; } } } return g2db(tp); }
 function truePeakLimit(buf, ceilingDb) {
   const ceil = db2g(ceilingDb), n = buf.length, look = Math.round(buf.sampleRate * .0015), rel = Math.exp(-1 / (buf.sampleRate * .06));
   const taps = [.25, .5, .75].map(f => { const t = []; for (let k = -8; k < 8; k++) { const x = k + f, s = Math.sin(Math.PI * x) / (Math.PI * x), w = .5 + .5 * Math.cos(Math.PI * x / 8); t.push(s * w); } return t; });
@@ -460,39 +842,50 @@ function truePeakLimit(buf, ceilingDb) {
   const gmin = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 1; for (let k = 0; k <= look && i + k < n; k++) if (need[i + k] < m) m = need[i + k]; gmin[i] = m; }
   let env = 1; for (let i = 0; i < n; i++) { env = Math.min(gmin[i], 1 - (1 - env) * rel); for (const d of chs) d[i] *= env; }
 }
-function wavOf(buf, bits) {
-  const ch = buf.numberOfChannels, n = buf.length, B = bits / 8, bytes = n * ch * B, ab = new ArrayBuffer(44 + bytes), v = new DataView(ab), fs = buf.sampleRate, str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  str(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, bits === 32 ? 3 : 1, true); v.setUint16(22, ch, true); v.setUint32(24, fs, true); v.setUint32(28, fs * ch * B, true); v.setUint16(32, ch * B, true); v.setUint16(34, bits, true); str(36, 'data'); v.setUint32(40, bytes, true);
-  const d = [...Array(ch)].map((_, i) => buf.getChannelData(i)); let o = 44;
-  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
-    let s = d[c][i];
-    if (bits === 32) { v.setFloat32(o, s, true); o += 4; continue; }
-    if (bits === 16) { s = clamp(s + (Math.random() - Math.random()) / 32768, -1, 1); v.setInt16(o, Math.round(s < 0 ? s * 32768 : s * 32767), true); o += 2; continue; }
-    s = clamp(s, -1, 1); const q = Math.round(s < 0 ? s * 8388608 : s * 8388607); v.setUint8(o, q & 255); v.setUint8(o + 1, (q >> 8) & 255); v.setUint8(o + 2, (q >> 16) & 255); o += 3;
-  }
-  return new Blob([ab], { type: 'audio/wav' });
-}
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+// Render sin conexión con el MISMO grafo (tira BENZAI, limitador, retornos, automatización e inserciones).
 async function render0(only, a, b) {
-  const tail = P.tracks.some(t => t.rev > 0) ? (P.revSize || 2.4) + .5 : P.tracks.some(t => t.dly > 0) ? 3 : .3, fs = ac.sampleRate;
-  const off = new OfflineAudioContext(2, Math.ceil((b - a + tail) * fs), fs), G2 = buildGraph(off, off.destination);
-  if (only) for (const t of P.tracks) { const n = G2.tracks.get(t.id); n.fader.gain.value = t === only ? db2g(t.vol) : 0; }
-  await G2.ready; scheduleClips(off, G2, a, 0, b); return off.startRendering();
+  const tail = P.tracks.some(t => t.rev > 0 || t.auto?.rev) ? (P.revSize || 2.4) + .5 : P.tracks.some(t => t.dly > 0 || t.auto?.dly) ? 3 : .3, fs = ac.sampleRate;
+  const lat = Math.round(fs * .0015) + 31, len = Math.ceil((b - a + tail) * fs) + lat;
+  const off = new OfflineAudioContext(2, len, fs); await loadBenzai(off);
+  const G2 = buildGraph(off, off.destination, false);
+  if (only) { const keep = new Set([only.id]); for (const t of P.tracks) if (isBus(t) && feeds(only, t)) keep.add(t.id); for (const [id, n] of G2.tracks) if (!keep.has(id)) { n.muteG.gain.cancelScheduledValues(0); n.muteG.gain.value = 0; } }
+  await G2.ready; scheduleClips(off, G2, a, 0, b); const fxl = scheduleAuto(off, G2, a, 0, b + tail, true);
+  if (fxl.length) for (let t = 0; t < b - a + tail; t += .05) off.suspend(Math.round(t * fs / 128) * 128 / fs).then(() => { applyFxAuto(fxl, a + t, G2); off.resume(); }).catch(() => { });
+  const out = await off.startRendering(), real = G2.lim.latency || lat, res = new AudioBuffer({ numberOfChannels: 2, length: out.length - real, sampleRate: fs });
+  for (let c = 0; c < 2; c++) res.copyToChannel(out.getChannelData(c).subarray(real), c);
+  return res;
+}
+const safe = s => String(s).replace(/[^\p{L}\p{N} _.-]/gu, '').trim();
+async function encode(buf, fmt, meta) {
+  const [kind, q] = fmt.split(':');
+  if (kind === 'mp3') return [await mp3Of(buf, +q, p => status(`Codificando MP3… ${Math.round(p * 100)} %`)), 'mp3'];
+  if (kind === 'flac') return [flacOf(buf, +q, { TITLE: meta.title, ARTIST: 'GuitAIr Studio', ...(Number.isFinite(meta.loud?.I) ? { REPLAYGAIN_TRACK_GAIN: (-18 - meta.loud.I).toFixed(2) + ' dB' } : {}) }), 'flac'];
+  const bwf = $('x-bwf').checked;
+  return [wavOf(buf, +q, bwf ? { bext: { desc: meta.title, timeRef: meta.start * buf.sampleRate + (P.bwfOffset || 0) * buf.sampleRate, loud: meta.loud }, cues: meta.cues } : {}), 'wav'];
 }
 async function doExport() {
   await syncWamStates();
-  const what = $('x-what').value, bits = +$('x-bits').value, target = $('x-loud').value, tp = +$('x-tp').value;
-  const a = $('x-range').value === 'loop' && P.loop ? P.loop.a : 0, b = $('x-range').value === 'loop' && P.loop ? P.loop.b : projectEnd();
-  if (b - a <= 0) { status('No hay audio para exportar.'); return; }
-  const base = (P.name || 'GuitAIr Studio').replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'GuitAIr Studio';
-  if (what !== 'stems') {
-    status('Renderizando la mezcla…'); const out = await render0(null, a, b); let info = '';
-    if (target) { const L0 = lufs(out); if (Number.isFinite(L0)) { let L = L0; for (let k = 0; k < 4 && Math.abs(+target - L) > .2; k++) { const g = db2g(+target - L); for (let c = 0; c < out.numberOfChannels; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } truePeakLimit(out, tp - .1); L = lufs(out); } info = ` · ${L0.toFixed(1)} → ${L.toFixed(1)} LUFS, pico verdadero ≤ ${tp} dBTP${Math.abs(+target - L) > .5 ? ' (el material es muy dinámico: el limitador no permite llegar al objetivo sin distorsionar)' : ''}`; } }
-    else truePeakLimit(out, -0.1);
-    download(wavOf(out, bits), `${base} - Mezcla.wav`); status('Mezcla exportada' + info);
+  const what = $('x-what').value, fmt = $('x-fmt').value, target = $('x-loud').value, tp = +$('x-tp').value, range = $('x-range').value;
+  const end = projectEnd(); let regions = [];
+  if (range === 'loop' && P.loop) regions = [{ a: P.loop.a, b: P.loop.b, name: '' }];
+  else if (range === 'markers' && P.markers.length) { const ms = P.markers.filter(m => m.t < end); regions = ms.map((m, i) => ({ a: m.t, b: i + 1 < ms.length ? ms[i + 1].t : end, name: m.label })).filter(r => r.b - r.a > .05); }
+  else regions = [{ a: 0, b: end, name: '' }];
+  if (!regions.length || end <= 0) { status('No hay audio para exportar.'); return; }
+  const base = safe(P.name || 'GuitAIr Studio') || 'GuitAIr Studio'; let n = 0; UI.lastExport = null;
+  for (const r of regions) {
+    const tag = r.name ? ' - ' + safe(r.name) : '', cues = P.markers.filter(m => m.t >= r.a && m.t < r.b).map(m => ({ t: m.t - r.a, label: m.label }));
+    if (what !== 'stems') {
+      status('Renderizando la mezcla' + tag + '…'); const out = await render0(null, r.a, r.b); let info = '';
+      if (target) { const L0 = lufs(out); if (Number.isFinite(L0)) { let L = L0; for (let k = 0; k < 4 && Math.abs(+target - L) > .2; k++) { const g = db2g(+target - L); for (let c = 0; c < out.numberOfChannels; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } truePeakLimit(out, tp - .1); L = lufs(out); } info = ` · ${L0.toFixed(1)} → ${L.toFixed(1)} LUFS, pico verdadero ≤ ${tp} dBTP${Math.abs(+target - L) > .5 ? ' (material muy dinámico: el limitador no permite llegar al objetivo sin distorsionar)' : ''}`; } }
+      else truePeakLimit(out, -0.1);
+      const I = lufs(out), loud = { I, LRA: lufs.lra, M: lufs.maxM, TP: truePeak(out) };
+      const [blob, ext] = await encode(out, fmt, { title: P.name + tag, start: r.a, loud, cues });
+      download(blob, `${base}${tag} - Mezcla.${ext}`); n++; status('Mezcla exportada' + info); UI.lastExport = { I, LRA: lufs.lra, TP: loud.TP, size: blob.size, ext };
+    }
+    if (what !== 'mix') for (const t of P.tracks) { if (!isAudio(t) || !t.clips.length) continue; status('Exportando pista ' + t.name + tag + '…'); const out = await render0(t, r.a, r.b); const [blob, ext] = await encode(out, fmt, { title: t.name, start: r.a, cues }); download(blob, `${base}${tag} - ${safe(t.name)}.${ext}`); n++; await new Promise(res => setTimeout(res, 300)); }
   }
-  if (what !== 'mix') for (const t of P.tracks) { if (!t.clips.length) continue; status('Exportando pista ' + t.name + '…'); const out = await render0(t, a, b); download(wavOf(out, bits), `${base} - ${t.name.replace(/[^\p{L}\p{N} _.-]/gu, '')}.wav`); await new Promise(r => setTimeout(r, 400)); }
-  if (what !== 'mix') status('Pistas exportadas.');
+  status(`Exportación terminada: ${n} archivo(s).` + (UI.lastExport ? ` Mezcla: ${UI.lastExport.I.toFixed(1)} LUFS · LRA ${Number.isFinite(UI.lastExport.LRA) ? UI.lastExport.LRA.toFixed(1) : '—'} LU · ${UI.lastExport.TP.toFixed(1)} dBTP` : ''));
 }
 
 // ---------- VST3 (escritorio) ----------
@@ -502,33 +895,23 @@ function vst3Section(box, t, c) {
     <div class="pbody"><label class="row"><span>Plugin</span><select style="grid-column:2/4"><option value="">Buscando plugins…</option></select></label>
     <button class="wide" data-a="ui">▣ Abrir interfaz del plugin</button><button class="wide primary" data-a="apply">Aplicar al clip</button>
     <p class="hint">${c.vst3?.length ? 'Ya procesado con: ' + c.vst3.map(esc).join(' → ') + '. ' : ''}El plugin corre aparte de la pedalera y procesa el clip sin conexión (como AudioSuite). Deshacer con Ctrl+Z.</p></div>`;
-  const sel = d.querySelector('select');
+  const sl = d.querySelector('select');
   const fill = async refresh => {
-    sel.innerHTML = '<option value="">Buscando plugins…</option>';
-    try {
-      const r = await vst3List(refresh); sel.innerHTML = '';
-      if (!r.plugins.length) sel.append(new Option(r.folders.length ? 'No hay plugins VST3 de efectos instalados' : 'No se encontró la carpeta VST3', ''));
-      for (const pl of r.plugins) sel.append(new Option(`${pl.name} · ${pl.vendor}`, pl.id));
-      if (r.failed.length) status(`${r.failed.length} plugin(s) VST3 no se pudieron leer y se omitieron.`);
-      if (P.vst3Last && r.plugins.some(x => x.id === P.vst3Last)) sel.value = P.vst3Last;
-    } catch (e) { sel.innerHTML = ''; sel.append(new Option(e.message, '')); }
+    sl.innerHTML = '<option value="">Buscando plugins…</option>';
+    try { const r = await vst3List(refresh); sl.innerHTML = ''; if (!r.plugins.length) sl.append(new Option(r.folders.length ? 'No hay plugins VST3 de efectos instalados' : 'No se encontró la carpeta VST3', '')); for (const pl of r.plugins) sl.append(new Option(`${pl.name} · ${pl.vendor}`, pl.id)); if (r.failed.length) status(`${r.failed.length} plugin(s) VST3 no se pudieron leer y se omitieron.`); if (P.vst3Last && r.plugins.some(x => x.id === P.vst3Last)) sl.value = P.vst3Last; }
+    catch (e) { sl.innerHTML = ''; sl.append(new Option(e.message, '')); }
   };
-  fill(false); sel.onchange = () => { P.vst3Last = sel.value; };
+  fill(false); sl.onchange = () => { P.vst3Last = sl.value; };
   d.querySelector('[data-a=scan]').onclick = () => fill(true);
   P.vst3State ??= {};
-  d.querySelector('[data-a=ui]').onclick = async () => {
-    const id = sel.value; if (!id) return; status('Interfaz del plugin abierta en otra ventana: ajústalo y ciérrala para guardar.');
-    try { const r = await vst3Editor(id, P.vst3State[id]); P.vst3State[id] = r.state; dirty(); status(r.editor ? 'Ajustes del plugin guardados.' : 'Este plugin no tiene interfaz propia: se usará su ajuste por defecto.'); }
-    catch (e) { status('No se pudo abrir el plugin: ' + e.message); }
-  };
+  d.querySelector('[data-a=ui]').onclick = async () => { const id = sl.value; if (!id) return; status('Interfaz del plugin abierta en otra ventana: ajústalo y ciérrala para guardar.'); try { const r = await vst3Editor(id, P.vst3State[id]); P.vst3State[id] = r.state; dirty(); status(r.editor ? 'Ajustes del plugin guardados.' : 'Este plugin no tiene interfaz propia: se usará su ajuste por defecto.'); } catch (e) { status('No se pudo abrir el plugin: ' + e.message); } };
   d.querySelector('[data-a=apply]').onclick = async () => {
-    const id = sel.value; if (!id) return; const name = sel.selectedOptions[0].text.split(' · ')[0];
+    const id = sl.value; if (!id) return; const name = sl.selectedOptions[0].text.split(' · ')[0];
     const b = c.buf, sr = b.sampleRate, s0 = Math.floor(c.offset * sr), n = Math.max(1, Math.floor(c.dur * sr));
     const slice = ac.createBuffer(b.numberOfChannels, n, sr); for (let ch = 0; ch < b.numberOfChannels; ch++) slice.copyToChannel(b.getChannelData(ch).subarray(s0, s0 + n), ch);
     status(`Procesando «${c.name || 'clip'}» con ${name}…`);
     try {
       const out = await ac.decodeAudioData(await vst3Render(id, P.vst3State[id], wavOf(slice, 32)));
-      // recorta la cola en silencio, pero nunca por debajo de la duración original
       let end = out.length; const floor = 1e-5; outer: for (; end > n; end--) for (let ch = 0; ch < out.numberOfChannels; ch++) if (Math.abs(out.getChannelData(ch)[end - 1]) > floor) break outer;
       const nb = ac.createBuffer(out.numberOfChannels, Math.max(end, Math.min(out.length, n)), out.sampleRate); for (let ch = 0; ch < out.numberOfChannels; ch++) nb.copyToChannel(out.getChannelData(ch).subarray(0, nb.length), ch);
       commit(); c.buf = nb; const key = bufId(nb); c.offset = 0; c.dur = nb.duration; c.vst3 = [...(c.vst3 || []), name];
@@ -541,10 +924,9 @@ function vst3Section(box, t, c) {
 
 // ---------- plugins ----------
 function fxError(fx, e) { status(`No se pudo cargar «${fx.name || CATALOG[fx.type]?.name || fx.type}»: ${e.message}`); }
-function refx(t) { const n = G?.tracks.get(t.id); if (!n) return; n.fx.dispose(); try { n.fxIn.disconnect(); } catch { } n.fx = buildInserts(ac, t.fx, n.fxIn, n.hp, fxError); n.fx.ready.then(() => meterLoop()); dirty(); strips(); }
-function refxMaster() { if (!G) return; G.mfx.dispose(); try { G.bus.disconnect(); } catch { } G.mfx = buildInserts(ac, P.masterFx, G.bus, G.master, fxError); dirty(); }
-function meterLoop() { }
-function liveNode(fx) { if (!G) return null; if (G.mfx.nodes.has(fx.id)) return G.mfx.nodes.get(fx.id); for (const n of G.tracks.values()) if (n.fx.nodes.has(fx.id)) return n.fx.nodes.get(fx.id); return null; }
+function refx(t) { const n = G?.tracks.get(t.id); if (!n) return; n.fx.dispose(); try { n.fxIn.disconnect(); } catch { } n.fx = buildInserts(ac, t.fx, n.fxIn, n.stripIn, fxError); dirty(); strips(); }
+function refxMaster() { if (!G) return; G.mfx.dispose(); try { G.bus.disconnect(); } catch { } G.mfx = buildInserts(ac, P.masterFx, G.bus, G.mstripIn, fxError); dirty(); }
+function liveNode(fx, g = G) { if (!g) return null; if (g.mfx.nodes.has(fx.id)) return g.mfx.nodes.get(fx.id); for (const n of g.tracks.values()) if (n.fx.nodes.has(fx.id)) return n.fx.nodes.get(fx.id); return null; }
 async function syncWamStates() {
   const all = [...(P.masterFx || []), ...P.tracks.flatMap(t => t.fx || [])].filter(f => f.type === 'wam');
   for (const f of all) { const n = liveNode(f); if (n?.getState) { const st = await n.getState(); if (st) f.wamState = JSON.parse(JSON.stringify(st)); } }
@@ -555,11 +937,7 @@ function pluginRack(box, list, rewire, owner) {
   list.forEach((fx, i) => {
     const def = CATALOG[fx.type], d = document.createElement('div'); d.className = 'fx plug' + (fx.on ? '' : ' off');
     d.innerHTML = `<header><span title="${esc(def?.desc || '')}">${i + 1}. ${esc(fx.name || def?.name || fx.type)}</span><span class="pbtns"><button data-a="up" title="Subir">▲</button><button data-a="dn" title="Bajar">▼</button><button data-a="on" class="${fx.on ? 'on' : ''}">${fx.on ? 'ON' : 'OFF'}</button><button data-a="x" title="Quitar">✕</button></span></header>`;
-    d.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
-      commit(); const a = b.dataset.a;
-      if (a === 'x') list.splice(i, 1); else if (a === 'on') fx.on = !fx.on; else { const j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; }
-      rewire(); inspector();
-    });
+    d.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { commit(); const a = b.dataset.a; if (a === 'x') list.splice(i, 1); else if (a === 'on') fx.on = !fx.on; else { const j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; } rewire(); inspector(); });
     const body = document.createElement('div'); body.className = 'pbody'; d.append(body);
     for (const q of def?.params || []) body.append(paramRow(fx, q));
     if (fx.type === 'guitair-pedal') { const b = document.createElement('button'); b.className = 'wide'; b.textContent = fx.snapshot ? '⟳ Tomar de nuevo el sonido actual de la pedalera' : '⟳ Tomar el sonido actual de la pedalera'; b.onclick = async () => { const s = await currentPedalboard(); if (!s) { status('Abre el estudio desde la pedalera (o desde la app de escritorio) para tomar su sonido.'); return; } commit(); fx.snapshot = s; rewire(); inspector(); status('Sonido de la pedalera capturado en el plugin.'); }; body.append(b); if (!fx.snapshot) body.insertAdjacentHTML('beforeend', '<p class="hint">Sin sonido tomado: usa la cadena por defecto (amplificador limpio).</p>'); }
@@ -573,12 +951,13 @@ function paramRow(fx, q) {
   const v = fx.p[q.k] ?? q.def, upd = val => { fx.p[q.k] = val; const n = liveNode(fx); n?.set({ ...fxDefaults(fx.type), ...fx.p }); dirty(); };
   if (q.choices === 'bool') { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${esc(q.label)}</span><input type="checkbox" style="justify-self:start" ${v ? 'checked' : ''}>`; l.querySelector('input').onchange = e => upd(e.target.checked ? 1 : 0); return l; }
   if (q.choices) {
-    const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${esc(q.label)}</span><select style="grid-column:2/4"></select>`; const sel = l.querySelector('select');
-    const fill = opts => { opts.forEach(([id, name]) => sel.append(new Option(name, id))); sel.value = String(v); };
+    const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${esc(q.label)}</span><select style="grid-column:2/4"></select>`; const s = l.querySelector('select');
+    const fill = opts => { opts.forEach(([id, name]) => s.append(new Option(name, id))); s.value = String(v); };
     if (q.choices === 'amps') ampChoices().then(fill); else fill(q.choices.map((n, i) => [i, n]));
-    sel.onchange = () => upd(+sel.value); return l;
+    s.onchange = () => upd(+s.value); return l;
   }
-  return row(q.label, +(+v).toFixed(3), q.min, q.max, q.step, q.unit, upd);
+  const t = P.tracks.find(x => x.fx?.includes(fx));
+  return row(q.label, +(+v).toFixed(3), q.min, q.max, q.step, q.unit, upd, t ? `fx:${fx.id}:${q.k}` : null, t);
 }
 async function openWamGui(fx) {
   const n = liveNode(fx); if (!n?.instance) { status('El plugin aún no está cargado.'); return; }
@@ -614,10 +993,9 @@ async function browserTakes() {
   const box = $('b-takes'); let list = []; try { list = await listTakes(); } catch { }
   box.innerHTML = list.length ? '' : '<p class="hint">Aún no hay tomas. Graba en la pedalera (pestaña ● ESTUDIO) o directamente aquí.</p>';
   for (const t of list) { const b = document.createElement('button'); b.className = 'item'; b.innerHTML = `<b>${esc(t.name)}</b><small>${new Date(t.created).toLocaleString('es')} · ${hms(t.seconds).slice(0, 5)} · ${t.marks?.length || 0} marcas</small>`; b.onclick = () => addTake(t); box.append(b); }
-  // App de escritorio: las grabaciones del estudio nativo (MIX procesado + DI) se pueden traer como pistas.
-  try {
+  if (await desktopToken()) try {
     const r = await fetch('/desktop/studio-sessions', { cache: 'no-store' });
-    if (r.ok) {
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
       const sessions = (await r.json()).sessions || [];
       if (sessions.length) { box.querySelector('.hint')?.remove(); box.insertAdjacentHTML('beforeend', '<p class="hint" style="margin-top:8px">Grabaciones de la pedalera (escritorio)</p>'); }
       for (const s of sessions) { if (s.unfinished) continue; const b = document.createElement('button'); b.className = 'item'; b.innerHTML = `<b>${esc(s.name)}</b><small>${s.created_at ? new Date(s.created_at).toLocaleString('es') + ' · ' : ''}${hms(s.seconds || 0).slice(0, 8)} · MIX + DI</small>`; b.onclick = () => addDesktopSession(s); box.append(b); }
@@ -646,35 +1024,46 @@ async function addTake(t) {
   rebuild(); status('Toma agregada: ' + t.name); dirty(true);
 }
 function browserMarkers() {
-  const box = $('b-markers'); box.innerHTML = '<button class="item" id="mk-add">＋ Marcador en el cursor (M)</button>';
+  const box = $('b-markers'); box.innerHTML = '<button class="item" id="mk-add">＋ Marcador en el cursor (M)</button><p class="hint">Los marcadores definen regiones para exportar por partes y viajan como marcas «cue» en el WAV/BWF.</p>';
   box.querySelector('#mk-add').onclick = addMarker;
-  P.markers.forEach((m, i) => { const b = document.createElement('div'); b.className = 'item'; b.innerHTML = `<b>${esc(m.label)}</b><small>${bbt(m.t)} · ${hms(m.t).slice(0, 8)}</small>`; b.onclick = () => { UI.pos = m.t; if (UI.playing && !UI.rec) startPlay(m.t); render(); }; b.ondblclick = () => { const v = prompt('Nombre del marcador', m.label); if (v) { commit(); m.label = v; render(); } }; box.append(b); });
+  P.markers.forEach(m => { const b = document.createElement('div'); b.className = 'item'; b.innerHTML = `<b>${esc(m.label)}</b><small>${bbt(m.t)} · ${hms(m.t).slice(0, 8)}</small>`; b.onclick = () => { UI.pos = m.t; if (UI.playing && !UI.rec) startPlay(m.t); render(); }; b.ondblclick = () => { const v = prompt('Nombre del marcador', m.label); if (v) { commit(); m.label = v; render(); } }; box.append(b); });
 }
 async function importFiles(files) {
   commit(); let n = 0;
-  for (const f of files) { try { const b = await ac.decodeAudioData(await f.arrayBuffer()); const t = newTrack(f.name.replace(/\.[^.]+$/, '')); t.clips.push(clip(b, UI.pos, { name: t.name })); P.tracks.push(t); n++; const ch = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i)); saveAudio('b:' + bufId(b), ch).catch(() => { }); } catch { status('No se pudo leer ' + f.name); } }
+  for (const f of files) { try { status('Importando ' + f.name + '…'); const b = await ac.decodeAudioData(await f.arrayBuffer()); const t = newTrack(f.name.replace(/\.[^.]+$/, '')); t.clips.push(clip(b, UI.pos, { name: t.name })); P.tracks.push(t); n++; const ch = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i)); saveAudio('b:' + bufId(b), ch).catch(() => { }); } catch { status('No se pudo leer ' + f.name); } }
   rebuild(); status(n + ' archivo(s) importado(s).'); dirty(true);
 }
 
-// ---------- guardado automático ----------
+// ---------- guardado automático y recuperación ----------
 function dirty(now) { clearTimeout(saveTimer); saveTimer = setTimeout(save, now ? 50 : 1500); }
+const clipOut = c => ({ ...c, buf: undefined, bufId: bufId(c.buf), rate: c.buf.sampleRate, chs: c.buf.numberOfChannels });
+let lastBackup = 0;
 async function save() {
   try {
     await syncWamStates();
-    const tracks = P.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, buf: undefined, bufId: bufId(c.buf), rate: c.buf.sampleRate, chs: c.buf.numberOfChannels })) }));
-    await saveProject({ id: 'current', saved: Date.now(), ...P, tracks });
-  } catch (e) { console.warn('guardado', e); }
+    const tracks = P.tracks.map(t => ({ ...t, clips: t.clips.map(clipOut), takes: (t.takes || []).map(k => ({ ...k, clip: clipOut(k.clip) })) }));
+    const doc = { id: 'current', saved: Date.now(), ...P, tracks };
+    await saveProject(doc);
+    if (Date.now() - lastBackup > 5 * 60e3) { lastBackup = Date.now(); await saveProject({ ...doc, id: 'backup' }); }
+    $('saved').textContent = 'Guardado ' + new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch (e) { console.warn('guardado', e); $('saved').textContent = 'Error al guardar: ' + e.message; }
 }
 async function restoreProject() {
-  const p = await loadProject().catch(() => null); if (!p || !p.tracks?.length) return false;
+  let p = await loadProject().catch(() => null); if (!p || !p.tracks?.length) { const b = await loadProject('backup').catch(() => null); if (b?.tracks?.length) p = b; else return false; }
   const cache = new Map();
-  for (const t of p.tracks) for (const c of t.clips) {
-    if (!cache.has(c.bufId)) { const key = c.bufId.startsWith('take:') ? c.bufId.slice(5) : 'b:' + c.bufId, chs = await loadAudio(key).catch(() => null); if (!chs) { cache.set(c.bufId, null); continue; } const b = ac.createBuffer(chs.length, chs[0].length, c.rate || ac.sampleRate); chs.forEach((d, i) => b.copyToChannel(d, i)); b.__id = c.bufId; cache.set(c.bufId, b); }
-    c.buf = cache.get(c.bufId);
+  const getBuf = async c => {
+    if (!cache.has(c.bufId)) { const key = c.bufId.startsWith('take:') ? c.bufId.slice(5) : 'b:' + c.bufId, chs = await loadAudio(key).catch(() => null); if (!chs) { cache.set(c.bufId, null); } else { const b = ac.createBuffer(chs.length, chs[0].length, c.rate || ac.sampleRate); chs.forEach((d, i) => b.copyToChannel(d, i)); b.__id = c.bufId; cache.set(c.bufId, b); } }
+    return cache.get(c.bufId);
+  };
+  const clipIn = async c => { const buf = await getBuf(c); if (!buf) return null; const { bufId: _, rate, chs, ...r } = c; return { ...r, buf }; };
+  for (const t of p.tracks) {
+    t.clips = (await Promise.all((t.clips || []).map(clipIn))).filter(Boolean);
+    t.takes = (await Promise.all((t.takes || []).map(async k => { const c = await clipIn(k.clip); return c ? { ...k, clip: c } : null; }))).filter(Boolean);
+    normTrack(t);
   }
-  for (const t of p.tracks) t.clips = t.clips.filter(c => c.buf).map(({ bufId: _, rate, chs, ...c }) => c);
-  Object.assign(P, p); delete P.id; delete P.saved; $('proj-name').textContent = P.name; $('bpm').value = P.bpm; $('sig').value = P.sig.join('/'); $('grid').value = String(P.grid);
+  Object.assign(P, p); delete P.id; delete P.saved; P.version = 2; $('proj-name').textContent = P.name; $('bpm').value = P.bpm; $('sig').value = P.sig.join('/'); $('grid').value = String(P.grid);
   ['snap', 'click', 'count', 'punch'].forEach(k => $(k === 'snap' ? 'snap' : 't-' + k).classList.toggle('on', !!P[k])); $('t-loop').classList.toggle('on', !!P.loop);
+  if (P.ref?.bufId) { const b = await getBuf({ bufId: P.ref.bufId, rate: P.ref.rate }); if (b) REF = { buf: b, lufs: P.ref.lufs, match: P.ref.match ?? 0 }; else P.ref = null; }
   return true;
 }
 
@@ -682,10 +1071,10 @@ async function restoreProject() {
 function wire() {
   const on = (id, f) => $(id).onclick = f;
   on('t-play', () => UI.playing ? (UI.rec ? stopRecord() : (UI.pos = now(), stopPlay(), render())) : startPlay(UI.pos));
-  on('t-stop', () => { if (UI.rec) return stopRecord(); if (!UI.playing) UI.pos = 0; stopPlay(); render(); });
+  on('t-stop', () => { if (UI.rec) return stopRecord(); if (!UI.playing) UI.pos = 0; else UI.pos = now(); stopPlay(); render(); });
   on('t-home', () => { UI.pos = P.loop ? P.loop.a : 0; if (UI.playing && !UI.rec) startPlay(UI.pos); render(); $('arrange').scrollLeft = 0; });
   on('t-rec', () => UI.rec ? stopRecord() : startRecord().catch(e => { UI.rec = null; $('t-rec').classList.remove('on'); status('No se pudo grabar: ' + e.message); }));
-  on('t-loop', () => { if (P.loop) P.loop = null; else { const c = UI.sel.clip; P.loop = c ? { a: c.start, b: c.start + c.dur } : { a: snapT(UI.pos), b: snapT(UI.pos) + barLen() * 4 }; } $('t-loop').classList.toggle('on', !!P.loop); render(); dirty(); });
+  on('t-loop', () => { if (P.loop) P.loop = null; else { const c = UI.sel.clip; P.loop = c ? { a: c.start, b: c.start + c.dur } : { a: snapT(UI.pos), b: snapT(UI.pos) + barLen() * 4 }; } $('t-loop').classList.toggle('on', !!P.loop); if (UI.playing && !UI.rec) startPlay(now()); render(); dirty(); });
   on('t-punch', () => { P.punch = !P.punch; if (P.punch && !P.loop) { P.loop = { a: snapT(UI.pos), b: snapT(UI.pos) + barLen() * 2 }; $('t-loop').classList.add('on'); } $('t-punch').classList.toggle('on', P.punch); render(); });
   on('t-click', () => { P.click = !P.click; $('t-click').classList.toggle('on', P.click); if (UI.playing && !UI.rec) startPlay(now()); });
   on('t-count', () => { P.count = !P.count; $('t-count').classList.toggle('on', P.count); });
@@ -693,49 +1082,62 @@ function wire() {
   $('grid').onchange = e => { P.grid = +e.target.value; render(); };
   $('bpm').onchange = e => { P.bpm = clamp(+e.target.value || 120, 30, 300); setMaster(G, ac); render(); dirty(); };
   $('sig').onchange = e => { P.sig = e.target.value.split('/').map(Number); render(); dirty(); };
-  on('e-split', split); on('e-del', del); on('e-dup', dup); on('e-fin', () => fade('fin')); on('e-fout', () => fade('fout')); on('e-norm', normalize); on('e-undo', undo); on('e-redo', redo);
-  on('z-in', () => zoom(1.5)); on('z-out', () => zoom(1 / 1.5)); on('z-fit', () => { const e = projectEnd() || 30; UI.pps = clamp(($('arrange').clientWidth - HEAD - 40) / e, 1, 1000); render(); });
-  on('add-track', addTrack); on('help', () => $('dlg-help').showModal());
-  on('export', () => { $('x-info').textContent = `Sesión: ${hms(projectEnd()).slice(0, 8)} · ${ac.sampleRate / 1000} kHz · ${P.tracks.length} pistas${P.loop ? ' · ciclo ' + bbt(P.loop.a) + ' → ' + bbt(P.loop.b) : ''}`; $('dlg-export').showModal(); });
-  $('dlg-export').addEventListener('close', () => { if ($('dlg-export').returnValue === 'ok') doExport().catch(e => status('Error al exportar: ' + e.message)); });
-  on('console-toggle', () => { const hidden = getComputedStyle(document.documentElement).getPropertyValue('--console').trim() === '22px'; document.documentElement.style.setProperty('--console', hidden ? '330px' : '22px'); $('console-toggle').textContent = hidden ? '▾' : '▴'; render(); });
+  on('e-split', split); on('e-del', del); on('e-dup', dup); on('e-fin', () => fade('fin')); on('e-fout', () => fade('fout')); on('e-norm', normalize); on('e-undo', undo); on('e-redo', redo); on('e-silence', () => stripSilence());
+  on('z-in', () => zoom(1.5)); on('z-out', () => zoom(1 / 1.5)); on('z-fit', () => { const e = projectEnd() || 30; UI.pps = clamp(($('arrange').clientWidth - HEAD - 40) / e, .5, 4000); render(); });
+  on('add-track', () => addTrack('audio')); on('add-bus', () => addTrack('bus')); on('add-vca', () => addTrack('vca')); on('help', () => $('dlg-help').showModal());
+  on('fullscreen', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }));
+  on('export', () => { $('x-info').textContent = `Sesión: ${hms(projectEnd()).slice(0, 8)} · ${ac.sampleRate / 1000} kHz · ${P.tracks.length} pistas${P.loop ? ' · ciclo ' + bbt(P.loop.a) + ' → ' + bbt(P.loop.b) : ''} · ${P.markers.length} marcadores`; $('dlg-export').showModal(); });
+  $('x-fmt').onchange = () => { $('x-bwf-row').hidden = !$('x-fmt').value.startsWith('wav'); };
+  $('dlg-export').addEventListener('close', () => { if ($('dlg-export').returnValue === 'ok') doExport().catch(e => { console.warn(e); status('Error al exportar: ' + e.message); }); });
+  on('console-toggle', () => { const hidden = getComputedStyle(document.documentElement).getPropertyValue('--console').trim() === '22px'; document.documentElement.style.setProperty('--console', hidden ? '340px' : '22px'); $('console-toggle').textContent = hidden ? '▾' : '▴'; render(); });
   $('proj-name').onblur = () => { P.name = $('proj-name').textContent.trim() || 'Proyecto sin título'; dirty(); };
   document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.btabs button').forEach(x => x.classList.toggle('on', x === b)); for (const k of ['takes', 'markers', 'files']) $('b-' + k).hidden = k !== b.dataset.b; });
   $('import').onchange = e => importFiles([...e.target.files]);
   for (const el of [$('arrange'), $('b-files')]) { el.ondragover = e => e.preventDefault(); el.ondrop = e => { e.preventDefault(); importFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('audio') || /\.(wav|aif|aiff|mp3|flac|ogg|m4a)$/i.test(f.name))); }; }
-  $('arrange').addEventListener('scroll', () => { clearTimeout(wire.s); wire.s = setTimeout(() => P.tracks.forEach(t => { const cv = document.querySelector(`.lane[data-id="${t.id}"] canvas`); if (cv) drawLane(t, cv); }), 60); });
+  $('arrange').addEventListener('scroll', drawAll);
+  $('arrange').addEventListener('mousedown', e => { if (e.target.id === 'lanes' || e.target.id === 'arrange' || e.target.id === 'empty') select(null, null); });
   $('arrange').addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); } }, { passive: false });
   $('ruler').onmousedown = e => {
-    const r = $('ruler').getBoundingClientRect(), t0 = (e.clientX - r.left) / UI.pps;
+    const r = $('ruler').getBoundingClientRect(), t0 = (e.clientX - r.left) / UI.pps + v0();
     if (!e.shiftKey && e.clientY - r.top > 14) { UI.pos = snapT(t0, e); if (UI.playing && !UI.rec) startPlay(UI.pos); render(); return; }
-    const mv = ev => { const t1 = (ev.clientX - r.left) / UI.pps; if (Math.abs(t1 - t0) * UI.pps > 4) { const a = snapT(Math.min(t0, t1), ev), b = snapT(Math.max(t0, t1), ev); if (b > a) { P.loop = { a, b }; $('t-loop').classList.add('on'); drawRuler(); } } };
+    const mv = ev => { const t1 = (ev.clientX - r.left) / UI.pps + v0(); if (Math.abs(t1 - t0) * UI.pps > 4) { const a = snapT(Math.min(t0, t1), ev), b = snapT(Math.max(t0, t1), ev); if (b > a) { P.loop = { a, b }; $('t-loop').classList.add('on'); drawRuler(); } } };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); render(); dirty(); };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   };
   addEventListener('keydown', e => {
-    if (e.target.closest('input:not([type=range]),select,[contenteditable]')) return;
+    if (e.target.closest('input:not([type=range]):not([type=checkbox]),select,[contenteditable]')) return;
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
     if (k === ' ') { e.preventDefault(); $('t-play').click(); }
     else if (c && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (c && k === 'y') { e.preventDefault(); redo(); }
-    else if (c && k === 'd') { e.preventDefault(); dup(); } else if (c && k === 't') { e.preventDefault(); addTrack(); }
+    else if (c && k === 's') { e.preventDefault(); save(); status('Sesión guardada.'); }
+    else if (c && k === 'd') { e.preventDefault(); dup(); } else if (c && k === 't') { e.preventDefault(); addTrack(e.shiftKey ? 'bus' : 'audio'); }
+    else if (c && k === 'e') { e.preventDefault(); split(); } // Pro Tools: Ctrl+E separa el clip
     else if (k === 'r' && !c) $('t-rec').click(); else if (k === 'enter' || k === 'home') $('t-home').click(); else if (k === 'l') $('t-loop').click(); else if (k === 'c' && !c) $('t-click').click();
-    else if (k === 's' && !c) split(); else if (k === 'delete' || k === 'backspace') del(); else if (k === 'f') fade(e.shiftKey ? 'fout' : 'fin'); else if (k === 'n') normalize();
+    else if (k === 's' && !c) split(); else if (k === 'b' && !c) split(); else if (k === 'delete' || k === 'backspace') del(); else if (k === 'f') fade(e.shiftKey ? 'fout' : 'fin'); else if (k === 'n') normalize();
     else if (k === 'm') addMarker(); else if (k === 'g') $('snap').click(); else if (k === 'x') $('console-toggle').click(); else if (k === 'z') $('z-fit').click();
-    else if (k === '+' || k === '=') zoom(1.5); else if (k === '-') zoom(1 / 1.5); else if (k === '?') $('dlg-help').showModal();
+    else if (k === 'a' && UI.sel.track) toggleTrack(UI.sel.track, 'auto'); else if (k === 'q') setAB(UI.ab === 'A' ? 'B' : 'A');
+    else if (k === '+' || k === '=') zoom(1.5); else if (k === '-') zoom(1 / 1.5); else if (k === '?') $('dlg-help').showModal(); else if (k === 'escape') select(null, null);
+    else if (k === 'p' && !c) { UI.pos = Math.max(0, UI.pos - barLen()); render(); } else if (k === 'arrowleft' && c) { UI.pos = Math.max(0, UI.pos - barLen()); render(); } else if (k === 'arrowright' && c) { UI.pos += barLen(); render(); }
   });
   addEventListener('resize', render);
   addEventListener('beforeunload', () => { save(); });
   channel && (channel.onmessage = () => browserTakes());
 }
-function zoom(f) { const a = $('arrange'), center = (a.scrollLeft + a.clientWidth / 2 - HEAD) / UI.pps; UI.pps = clamp(UI.pps * f, 1, 1000); render(); a.scrollLeft = Math.max(0, center * UI.pps - a.clientWidth / 2 + HEAD); }
+function zoom(f) { const a = $('arrange'), center = (a.scrollLeft + a.clientWidth / 2 - HEAD) / UI.pps; UI.pps = clamp(UI.pps * f, .5, 4000); render(); a.scrollLeft = Math.max(0, center * UI.pps - a.clientWidth / 2 + HEAD); drawAll(); }
 
 (async () => {
   wire();
+  try { await loadBenzai(ac); } catch (e) { status('No se pudo cargar el motor BENZAI: ' + e.message); throw e; }
+  navigator.storage?.persist?.().catch(() => { });
   const restored = await restoreProject();
+  const recovered = await recoverJournal().catch(() => 0);
   G = buildGraph(ac, ac.destination, true); ensureLoudness();
   const list = await browserTakes();
   const want = new URLSearchParams(location.search).get('take'), t = list.find(x => x.id === want);
   if (t && !P.tracks.some(x => x.clips.some(c => c.buf?.__id?.startsWith('take:' + t.id)))) await addTake(t); else render();
-  $('rate').textContent = `${ac.sampleRate / 1000} kHz · ${opener ? 'conectado a la pedalera' : 'sin pedalera'}`;
-  status(restored ? 'Sesión recuperada' : 'Listo. Pulsa ? para ver los atajos.');
+  $('rate').textContent = `${ac.sampleRate / 1000} kHz · motor BENZAI · ${opener ? 'conectado a la pedalera' : 'sin pedalera'}`;
+  status(recovered ? `Se recuperó ${recovered} grabación(es) interrumpida(s).` : restored ? 'Sesión recuperada' : 'Listo. Pulsa ? para ver los atajos.');
+  if (recovered) dirty(true);
+  requestAnimationFrame(idleTick);
+  window.__studio = { get REF() { return REF; }, P, UI, get G() { return G; }, render0, lufs, compRange, replaceRange, stripSilence, setAB, save, startPlay, stopPlay, now, A };
 })();

@@ -1,7 +1,7 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-13';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-14';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
-import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js';
+import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;

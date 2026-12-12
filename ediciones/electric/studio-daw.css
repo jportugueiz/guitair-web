@@ -120,3 +120,73 @@ button.addfx{border-style:dashed;color:#9fe8ff}
 .wamrow{display:flex;gap:6px}.wamrow input{flex:1;min-width:0;padding:6px 8px;background:#0b0f13;border:1px solid #2b3742;color:#e3eef5;border-radius:5px}
 .wamgui{min-width:420px;min-height:200px;max-width:90vw;max-height:70vh;overflow:auto;background:#0b0e11;border-radius:6px;padding:6px}
 .strip .ins button{font-size:9px!important;padding:2px 1px!important;letter-spacing:0}
+
+/* ---------- GuitAIr Studio PRO ---------- */
+:root{--console:340px}
+.lcont{position:relative;flex:none;height:100%}
+.lcont>canvas{position:sticky;left:var(--head);display:block}
+.ruler-row #rspace{height:34px}
+.corner{gap:4px!important}.corner button{padding:4px 6px!important;font-size:11px}
+.lane{height:var(--lh,92px)}
+.lane.take .thead{background:#11151a}.lane.auto .thead{background:#0f1317}
+.lane.take,.lane.auto{border-bottom:1px solid #05070a}
+.lane.bus .thead{background:linear-gradient(90deg,#1d1a14,#171c22)}
+.lane.vca .thead{background:linear-gradient(90deg,#1a1d22,#171c22)}
+.thead .hrow{display:flex;align-items:center;gap:4px}.thead .hrow .hmeter{flex:1}
+.tb.a.on{background:#3a2a5a;border-color:#a98bff;color:#fff}.tb.t.on{background:#4a3410;border-color:#ffb547;color:#fff}
+.body.tk{flex-direction:row!important;align-items:center;gap:4px!important;padding:6px 8px 6px 14px!important}
+.body.tk span{flex:1;font-size:11px;color:#c9b38a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body.au{gap:4px!important;padding:5px 8px!important}
+.body.au select{width:100%;font-size:11px;padding:2px 4px}
+.aurow{display:flex;gap:3px}.aurow select{flex:1}
+.bzfader{position:relative;width:44px;height:100%;cursor:ns-resize;touch-action:none;flex:none;outline:none}
+.bzfader .slot{position:absolute;left:24px;top:14px;bottom:14px;width:12px;margin-left:-6px;background:url(./benzai-ui/ranura_fader.png) center/100% 100% no-repeat;border-radius:4px}
+.bzfader .scale{position:absolute;left:0;top:20px;bottom:20px;width:16px;pointer-events:none}
+.bzfader .scale span{position:absolute;right:0;transform:translateY(50%);font:8px var(--mono);color:#7f8f9b;letter-spacing:-.03em}
+.bzfader .cap{position:absolute;left:24px;width:24px;height:40px;margin-left:-12px;background:url(./benzai-ui/tapa.png) center/100% 100% no-repeat;filter:drop-shadow(0 3px 3px #000c);pointer-events:auto;cursor:grab}
+.bzfader:focus-visible .cap{outline:1px solid var(--acc)}
+.fadebox{min-height:110px}
+.strip{width:100px}
+.strip.bus{background-blend-mode:normal}.strip.bus .cap{box-shadow:0 0 8px #e0a04088}
+.strip.vca .vcatag{font:700 10px var(--mono);letter-spacing:.2em;color:#c9d3dc;padding:3px 0}
+.strip .route{width:100%;font-size:10px;padding:1px 2px;background:#0b0f13}
+.strip .ins button.sc{box-shadow:inset 0 -2px 0 #ff8a3d}
+.strip .amode{font:9px var(--mono);letter-spacing:.08em;padding:2px 5px;border-radius:3px;background:#0b0e12;color:#7d8b97;cursor:pointer;border:1px solid #232a32}
+.strip .amode.read{color:#39d98a;border-color:#1c5a3a}.strip .amode.touch{color:#ffd24d;border-color:#7a5a10}.strip .amode.latch{color:#ff8a3d;border-color:#7a3a10}
+.strip.master{width:180px}
+.strip.master .ins{flex-wrap:wrap}.strip.master .ins button{flex:1}
+.strip .ins.ab button.on.ref{background:linear-gradient(#5a3a10,#3d2708);border-color:#ffb547;color:#ffe0a8}
+.lim-gr{font:10px var(--mono);color:#ffb3b3;text-align:center}
+.loud{grid-template-columns:auto 1fr auto 1fr!important}
+.analysis{width:460px;flex:none;margin-left:2px;background:linear-gradient(#141a20,#0d1115);border:1px solid #000;border-radius:5px;display:flex;flex-direction:column;padding:6px;gap:6px;box-shadow:inset 0 1px 0 #ffffff10}
+.an-head{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;color:var(--mute)}
+.an-src{color:#7ef0ff}.an-src.ref{color:#ffb547}
+.an-grid{flex:1;display:grid;grid-template-columns:1fr 128px;grid-template-rows:1fr auto;gap:6px;min-height:0}
+.an-spec{width:100%;height:100%;min-height:0;border-radius:4px;box-shadow:inset 0 0 0 1px #1c2a33;background:#05080a}
+.an-side{display:flex;flex-direction:column;gap:6px;min-height:0}
+.an-gonio{width:128px;flex:1;min-height:0;border-radius:4px;background:#05080a;box-shadow:inset 0 0 0 1px #1c2a33}
+.an-corr{position:relative;height:16px;border-radius:3px;background:linear-gradient(90deg,#4a1218,#2a2a10 50%,#12402a);display:flex;justify-content:space-between;align-items:center;padding:0 3px;font:8px var(--mono);color:#ffffff88}
+.an-corr i{position:absolute;top:1px;bottom:1px;width:3px;margin-left:-1px;background:#39d98a;box-shadow:0 0 6px currentColor;left:100%}
+.an-loud{grid-column:1/3;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.an-loud div{background:radial-gradient(120% 140% at 30% 0%,#0d1f26 0%,#03080a 60%);border-radius:4px;padding:3px 5px;box-shadow:inset 0 0 0 1px #1c3440}
+.an-loud small{display:block;font-size:7.5px;letter-spacing:.12em;color:#4d7384}
+.an-loud b{font:600 13px var(--mono);color:#7ef0ff;text-shadow:0 0 8px #29c9ff55;white-space:nowrap}
+.an-loud b.over{color:#ff6b6b}
+.row.automated output{color:#c3a6ff}.row.automated span::after{content:' ●';color:#a98bff}
+.row.send{grid-template-columns:84px 1fr 40px 40px}
+.prebtn{font:9px var(--mono);padding:2px 3px}.prebtn.on{background:#4a3410;border-color:#ffb547;color:#ffe0a8}
+.insp h3 .kind{font:9px var(--mono);letter-spacing:.15em;color:#7d8b97;border:1px solid #2d3640;border-radius:3px;padding:1px 4px}
+.fx.bz{background:linear-gradient(#1a2027,#151a20);border-color:#2a333d}
+.fx.bz header span{font-size:12px;letter-spacing:.03em}
+.drop.small{padding:8px;margin:6px 0}
+.hint.gr b{color:#ffb3b3;font-family:var(--mono)}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+canvas.eq{height:110px}
+@media(max-width:1500px){.analysis{width:380px}}
+.strip{gap:3px!important}.fadebox{min-height:80px}
+.strip .msr{align-items:center;flex-wrap:wrap;justify-content:center}
+.strip .msr .amode{flex-basis:100%;text-align:center;font-size:8.5px;padding:1px 3px}
+.strip .knobs{gap:0}
+.an-loud b{font-size:12px}.an-loud small{font-size:7px;letter-spacing:.06em;white-space:nowrap;overflow:hidden}
+.bzfader .slot,.bzfader .cap{left:28px}
+.bzfader .scale{width:14px}

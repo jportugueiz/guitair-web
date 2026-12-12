@@ -1,8 +1,16 @@
 // Plugins VST3 de Windows (solo en la app de escritorio): procesan clips sin conexión, como AudioSuite.
 // El plugin corre en un proceso aparte (guitair-vst3-host.exe); su interfaz se abre en una ventana propia.
 let token;
+let desk;
+export function isDesktop() {
+  if (desk) return desk;
+  const now = () => { try { return !!(window.pywebview || window.opener?.desktopBridge || window.opener?.guitairDesktop || /[?&]desktop=1/.test(location.search)); } catch { return false; } };
+  return desk = now() ? Promise.resolve(true) : new Promise(ok => { const t = setTimeout(() => ok(now()), 700); addEventListener('pywebviewready', () => { clearTimeout(t); ok(true); }, { once: true }); });
+}
 export async function desktopToken() {
   if (token !== undefined) return token;
+  // Solo la app de escritorio (pywebview) tiene /desktop: en la web no se consulta (evita errores 404 en la consola).
+  if (!(await isDesktop())) return (token = null);
   try { const r = await fetch('/desktop/bootstrap', { cache: 'no-store' }); token = r.ok ? (await r.json()).token || null : null; } catch { token = null; }
   return token;
 }
