@@ -1,5 +1,5 @@
 // Medidas de efectos de tiempo sobre una toma mono a 48 kHz.
-import {fft,quantile,SR} from './tone-analysis.js?v=tone-2';
+import {fft,quantile,SR} from './tone-analysis.js?v=tone-3';
 const pow2=n=>2**Math.ceil(Math.log2(n));
 
 // Diezmado ×2 con un FIR de media banda simple (suficiente para medidas de tiempo).

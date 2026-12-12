@@ -1,6 +1,6 @@
 // Worker de render: una instancia del motor WebAssembly de la pedalera por Worker.
-import {OfflineEngine} from './tone-engine.js?v=tone-2';
-import {segmentsAudio} from './tone-search.js?v=tone-2';
+import {OfflineEngine} from './tone-engine.js?v=tone-3';
+import {segmentsAudio} from './tone-search.js?v=tone-3';
 let engine=null,di=null;
 self.onmessage=({data})=>{
  try{

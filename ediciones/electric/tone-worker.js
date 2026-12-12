@@ -1,8 +1,8 @@
 // Coordinador del buscador de sonido. Carga el catálogo, el DI y el motor publicado,
 // reparte renders entre Workers y ejecuta el flujo de análisis-síntesis.
-import {runSearch} from './tone-pipeline.js?v=tone-2';
-import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION} from './tone-search.js?v=tone-2';
-import {parseParamKeys} from './tone-engine.js?v=tone-2';
+import {runSearch} from './tone-pipeline.js?v=tone-3';
+import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION} from './tone-search.js?v=tone-3';
+import {parseParamKeys} from './tone-engine.js?v=tone-3';
 
 let ctx=null,cancelled=false;
 const post=(type,data={})=>self.postMessage({type,...data});
@@ -24,7 +24,7 @@ export function parseWav(buf){
 class Pool{
  constructor(n,init){this.free=[];this.queue=[];this.jobs=new Map();this.id=0;this.workers=[];
   this.ready=Promise.all(Array.from({length:n},()=>new Promise((ok,fail)=>{
-   const w=new Worker(new URL('./tone-render-worker.js?v=tone-2',import.meta.url),{type:'module'});this.workers.push(w);
+   const w=new Worker(new URL('./tone-render-worker.js?v=tone-3',import.meta.url),{type:'module'});this.workers.push(w);
    w.onmessage=({data})=>{
     if(data.type==='ready'){this.free.push(w);ok();this.pump();return;}
     const job=this.jobs.get(data.id);if(!job)return;this.jobs.delete(data.id);this.free.push(w);this.pump();
@@ -69,9 +69,10 @@ async function prepare(edition,hint){
  const threads=Math.max(1,Math.min(3,(self.navigator?.hardwareConcurrency||2)));
  const pool=new Pool(threads>3?3:2,{module,keys,defaults:spec.defaults,di:excerpt(di)});
  let bank=null;
- try{bank=await get('./assets/amp-editor/tone-bank.json');}catch{}
+ // Escritorio: una interfaz para las tres ediciones (tone-bank-<edición>.json). Web: tone-bank.json por carpeta.
+ for(const name of ['tone-bank-'+edition+'.json','tone-bank.json']){try{bank=await get('./assets/amp-editor/'+name);break;}catch{}}
  if(bank&&(bank.version!==BANK_VERSION||bank.edition!==edition))bank=null;
- if(bank&&bank.wasm!==hash){
+ if(bank&&bank.wasm!==hash&&!(bank.compatible||[]).includes(hash)){
   // Otra versión del motor: si los amplis suenan igual que en el catálogo, se reutiliza.
   post('progress',{value:.03,text:'Comprobando que el catálogo coincide con esta versión del motor…'});
   await pool.ready;if(!(await bankMatches(pool,bank)))bank=null;

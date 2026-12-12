@@ -1,7 +1,7 @@
 // Modelo de la pedalera para el buscador: catálogo de amplis por edición, respuestas
 // analíticas de las etapas lineales posteriores al ampli (EQ RBJ, simulador de gabinete,
 // filtro de tono post) y ajuste de EQ por mínimos cuadrados. Coincide con dsp.cpp/guitar_fx.hpp.
-import {BANDS,SR} from './tone-analysis.js?v=tone-2';
+import {BANDS,SR} from './tone-analysis.js?v=tone-3';
 
 export const AMPS={
  electric:[0,3,4,5,6,7,16,17,18,26,27],

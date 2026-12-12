@@ -55,7 +55,7 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   if(!buffer)return;reset();const n=token;let frag;
   try{frag=takeFragment();}catch(e){msg(e.message);return;}
   refAudio=frag.x.slice();busy(true);el('.tf-bar progress').value=0;msg('Preparando el análisis…');
-  const w=new Worker(new URL('./tone-worker.js?v=tone-2',import.meta.url),{type:'module'});worker=w;
+  const w=new Worker(new URL('./tone-worker.js?v=tone-3',import.meta.url),{type:'module'});worker=w;
   const finish=()=>{w.terminate();if(worker===w)worker=null;busy(false);};
   w.onerror=e=>{if(n===token){finish();msg('No se pudo abrir el analizador. '+(e.message||''));}};
   w.onmessage=({data})=>{if(n!==token)return;

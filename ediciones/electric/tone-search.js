@@ -1,7 +1,7 @@
 // Búsqueda por análisis-síntesis: catálogo renderizado con el motor real + ajuste
 // analítico de las etapas lineales + refinamiento con renders reales en el Worker.
-import {describe,BANDS} from './tone-analysis.js?v=tone-2';
-import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-2';
+import {describe,BANDS} from './tone-analysis.js?v=tone-3';
+import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-3';
 
 export const BANK_VERSION=4;
 // El catálogo renderiza los primeros 28 s del DI de la edición y guarda la huella de
@@ -99,7 +99,7 @@ export function linearCurve(A,cab,t){
 
 export const DEFAULT_WEIGHTS={lambda:.3,spec:1,crest:.25,spread:.06,flat:.05,peak:.05,eqCost:.1,mixPrior:.3,mixIter:0,envMix:.5,envIdx:1,sigma0:2,lowHz:250,lowW:.05,tonePrior:1};
 // Ajustes por edición, elegidos en el conjunto de desarrollo (DI 30–45 s), no en el de prueba.
-export const EDITION_WEIGHTS={electric:{},acoustic:{lambda:1,eqCost:.3,tonePrior:2},bass:{lowHz:0,tonePrior:0}};
+export const EDITION_WEIGHTS={electric:{},acoustic:{lowHz:800,lowW:.02,tonePrior:4,lambda:3,eqCost:1},bass:{lowHz:0,tonePrior:0}};
 export const weightsForEdition=e=>({...DEFAULT_WEIGHTS,...(EDITION_WEIGHTS[e]||{})});
 export function featureDistance(ref,cand,w,W){
  let d=W.spec*specDistance(specVec(ref,W),specVec(cand,W),w);

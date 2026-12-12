@@ -1,10 +1,10 @@
 // Flujo completo del buscador: análisis → catálogo → refinamiento con el motor → efectos → propuestas.
 // No depende del navegador: el Worker y las pruebas de Node le pasan una función render().
-import {describe,BANDS} from './tone-analysis.js?v=tone-2';
-import {analyzeEffects,analyzeSource,analyzeStereo} from './tone-effects.js?v=tone-2';
-import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition} from './tone-search.js?v=tone-2';
-import {toneMode,EDITION_EQ} from './tone-model.js?v=tone-2';
-import {lufs} from './tone-loudness.js?v=tone-2';
+import {describe,BANDS} from './tone-analysis.js?v=tone-3';
+import {analyzeEffects,analyzeSource,analyzeStereo} from './tone-effects.js?v=tone-3';
+import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor} from './tone-search.js?v=tone-3';
+import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-3';
+import {lufs} from './tone-loudness.js?v=tone-3';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LIVE_SEGS=2; // tramos de 2 s del DI que se renderizan en vivo
@@ -82,8 +82,24 @@ export async function runSearch(o){
   const A=bank.amps[c.a],segs=topSegments(c.mix,LIVE_SEGS);
   const params={...ampParams(c.a,+c.g.toFixed(1),+c.t.toFixed(2),c.cab),eq_enabled:true,...c.eq,amp_level_db:0,
    delay_enabled:false,reverb_enabled:false,mod_enabled:false,...(fxEst.delay||{}),...(fxEst.reverb||{}),...(fxEst.mod||{})};
-  const y=await render(params,{segs,tail:fxEst.delay||fxEst.reverb?1:0});
+  let y=await render(params,{segs,tail:fxEst.delay||fxEst.reverb?1:0});
   check();
+  // Cierre del bucle con los efectos: su coloración (medida con el motor sobre el mismo DI)
+  // se descuenta del ajuste de EQ, para no colorear dos veces lo que la referencia ya trae.
+  if(W.fxEq===true&&(fxEst.delay||fxEst.reverb||fxEst.mod)){
+   const dry=await render({...params,delay_enabled:false,reverb_enabled:false,mod_enabled:false},{segs,tail:0});check();
+   const fw=describe(y.subarray(0,dry.length)),fd=describe(dry);
+   if(fw&&fd){
+    const a=specVec(fw,W),b=specVec(fd,W),r=specVec(f,W),cv=specVec(c.cand,W),w=weightsFor(edition,bank.sigma,W);
+    const resid=r.map((v,i)=>v-cv[i]-(a[i]-b[i]));
+    const [dl,dm,dh]=fitEq(resid,w,W.lambda);
+    const lim=v=>Math.max(-12,Math.min(12,Math.round(v*2)/2));
+    const eq2={...c.eq,low_db:lim(c.eq.low_db+dl),mid_db:lim(c.eq.mid_db+dm),high_db:lim(c.eq.high_db+dh)};
+    if(eq2.low_db!==c.eq.low_db||eq2.mid_db!==c.eq.mid_db||eq2.high_db!==c.eq.high_db){
+     Object.assign(params,eq2);y=await render(params,{segs,tail:fxEst.delay||fxEst.reverb?1:0});check();
+    }
+   }
+  }
   const fxc=analyzeEffects(y);
   const pen=fxPenalty(fx,fxc,fxEst);
   return {...c,params,audio:y,loud:lufs(y),fxc,pen};
