@@ -1,7 +1,8 @@
 // Búsqueda por análisis-síntesis: catálogo renderizado con el motor real + ajuste
 // analítico de las etapas lineales + refinamiento con renders reales en el Worker.
-import {describe,BANDS} from './tone-analysis.js?v=tone-3';
-import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-3';
+import {describe,BANDS} from './tone-analysis.js?v=tone-4';
+import {spaceFeatures,delayColor} from './tone-effects.js?v=tone-4';
+import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-4';
 
 export const BANK_VERSION=4;
 // El catálogo renderiza los primeros 28 s del DI de la edición y guarda la huella de
@@ -99,7 +100,7 @@ export function linearCurve(A,cab,t){
 
 export const DEFAULT_WEIGHTS={lambda:.3,spec:1,crest:.25,spread:.06,flat:.05,peak:.05,eqCost:.1,mixPrior:.3,mixIter:0,envMix:.5,envIdx:1,sigma0:2,lowHz:250,lowW:.05,tonePrior:1};
 // Ajustes por edición, elegidos en el conjunto de desarrollo (DI 30–45 s), no en el de prueba.
-export const EDITION_WEIGHTS={electric:{},acoustic:{lowHz:800,lowW:.02,tonePrior:4,lambda:3,eqCost:1},bass:{lowHz:0,tonePrior:0}};
+export const EDITION_WEIGHTS={electric:{},acoustic:{lowHz:800,lowW:.2,tonePrior:4,lambda:3,eqCost:1,dereverb:1,modMix:.2},bass:{lowHz:0,tonePrior:0}};
 export const weightsForEdition=e=>({...DEFAULT_WEIGHTS,...(EDITION_WEIGHTS[e]||{})});
 export function featureDistance(ref,cand,w,W){
  let d=W.spec*specDistance(specVec(ref,W),specVec(cand,W),w);
@@ -208,15 +209,62 @@ export function topSegments(mix,count=3){return mix.map((w,k)=>[w,k]).sort((a,b)
 export function compactSegs(y,count){return segmentFeatures(y,count);}
 
 // ---------- efectos: de la medida a parámetros de la pedalera ----------
-export const FX_CAL={delayOn:.095,delayMinTau:.12,stereoOn:-22,modScore:17,revWithMod:-4};
+export const FX_CAL={delayOn:.095,delayMinTau:.12,delayWin:.05,stereoOn:-22,modScore:17,revWithMod:-4};
+// ---------- plantillas de efectos (renderizadas con el motor real, contenido del catálogo) ----------
+// Tipos de reverb del motor: [reverb_type, reverb_fdn_enabled]. Classic, Room, Hall, Plate (Schroeder),
+// Room/Hall/Plate con la FDN de Benzai, Hall 480, Spring y Bloom.
+export const REVERB_VARIANTS=[[0,0],[1,0],[2,0],[3,0],[1,1],[2,1],[3,1],[4,0],[5,0],[6,0]];
+export const REVERB_NAMES=['Classic','Room','Hall','Plate','Hall 480','Spring','Bloom'];
+export const REVERB_DECAYS=[.15,.3,.45],TPL_MIX=.35,TPL_SEGS=[0,1,2,3];
+export function fxTemplatePlan(edition){
+ const a=AMPS[edition][0],jobs=[];
+ for(const [t,f] of REVERB_VARIANTS)for(const decay of REVERB_DECAYS)
+  jobs.push({kind:'reverb',t,f,decay,params:{...ampParams(a,3,.5,null),reverb_enabled:true,reverb_type:t,reverb_fdn_enabled:!!f,reverb_mix:TPL_MIX,reverb_decay:decay,reverb_damping:.35,reverb_predelay_ms:15}});
+ return jobs;
+}
+const r2=v=>Math.round(v*100)/100,r1=v=>Math.round(v*10)/10;
+export function fxTemplateFeatures(job,[L,R]){
+ const s=spaceFeatures(L,R);if(!s)return null;
+ return {kind:job.kind,t:job.t,f:job.f,decay:job.decay,q:s.q.map(r2),env:s.env.map(e=>e.slice(0,TPL_ENV).map(r1))};
+}
+// Comparación de la firma de la referencia con las plantillas.
+export const TPL_ENV=100,REV_CAL={a0:3,a1:100,shift:[-20,30],lq:.3,decay:.3};
+const QIDX=BANDS.map((f,i)=>i).filter(i=>BANDS[i]>=160&&BANDS[i]<=8000);
+function corr(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i];}ma/=n;mb/=n;let s=0,sa=0,sb=0;for(let i=0;i<n;i++){s+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2;}return s/Math.sqrt(sa*sb+1e-12);}
+export const colorDb=q=>q.map(v=>10*Math.log10(1+v/2));
+function qShape(a,b){const ca=colorDb(a),cb=colorDb(b),d=QIDX.map(i=>ca[i]-cb[i]),m=d.reduce((x,y)=>x+y,0)/d.length;return d.reduce((x,y)=>x+Math.abs(y-m),0)/d.length;}
+function envSim(r,t,c){let tot=0;for(let b=0;b<3;b++){let best=-2;const tv=t.env[b].slice(c.a0,c.a1);
+  for(let s=c.shift[0];s<=c.shift[1];s++){if(c.a0+s<0||c.a1+s>r.env[b].length)continue;best=Math.max(best,corr(r.env[b].slice(c.a0+s,c.a1+s),tv));}tot+=best;}return tot/3;}
+// Elige tipo y decaimiento por la firma; la mezcla sale de comparar el nivel de q con la plantilla.
+export function matchReverb(space,templates,c=REV_CAL){
+ const T=(templates||[]).filter(t=>t.kind==='reverb');if(!space||!T.length)return null;
+ const sc=T.map(t=>({t,s:envSim(space,t,c)-c.lq*qShape(space.q,t.q)})).sort((a,b)=>b.s-a.s);
+ const best0=sc[0].t,second=sc.find(x=>x.t.t!==best0.t||x.t.f!==best0.f);
+ // Decaimiento: la cola dura más que los 8 s de la toma y la estimación por la respuesta no fue
+ // fiable en desarrollo (error 0,135 frente a 0,073 con un valor fijo), así que se usa el valor medio.
+ const same=T.filter(t=>t.t===best0.t&&t.f===best0.f);const decay=c.decay??best0.decay;
+ const best=same.reduce((p,t)=>Math.abs(t.decay-decay)<Math.abs(p.decay-decay)?t:p,best0);
+ const lvl=q=>{const v=QIDX.filter(i=>BANDS[i]>=250&&BANDS[i]<=4000).map(i=>10*Math.log10(Math.max(1e-3,q[i])));return v.reduce((a,b)=>a+b,0)/v.length;};
+ const k=(TPL_MIX/(1-TPL_MIX))*10**((lvl(space.q)-lvl(best.q))/20),mix=k/(1+k);
+ return {type:best.t,fdn:!!best.f,decay:+decay.toFixed(2),mix,score:sc[0].s,margin:sc[0].s-(second?.s??-1)};
+}
 // Medidas → parámetros de la pedalera. Delay: autocorrelación (mono). Reverb y modulación:
 // decorrelación estéreo y oscilación periódica de la diferencia entre canales. En mono,
 // la reverb y la modulación no se proponen (se avisa), para no inventar efectos.
-export function estimateEffects(fx,cal=FX_CAL){
+export const DELAY_NAMES=['Digital','Tape','Radio','Space Echo','BBD','Reverse'];
+export function estimateEffects(fx,cal=FX_CAL,{templates=null,W={},signature=null}={}){
  const out={delay:null,reverb:null,mod:null,notes:[]};
- const d=fx.delay;
+ const d=fx.delay,w=fx.delayW;
  if(d.score>cal.delayOn&&d.tau>=cal.delayMinTau){
   out.delay={delay_enabled:true,delay_sync:false,delay_ping_pong:false,delay_ms:Math.round(d.tau*1000),delay_feedback:+Math.max(0,Math.min(.7,.05+1.05*d.ratio)).toFixed(2),delay_mix:+Math.max(.1,Math.min(.5,.12+.7*d.score)).toFixed(2),delay_color:0,delay_hp_hz:80,delay_lp_hz:8000};
+ }else if(W.delayWin!==false&&w&&w.score>=cal.delayWin&&w.tau>=cal.delayMinTau){
+  // Eco con deriva (cinta, Space Echo, BBD): la autocorrelación fina no lo ve; la de ventanas sí.
+  out.delay={delay_enabled:true,delay_sync:false,delay_ping_pong:false,delay_ms:Math.round(w.tau*1000),delay_feedback:+Math.max(0,Math.min(.6,.05+.8*w.ratio)).toFixed(2),delay_mix:.3,delay_color:1,delay_hp_hz:80,delay_lp_hz:8000};
+ }
+ if(out.delay&&W.delayColor!==false&&signature){
+  const sig=signature(out.delay.delay_ms/1000),col=delayColor(sig);out.delay.delay_color=col;out.delaySignature=sig;
+  if(col===3)Object.assign(out.delay,{delay_feedback:Math.min(out.delay.delay_feedback,.3),delay_mod:.35,delay_drive:1.5});
+  if(col===1)Object.assign(out.delay,{delay_drive:1.5});
  }
  const s=fx.stereo;
  if(!s){out.notes.push('mono');return out;}
@@ -228,10 +276,15 @@ export function estimateEffects(fx,cal=FX_CAL){
    else if(s.swing<1.5)type=3;
    else if(s.lowShare>.93&&s.swing>3.3)type=1;
    else if(s.agree>=.75&&s.swing<3)type=3;
-   out.mod={mod_enabled:true,mod_type:type,mod_rate_hz:+Math.min(5,s.modHz).toFixed(2),mod_depth_ms:type===3?9:type===1?6:6,mod_mix:type===3?.45:.4,mod_feedback:type===1?.4:.2};
+   out.mod={mod_enabled:true,mod_type:type,mod_rate_hz:+Math.min(5,s.modHz).toFixed(2),mod_depth_ms:type===3?9:type===1?6:6,mod_mix:W.modMix??(type===3?.45:.4),mod_feedback:type===1?.4:.2};
   }
   if(!mod||s.incoh>cal.revWithMod){
    out.reverb={reverb_enabled:true,reverb_type:0,reverb_fdn_enabled:false,reverb_decay:.3,reverb_mix:+Math.max(.15,Math.min(.5,.45+.03*s.incoh)).toFixed(2),reverb_damping:.35,reverb_predelay_ms:15};
+   // Tipo, decaimiento y mezcla por la firma medida (plantillas del motor).
+   const m=W.revType!==false?matchReverb(fx.space,templates):null;
+   if(m){Object.assign(out.reverb,{reverb_type:m.type,reverb_fdn_enabled:m.fdn,reverb_decay:m.decay});
+    if(W.revMix!=='incoh')out.reverb.reverb_mix=+Math.max(.1,Math.min(.5,m.mix)).toFixed(2);
+    out.reverbMatch=m;}
   }
  }
  return out;

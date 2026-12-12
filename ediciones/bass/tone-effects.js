@@ -1,5 +1,5 @@
 // Medidas de efectos de tiempo sobre una toma mono a 48 kHz.
-import {fft,quantile,SR} from './tone-analysis.js?v=tone-3';
+import {fft,quantile,SR} from './tone-analysis.js?v=tone-4';
 const pow2=n=>2**Math.ceil(Math.log2(n));
 
 // Diezmado ×2 con un FIR de media banda simple (suficiente para medidas de tiempo).
@@ -184,4 +184,136 @@ export function analyzeStereo(L,R){
  const lp=k=>lv[k]*lv[k]+lvi[k]*lvi[k],lref=[];for(let k=lo;k<=hi;k++)if(Math.abs(k-bk)>3)lref.push(lp(k));
  const amProm=10*Math.log10((lp(bk)+lp(bk-1)+lp(bk+1))/3/(quantile(lref,.5)+1e-20));
  return {lowShare,amProm,incoh,resSlope,rt:resSlope<0?Math.min(8,-60/resSlope):8,modHz:bk*frm/M,modProm:prom,agree,swing};
+}
+
+// ---------- espacio estéreo: firma del tipo de reverb ----------
+// Todo a partir de L y R (la pedalera y casi todas las reverbs de estudio dan colas
+// decorrelacionadas entre canales; la guitarra seca es coherente, aunque esté paneada).
+const BAND3=Array.from({length:27},(_,i)=>1000*2**((i-14)/3));
+// Relación húmedo/seco por tercios de octava a partir de la coherencia L/R:
+// con L=a(D+W_L), R=b(D+W_R) y W_L, W_R incorreladas, √MSC = 1/(1+q) con q=|W|²/|D|².
+// Es lo que la reverb añade al espectro de la mezcla mono: +10·log10(1+q/2) dB.
+export function wetDry(L,R,{N=4096,hop=1024}={}){
+ const n=Math.min(L.length,R.length),T=Math.floor((n-N)/hop)+1;if(T<8)return null;
+ const w=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N)),en=new Float64Array(T);
+ for(let t=0;t<T;t++){let s=0;for(let i=t*hop;i<t*hop+N;i++)s+=L[i]*L[i]+R[i]*R[i];en[t]=s;}
+ const top=quantile(en,.95),H=N/2;
+ const Sll=new Float64Array(H),Srr=new Float64Array(H),Sre=new Float64Array(H),Sim=new Float64Array(H),re=new Float64Array(N),im=new Float64Array(N);let used=0;
+ for(let t=0;t<T;t++){if(en[t]<Math.max(top*10**-4.5,1e-10))continue;used++;
+  for(let i=0;i<N;i++){re[i]=L[t*hop+i]*w[i];im[i]=R[t*hop+i]*w[i];}fft(re,im);
+  for(let k=1;k<H;k++){const ar=.5*(re[k]+re[N-k]),ai=.5*(im[k]-im[N-k]),br=.5*(im[k]+im[N-k]),bi=-.5*(re[k]-re[N-k]);
+   Sll[k]+=ar*ar+ai*ai;Srr[k]+=br*br+bi*bi;Sre[k]+=ar*br+ai*bi;Sim[k]+=ai*br-ar*bi;}}
+ if(used<8)return null;
+ const q=BAND3.map(f=>{const a=Math.max(1,Math.round(f*2**(-1/6)*N/SR)),b=Math.max(a+1,Math.round(f*2**(1/6)*N/SR));let l=0,r=0,x=0,y=0;
+  for(let k=a;k<b&&k<H;k++){l+=Sll[k];r+=Srr[k];x+=Sre[k];y+=Sim[k];}
+  const msc=(x*x+y*y)/Math.max(1e-30,l*r);return Math.max(0,Math.min(100,1/Math.sqrt(Math.max(1e-6,msc))-1));});
+ return {q,frames:used};
+}
+export const SPACE_BANDS=[[150,700],[700,2500],[2500,8000]];
+// Respuesta al impulso de la parte decorrelacionada: H = S(res,mid)/S(mid,mid) (Welch), con
+// res = L−g·R (cola sin guitarra seca) y mid = (L+R)/2. No depende de las notas tocadas.
+export function spaceIR(L,R,{N=32768,len=.4}={}){
+ const n=Math.min(L.length,R.length);let lr=0,rr=0;for(let i=0;i<n;i++){lr+=L[i]*R[i];rr+=R[i]*R[i];}if(rr<1e-9||n<N)return null;
+ const g=lr/rr,hop=N/4,w=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N)),H=N/2;
+ const Sr=new Float64Array(H+1),Si=new Float64Array(H+1),Sm=new Float64Array(H+1),re=new Float64Array(N),im=new Float64Array(N);
+ for(let at=0;at+N<=n;at+=hop){
+  for(let i=0;i<N;i++){const l=L[at+i],r=R[at+i];re[i]=(l-g*r)*w[i];im[i]=.5*(l+r)*w[i];}fft(re,im);
+  for(let k=0;k<=H;k++){const kk=(N-k)%N,ar=.5*(re[k]+re[kk]),ai=.5*(im[k]-im[kk]),br=.5*(im[k]+im[kk]),bi=-.5*(re[k]-re[kk]);
+   Sr[k]+=ar*br+ai*bi;Si[k]+=ai*br-ar*bi;Sm[k]+=br*br+bi*bi;}}
+ let mean=0;for(let k=0;k<=H;k++)mean+=Sm[k];mean/=H+1;
+ for(let k=0;k<N;k++){const kk=k<=H?k:N-k,s=k<=H?1:-1,d=Sm[kk]+1e-3*mean,f=kk*SR/N,bp=f>=100&&f<=10000?1:0;re[k]=bp*Sr[kk]/d;im[k]=bp*s*Si[kk]/d;}
+ fft(re,im,true);
+ return {h:Float32Array.from(re.subarray(0,Math.round(len*SR))),g};
+}
+// Envolvente (energía por ms) de la respuesta en tres bandas.
+export function irEnvelopes(h){
+ const n=h.length,M=pow2(n*2),out=[];
+ const re0=new Float64Array(M),im0=new Float64Array(M);re0.set(h);fft(re0,im0);
+ for(const [lo,hi] of SPACE_BANDS){const re=new Float64Array(M),im=new Float64Array(M);
+  for(let k=0;k<M;k++){const kk=k<=M/2?k:M-k,f=kk*SR/M;if(f>=lo&&f<hi){re[k]=re0[k];im[k]=im0[k];}}
+  fft(re,im,true);const ms=48,T=Math.floor(n/ms),e=new Float64Array(T);
+  for(let t=0;t<T;t++){let s=0;for(let i=t*ms;i<(t+1)*ms;i++)s+=re[i]*re[i];e[t]=s;}
+  out.push(e);}
+ return out;
+}
+// Firma compacta del espacio para comparar con las plantillas del catálogo:
+// q por tercios (relación húmedo/seco) y envolventes de la respuesta (dB respecto al máximo, 1 ms).
+export const ENV_MS=160;
+export function spaceFeatures(L,R){
+ const wd=wetDry(L,R),ir=spaceIR(L,R,{len:ENV_MS/1000});if(!wd||!ir)return null;
+ const db=v=>10*Math.log10(v+1e-14);
+ const env=irEnvelopes(ir.h).map(e=>{let mx=0;for(let i=3;i<e.length;i++)mx=Math.max(mx,e[i]);return Array.from(e,v=>Math.max(-40,db(v)-db(mx)));});
+ return {q:wd.q,env};
+}
+
+// ---------- delays con deriva (cinta, Space Echo, BBD): GCC por ventanas ----------
+// En cada ventana de 0,5 s se correlaciona el fragmento con lo que suena después (GCC-PHAT β
+// en una banda) y se toma el máximo local en ±2 ms: así una repetición cuyo tiempo oscila
+// (wow/flutter, reloj del BBD) sigue sumando. La consistencia (en cuántas ventanas el pico está
+// por encima del 97 % de esa ventana) separa un eco de una repetición musical.
+const SR2=SR/2;
+function dec2(x){return half(x.length>48000*16?x.subarray(0,48000*16):x);}
+export function windowedGcc(a0,b0,{lo=150,hi=2500,win=.5,hop=.25,maxLag=1.6,pool=.002,beta=.9,lags=null}={}){
+ const a=a0,b=b0,W=Math.round(win*SR2),L=Math.round(maxLag*SR2),n=pow2(W+L+W),P=Math.round(pool*SR2);
+ const acc=new Float64Array(L),per=[];
+ const A=new Float64Array(n),Ai=new Float64Array(n),B=new Float64Array(n),Bi=new Float64Array(n),re=new Float64Array(n),im=new Float64Array(n);
+ for(let at=0;at+W+Math.round(.3*SR2)<=a.length;at+=Math.round(hop*SR2)){
+  A.fill(0);Ai.fill(0);B.fill(0);Bi.fill(0);re.fill(0);im.fill(0);
+  let e=0;for(let i=0;i<W;i++){const w=.5-.5*Math.cos(2*Math.PI*i/W);A[i]=a[at+i]*w;e+=A[i]*A[i];}if(e<1e-9)continue;
+  for(let i=0;i<W+L&&at+i<b.length;i++)B[i]=b[at+i];
+  fft(A,Ai);fft(B,Bi);
+  for(let k=0;k<n;k++){const kk=k<=n/2?k:n-k,f=kk*SR2/n;if(f<lo||f>hi)continue;const cr=B[k]*A[k]+Bi[k]*Ai[k],ci=Bi[k]*A[k]-B[k]*Ai[k],m=Math.pow(Math.hypot(cr,ci)+1e-20,beta);re[k]=cr/m;im[k]=ci/m;}
+  fft(re,im,true);const z=Math.abs(re[0])||1,row=new Float32Array(L);
+  const pts=lags||null;
+  if(pts){for(const i of pts){let m=-1e9;for(let k=Math.max(0,i-P);k<=Math.min(L-1,i+P);k++)m=Math.max(m,re[k]);row[i]=m/z;}}
+  else for(let i=0;i<L;i++){let m=-1e9;for(let k=Math.max(0,i-P);k<=Math.min(L-1,i+P);k++)m=Math.max(m,re[k]);row[i]=m/z;}
+  for(let i=0;i<L;i++)acc[i]+=row[i];per.push(row);
+ }
+ for(let i=0;i<L;i++)acc[i]/=Math.max(1,per.length);
+ return {r:acc,per,sr:SR2};
+}
+export function analyzeDelayWindowed(x){
+ const y=dec2(x),{r,per,sr}=windowedGcc(y,y);if(!per.length)return {score:0};
+ const min=Math.round(.12*sr),W=Math.round(.03*sr),ex=Math.round(.004*sr);let best={p:0};
+ for(let i=min;i<r.length-1;i++){if(r[i]<r[i-1]||r[i]<r[i+1])continue;const loc=[];for(let k=i-W;k<=i+W;k+=5)if(Math.abs(k-i)>ex&&k>0&&k<r.length)loc.push(r[k]);const p=r[i]-quantile(loc,.5);if(p>best.p)best={p,i};}
+ if(!best.i)return {score:0};
+ const thr=per.map(row=>{const v=[];for(let i=min;i<row.length;i+=7)v.push(row[i]);return quantile(v,.97);});
+ const cons=per.filter((row,w)=>row[best.i]>thr[w]).length/per.length;
+ const at=m=>{const c=Math.round(m*best.i);if(c+W>=r.length)return 0;let v=-1,j=c;for(let k=c-ex;k<=c+ex;k++)if(r[k]>v){v=r[k];j=k;}const loc=[];for(let k=j-W;k<=j+W;k+=5)if(Math.abs(k-j)>ex&&k<r.length)loc.push(r[k]);return Math.max(0,r[j]-quantile(loc,.5));};
+ const p2=at(2);
+ return {score:best.p*cons,prom:best.p,cons,tau:best.i/sr,p2,ratio:best.p>0?p2/best.p:0};
+}
+// Firma del eco en τ: color por bandas, coherencia fina (sin deriva = digital) y reparto L/R de
+// las cabezas (Space Echo: cabeza 1 a la izquierda, cabeza 2 a la derecha). Comparte las FFT.
+function gccAt(a,b,lags,configs,{win=.5,hop=.5}={}){
+ const W=Math.round(win*SR2),maxL=Math.max(...lags)+Math.round(.003*SR2),n=pow2(W+maxL+W),out=configs.map(()=>lags.map(()=>0));let cnt=0;
+ const A=new Float64Array(n),Ai=new Float64Array(n),B=new Float64Array(n),Bi=new Float64Array(n),re=new Float64Array(n),im=new Float64Array(n);
+ for(let at=0;at+W+maxL<=a.length;at+=Math.round(hop*SR2)){
+  A.fill(0);Ai.fill(0);B.fill(0);Bi.fill(0);let e=0;
+  for(let i=0;i<W;i++){const w=.5-.5*Math.cos(2*Math.PI*i/W);A[i]=a[at+i]*w;e+=A[i]*A[i];}if(e<1e-9)continue;
+  for(let i=0;i<W+maxL&&at+i<b.length;i++)B[i]=b[at+i];fft(A,Ai);fft(B,Bi);cnt++;
+  configs.forEach((c,ci)=>{re.fill(0);im.fill(0);
+   for(let k=0;k<n;k++){const kk=k<=n/2?k:n-k,f=kk*SR2/n;if(f<c.lo||f>c.hi)continue;const cr=B[k]*A[k]+Bi[k]*Ai[k],ci2=Bi[k]*A[k]-B[k]*Ai[k],m=Math.pow(Math.hypot(cr,ci2)+1e-20,.9);re[k]=cr/m;im[k]=ci2/m;}
+   fft(re,im,true);const z=Math.abs(re[0])||1,P=Math.round((c.pool??.002)*SR2);
+   lags.forEach((L,li)=>{let m=-1e9;for(let k=Math.max(0,L-P);k<=L+P;k++)m=Math.max(m,re[k]);out[ci][li]+=m/z;});});
+ }
+ return out.map(r=>r.map(v=>v/Math.max(1,cnt)));
+}
+export function delaySignature(x,L,R,tau){
+ const y=dec2(x),i=Math.round(tau*SR2),lags=2*i<Math.round(1.7*SR2)?[i,2*i]:[i];
+ const g=gccAt(y,y,lags,[{lo:150,hi:700},{lo:700,hi:2500},{lo:2500,hi:7000},{lo:150,hi:7000,pool:.0001},{lo:150,hi:7000}]);
+ const db=v=>10*Math.log10(Math.max(1e-4,v));
+ let asym=0;
+ if(L&&R&&lags.length>1){const cfg=[{lo:150,hi:2500}],gl=gccAt(y,dec2(L),lags,cfg)[0],gr=gccAt(y,dec2(R),lags,cfg)[0];asym=(db(gl[0])-db(gr[0]))-(db(gl[1])-db(gr[1]));}
+ return {tilt1:db(g[1][0])-db(g[0][0]),tilt2:db(g[2][0])-db(g[1][0]),fine:g[4][0]>0?g[3][0]/g[4][0]:0,asym};
+}
+// Color del delay a partir de la firma (reglas elegidas con el conjunto de desarrollo):
+// cabezas repartidas L/R → Space Echo; fase fina estable → Digital o Radio (Radio: banda estrecha,
+// cae en agudos); fase que deriva (wow/flutter, reloj) → Tape (cinta; el BBD se confunde con ella).
+export const DELAY_COLOR_CAL={asym:2,fine:.8,radioTilt2:-1.8};
+export function delayColor(sig,c=DELAY_COLOR_CAL){
+ if(!sig)return 0;
+ if(sig.asym>=c.asym)return 3;
+ if(sig.fine>=c.fine)return sig.tilt2<=c.radioTilt2?2:0;
+ return 1;
 }

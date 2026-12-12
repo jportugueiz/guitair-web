@@ -1,8 +1,8 @@
 // Coordinador del buscador de sonido. Carga el catálogo, el DI y el motor publicado,
 // reparte renders entre Workers y ejecuta el flujo de análisis-síntesis.
-import {runSearch} from './tone-pipeline.js?v=tone-3';
-import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION} from './tone-search.js?v=tone-3';
-import {parseParamKeys} from './tone-engine.js?v=tone-3';
+import {runSearch} from './tone-pipeline.js?v=tone-4';
+import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS} from './tone-search.js?v=tone-4';
+import {parseParamKeys} from './tone-engine.js?v=tone-4';
 
 let ctx=null,cancelled=false;
 const post=(type,data={})=>self.postMessage({type,...data});
@@ -24,7 +24,7 @@ export function parseWav(buf){
 class Pool{
  constructor(n,init){this.free=[];this.queue=[];this.jobs=new Map();this.id=0;this.workers=[];
   this.ready=Promise.all(Array.from({length:n},()=>new Promise((ok,fail)=>{
-   const w=new Worker(new URL('./tone-render-worker.js?v=tone-3',import.meta.url),{type:'module'});this.workers.push(w);
+   const w=new Worker(new URL('./tone-render-worker.js?v=tone-4',import.meta.url),{type:'module'});this.workers.push(w);
    w.onmessage=({data})=>{
     if(data.type==='ready'){this.free.push(w);ok();this.pump();return;}
     const job=this.jobs.get(data.id);if(!job)return;this.jobs.delete(data.id);this.free.push(w);this.pump();
@@ -34,7 +34,7 @@ class Pool{
    w.postMessage({type:'init',...init,di:init.di.slice()});
   })));}
  render(params,opts={}){return new Promise((ok,fail)=>{this.queue.push({params,opts,ok,fail});this.pump();});}
- pump(){while(this.free.length&&this.queue.length){const w=this.free.pop(),j=this.queue.shift(),id=++this.id;this.jobs.set(id,j);w.postMessage({type:'render',id,params:j.params,segs:j.opts.segs,tail:j.opts.tail,seconds:j.opts.seconds});}}
+ pump(){while(this.free.length&&this.queue.length){const w=this.free.pop(),j=this.queue.shift(),id=++this.id;this.jobs.set(id,j);w.postMessage({type:'render',id,params:j.params,segs:j.opts.segs,tail:j.opts.tail,seconds:j.opts.seconds,stereo:j.opts.stereo});}}
  close(){this.workers.forEach(w=>w.terminate());}
 }
 async function cachedBank(hash){
@@ -88,6 +88,12 @@ async function prepare(edition,hint){
   }
  }
  await pool.ready;
+ // Plantillas de reverb (tipo por su firma): vienen en el catálogo; si el catálogo se regeneró
+ // aquí o es de una versión anterior, se renderizan con el motor cargado (una vez por sesión).
+ if(!Array.isArray(bank.fx)||!bank.fx.length){
+  const jobs=fxTemplatePlan(edition);let done=0;
+  bank.fx=(await Promise.all(jobs.map(j=>pool.render(j.params,{segs:TPL_SEGS,stereo:true}).then(y=>{done++;post('progress',{value:.02+.08*done/jobs.length,text:'Preparando las firmas de reverb de este motor ('+done+'/'+jobs.length+')…'});return fxTemplateFeatures(j,y);})))).filter(Boolean);
+ }
  ctx={edition,pool,bank,files};return ctx;
 }
 self.onmessage=async({data})=>{

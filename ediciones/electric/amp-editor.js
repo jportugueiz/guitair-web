@@ -1,6 +1,6 @@
 import {mountInputInstrument} from './instrument-input.js?v=web-studio-24';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
-import {mountToneFinder} from './tone-finder.js?v=tone-3';
+import {mountToneFinder} from './tone-finder.js?v=tone-4';
 import {layouts,assets} from './amp-editor-layouts.js';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));

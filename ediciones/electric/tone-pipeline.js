@@ -1,10 +1,10 @@
 // Flujo completo del buscador: análisis → catálogo → refinamiento con el motor → efectos → propuestas.
 // No depende del navegador: el Worker y las pruebas de Node le pasan una función render().
-import {describe,BANDS} from './tone-analysis.js?v=tone-3';
-import {analyzeEffects,analyzeSource,analyzeStereo} from './tone-effects.js?v=tone-3';
-import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor} from './tone-search.js?v=tone-3';
-import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-3';
-import {lufs} from './tone-loudness.js?v=tone-3';
+import {describe,BANDS} from './tone-analysis.js?v=tone-4';
+import {analyzeEffects,analyzeSource,analyzeStereo,spaceFeatures,analyzeDelayWindowed,delaySignature} from './tone-effects.js?v=tone-4';
+import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor,colorDb,REVERB_NAMES,DELAY_NAMES} from './tone-search.js?v=tone-4';
+import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-4';
+import {lufs} from './tone-loudness.js?v=tone-4';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LIVE_SEGS=2; // tramos de 2 s del DI que se renderizan en vivo
@@ -59,13 +59,24 @@ export async function runSearch(o){
  const {ref,bank,render,edition,names={},current=null,progress=()=>{},W=weightsForEdition(o.edition),refine=true,options=3,side=null}=o;
  const check=()=>{if(o.cancelled?.())throw Object.assign(Error('Análisis detenido.'),{cancelled:true});};
  progress(.03,'Analizando el fragmento…');
- const f=describe(ref);if(!f)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
+ const f0=describe(ref);if(!f0)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
  const fx=analyzeEffects(ref);fx.stereo=o.stereo?analyzeStereo(o.stereo[0],o.stereo[1]):null;
- const src=analyzeSource(ref,f.ltas,BANDS,side),warn=sourceWarnings(src,edition,f);
+ fx.space=o.stereo&&fx.stereo&&W.revType!==false?spaceFeatures(o.stereo[0],o.stereo[1]):null;
+ if(W.delayWin!==false){
+  // Mezcla y, en estéreo, cada canal: en un Space Echo la cabeza 1 suena a la izquierda y la 2 a la derecha.
+  const c=[analyzeDelayWindowed(ref),...(o.stereo?o.stereo.map(analyzeDelayWindowed):[])].filter(v=>v.score>0).sort((a,b)=>b.score-a.score);
+  let best=c[0]||{score:0};for(const v of c)if(best.tau&&Math.abs(best.tau-2*v.tau)<.006&&v.score>=.5*best.score){best=v;break;}
+  fx.delayW=best;
+ }
+ const src=analyzeSource(ref,f0.ltas,BANDS,side),warn=sourceWarnings(src,edition,f0);
+ const fxEst=estimateEffects(fx,undefined,{templates:bank.fx,W,signature:tau=>delaySignature(ref,o.stereo?.[0],o.stereo?.[1],tau)});
+ // La reverb de la referencia colorea su espectro (+10·log10(1+q/2) por banda). Se descuenta antes
+ // de buscar el ampli, porque la propuesta ya lleva su propia reverb: así no se colorea dos veces.
+ let f=f0;
+ if(W.dereverb&&fxEst.reverb&&fx.space){const c=colorDb(fx.space.q).map(v=>v*W.dereverb);f={...f0,ltas:f0.ltas.map((v,i)=>v-c[i]),env:f0.env.map(e=>e.map((v,i)=>v-c[i]))};}
  check();progress(.12,'Comparando con el catálogo del motor…');
  const ranked=rankBank(f,bank,{W,allowed:o.allowed,top:6});
  check();
- const fxEst=estimateEffects(fx);
  const picks=ranked.slice(0,options);
  let refined=picks;
  if(refine){
@@ -129,8 +140,8 @@ function fxPenalty(fx,fxc,est){
 }
 export function describeFx(est){
  const out=[];
- if(est.delay)out.push(`Delay ${est.delay.delay_ms} ms · realimentación ${Math.round(est.delay.delay_feedback*100)} % · mezcla ${Math.round(est.delay.delay_mix*100)} %`);
- if(est.reverb)out.push(`Reverb · decaimiento ${est.reverb.reverb_decay.toFixed(2).replace('.',',')} · mezcla ${Math.round(est.reverb.reverb_mix*100)} %`);
+ if(est.delay)out.push(`Delay ${DELAY_NAMES[est.delay.delay_color??0]} ${est.delay.delay_ms} ms · realimentación ${Math.round(est.delay.delay_feedback*100)} % · mezcla ${Math.round(est.delay.delay_mix*100)} %`);
+ if(est.reverb){const r=est.reverb,name=REVERB_NAMES[r.reverb_type]+(r.reverb_fdn_enabled?' (FDN)':'');out.push(`Reverb ${name} · decaimiento ${r.reverb_decay.toFixed(2).replace('.',',')} · mezcla ${Math.round(r.reverb_mix*100)} %`);}
  if(est.mod)out.push(`${['Chorus','Flanger','Phaser','Trémolo'][est.mod.mod_type]} a ${est.mod.mod_rate_hz.toFixed(2).replace('.',',')} Hz`);
  return out;
 }
