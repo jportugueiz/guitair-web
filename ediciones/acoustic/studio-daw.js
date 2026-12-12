@@ -5,15 +5,17 @@
 // tira de canal del motor BENZAI AUDIO (EQ SVF + compresor con sidechain, WASM), envíos pre/post, grupos y VCA; master
 // con limitador de pico verdadero BENZAI, medición EBU R128 completa, espectro, goniómetro, correlación y referencia A/B
 // con volumen igualado; exportación WAV/BWF, FLAC y MP3 de mezcla, stems y regiones. La sesión se guarda sola.
-import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-3';
-import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-4';
-import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-3';
+import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-5';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-5';
+import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-5';
 import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
-import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-3';
-import * as A from './studio-auto.js?v=studio-pro-3';
-import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-3';
-import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-3';
-import { createAnalysis } from './studio-analysis.js?v=studio-pro-3';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-5';
+import * as A from './studio-auto.js?v=studio-pro-5';
+import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-5';
+import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-5';
+import { createAnalysis } from './studio-analysis.js?v=studio-pro-5';
+import { initPractice } from './studio-practice.js?v=studio-pro-5';
+import { initAInstein } from './studio-ainstein.js?v=ainstein-1';
 installSkin();
 
 const $ = id => document.getElementById(id);
@@ -59,9 +61,11 @@ const bufId = b => b.__id || (b.__id = uid());
 function clip(buf, start, extra = {}) { bufId(buf); return { id: uid(), buf, start, offset: 0, dur: buf.duration, gain: 0, fin: 0, fout: 0, name: '', ...extra }; }
 // copia profunda que conserva las referencias a AudioBuffer (para deshacer)
 function dc(o) { if (o === null || typeof o !== 'object' || o instanceof AudioBuffer) return o; if (Array.isArray(o)) return o.map(dc); const r = {}; for (const k in o) r[k] = dc(o[k]); return r; }
-const snapshot = () => ({ tracks: dc(P.tracks), markers: dc(P.markers) });
+// El master entra en el deshacer: AInstein ingeniero cambia su cadena (ganancia, EQ, compresor, limitador) con un paso de Ctrl+Z.
+const MASTER_KEYS = ['masterVol', 'masterEq', 'masterComp', 'limiter', 'ceiling', 'revRet', 'dlyRet'];
+const snapshot = () => ({ tracks: dc(P.tracks), markers: dc(P.markers), master: dc(Object.fromEntries(MASTER_KEYS.map(k => [k, P[k]]))) });
 function commit() { UI.undo.push(snapshot()); if (UI.undo.length > 100) UI.undo.shift(); UI.redo = []; dirty(); }
-function restore(s) { P.tracks = s.tracks; P.markers = s.markers; const t = P.tracks.find(x => x.id === UI.sel.track?.id); UI.sel.track = t || null; UI.sel.clip = t?.clips.find(c => c.id === UI.sel.clip?.id) || null; rebuild(); dirty(); }
+function restore(s) { P.tracks = s.tracks; P.markers = s.markers; if (s.master) for (const k of MASTER_KEYS) { if (s.master[k] === undefined) delete P[k]; else P[k] = s.master[k]; } const t = P.tracks.find(x => x.id === UI.sel.track?.id); UI.sel.track = t || null; UI.sel.clip = t?.clips.find(c => c.id === UI.sel.clip?.id) || null; rebuild(); dirty(); }
 function undo() { if (!UI.undo.length) return; UI.redo.push(snapshot()); restore(UI.undo.pop()); status('Deshecho'); }
 function redo() { if (!UI.redo.length) return; UI.undo.push(snapshot()); restore(UI.redo.pop()); status('Rehecho'); }
 const byId = id => P.tracks.find(t => t.id === id);
@@ -143,7 +147,7 @@ function setMaster(G, ctx) {
 async function ensureLoudness() {
   if (!ac.audioWorklet) return; const g = G;
   try {
-    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-3', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
+    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-5', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
     if (g && !g.loud) { g.out.connect(UI.loudNode); g.loud = UI.loudNode; }
   } catch (e) { console.warn(e); }
 }
@@ -853,6 +857,7 @@ async function render0(only, a, b) {
   await G2.ready; scheduleClips(off, G2, a, 0, b); const fxl = scheduleAuto(off, G2, a, 0, b + tail, true);
   if (fxl.length) for (let t = 0; t < b - a + tail; t += .05) off.suspend(Math.round(t * fs / 128) * 128 / fs).then(() => { applyFxAuto(fxl, a + t, G2); off.resume(); }).catch(() => { });
   const out = await off.startRendering(), real = G2.lim.latency || lat, res = new AudioBuffer({ numberOfChannels: 2, length: out.length - real, sampleRate: fs });
+  disposeGraph(G2); // suelta los procesadores WASM del render: sin esto, tras unos renders largos la exportación salía muda
   for (let c = 0; c < 2; c++) res.copyToChannel(out.getChannelData(c).subarray(real), c);
   return res;
 }
@@ -1091,7 +1096,7 @@ function wire() {
   $('dlg-export').addEventListener('close', () => { if ($('dlg-export').returnValue === 'ok') doExport().catch(e => { console.warn(e); status('Error al exportar: ' + e.message); }); });
   on('console-toggle', () => { const hidden = getComputedStyle(document.documentElement).getPropertyValue('--console').trim() === '22px'; document.documentElement.style.setProperty('--console', hidden ? '340px' : '22px'); $('console-toggle').textContent = hidden ? '▾' : '▴'; render(); });
   $('proj-name').onblur = () => { P.name = $('proj-name').textContent.trim() || 'Proyecto sin título'; dirty(); };
-  document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.btabs button').forEach(x => x.classList.toggle('on', x === b)); for (const k of ['takes', 'markers', 'files']) $('b-' + k).hidden = k !== b.dataset.b; });
+  document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.btabs button').forEach(x => x.classList.toggle('on', x === b)); for (const k of ['takes', 'markers', 'files', 'practice', 'ainstein']) $('b-' + k).hidden = k !== b.dataset.b; });
   $('import').onchange = e => importFiles([...e.target.files]);
   for (const el of [$('arrange'), $('b-files')]) { el.ondragover = e => e.preventDefault(); el.ondrop = e => { e.preventDefault(); importFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('audio') || /\.(wav|aif|aiff|mp3|flac|ogg|m4a)$/i.test(f.name))); }; }
   $('arrange').addEventListener('scroll', drawAll);
@@ -1140,4 +1145,13 @@ function zoom(f) { const a = $('arrange'), center = (a.scrollLeft + a.clientWidt
   if (recovered) dirty(true);
   requestAnimationFrame(idleTick);
   window.__studio = { get REF() { return REF; }, P, UI, get G() { return G; }, render0, lufs, compRange, replaceRange, stripSilence, setAB, save, startPlay, stopPlay, now, A };
+  // Informe de práctica (fase 1): tempo/compás/ciclo para «Practicar compases X–Y al 70 %».
+  const setTempo = (bpm, sig) => { P.bpm = clamp(+bpm || 120, 30, 300); if (sig) P.sig = sig; $('bpm').value = P.bpm; $('sig').value = P.sig.join('/'); if (G) setMaster(G, ac); render(); dirty(); };
+  const setClick = on => { P.click = !!on; $('t-click').classList.toggle('on', P.click); };
+  const setLoop = (a, b) => { P.loop = b > a ? { a, b } : null; $('t-loop').classList.toggle('on', !!P.loop); render(); dirty(); };
+  Object.assign(window.__studio, { ac, render, live, setTempo, setClick, setLoop, status, addDesktopSession, barLen });
+  initPractice(window.__studio);
+  // AInstein ingeniero (mezcla asistida y máster a un destino): propone, el usuario prueba y aprueba, y se verifica midiendo.
+  Object.assign(window.__studio, { snapshot, restore, clone: dc, pushUndo: s => { UI.undo.push(s); if (UI.undo.length > 100) UI.undo.shift(); UI.redo = []; dirty(); }, rebuild, setMaster: () => { setMaster(G, ac); strips(); dirty(); }, truePeak, projectEnd });
+  initAInstein(window.__studio);
 })();

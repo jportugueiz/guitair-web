@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GuitAIr Studio PRO</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./studio-daw.css?v=studio-pro-3">
+<link rel="stylesheet" href="./studio-daw.css?v=studio-pro-5">
 </head>
 <body>
 <header class="bar">
@@ -37,16 +37,18 @@
     <button id="t-click" class="tog" title="Metrónomo · C">CLICK</button>
     <button id="t-count" class="tog on" title="Cuenta previa de 1 compás">PRE 1</button>
   </div>
-  <div class="right"><button id="export" class="primary">Exportar</button>
+  <div class="right"><button id="ai-open" title="AInstein ingeniero: mezcla asistida y máster a un destino">AInstein</button><button id="export" class="primary">Exportar</button>
     <button id="z-fit" title="Ver todo · Z">⤢</button><button id="z-out" title="Alejar · −">−</button><button id="z-in" title="Acercar · +">+</button>
     <button id="fullscreen" title="Pantalla completa">⛶</button><button id="help" title="Atajos · ?">?</button>
   </div>
 </header>
 <div class="work">
   <aside class="browser">
-    <nav class="btabs"><button data-b="takes" class="on">Tomas</button><button data-b="markers">Marcadores</button><button data-b="files">Archivos</button></nav>
+    <nav class="btabs"><button data-b="takes" class="on">Tomas</button><button data-b="markers">Marcadores</button><button data-b="files">Archivos</button><button data-b="practice">Práctica</button><button data-b="ainstein" title="AInstein ingeniero de mezcla y máster">AInstein</button></nav>
     <div id="b-takes" class="bpanel"></div>
     <div id="b-markers" class="bpanel" hidden></div>
+    <div id="b-practice" class="bpanel practice" hidden></div>
+    <div id="b-ainstein" class="bpanel" hidden></div>
     <div id="b-files" class="bpanel" hidden><label class="drop">Arrastra audio aquí o <u>elige archivos</u><input id="import" type="file" accept="audio/*" multiple hidden></label><p class="hint">WAV, AIFF, MP3, FLAC, OGG o M4A. Cada archivo entra como una pista nueva en el cursor.</p></div>
   </aside>
   <section class="arrange" id="arrange">
@@ -73,9 +75,11 @@
   <p class="hint" id="x-info"></p>
   <menu><button value="cancel">Cancelar</button><button id="x-go" value="ok" class="primary">Exportar</button></menu>
 </form></dialog>
+<dialog id="dlg-practice" class="practice-dlg"><form method="dialog" class="dlg wide"><div id="practice-full"></div>
+  <menu><button value="ok" class="primary">Cerrar</button></menu></form></dialog>
 <dialog id="dlg-help"><form method="dialog" class="dlg wide"><h2>Atajos de teclado</h2>
   <div class="keys"><span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>R</kbd> grabar</span><span><kbd>Enter</kbd> al inicio</span><span><kbd>L</kbd> ciclo</span><span><kbd>C</kbd> metrónomo</span><span><kbd>S</kbd> dividir</span><span><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicar</span><span><kbd>Supr</kbd> borrar</span><span><kbd>F</kbd> / <kbd>Mayús</kbd>+<kbd>F</kbd> fundidos</span><span><kbd>N</kbd> normalizar</span><span><kbd>M</kbd> marcador</span><span><kbd>G</kbd> cuadrícula</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Ctrl</kbd>+<kbd>T</kbd> pista nueva</span><span><kbd>X</kbd> mezclador</span><span><kbd>Z</kbd> ver todo</span><span><kbd>+</kbd>/<kbd>−</kbd> zoom</span><span><kbd>Alt</kbd>+arrastrar: sin cuadrícula</span><span><kbd>Mayús</kbd>+arrastrar en la regla: ciclo</span><span><kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>B</kbd> separar (Pro Tools)</span><span><kbd>A</kbd> carriles de automatización</span><span><kbd>Q</kbd> mezcla / referencia A/B</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> guardar</span><span><kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>T</kbd> bus nuevo</span><span><kbd>Ctrl</kbd>+<kbd>←/→</kbd> compás</span><span>Toma: arrastra para comping</span><span>Automatización: clic = punto, doble clic = borrar, <kbd>Alt</kbd>+arrastrar = curva</span></div>
   <menu><button value="ok" class="primary">Entendido</button></menu></form></dialog>
-<script type="module" src="./studio-daw.js?v=studio-pro-4"></script>
+<script type="module" src="./studio-daw.js?v=studio-pro-5"></script>
 </body>
 </html>

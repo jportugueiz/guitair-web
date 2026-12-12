@@ -6,7 +6,9 @@ class BzBase extends AudioWorkletProcessor {
     super();
     const inst = new WebAssembly.Instance(o.processorOptions.module, STUB); this.e = inst.exports; this.e._initialize?.();
     this.views();
-    this.port.onmessage = e => { if (e.data?.kill) this.dead = true; else this.msg(e.data); };
+    // Al matar el nodo se suelta la instancia WASM en el acto: un nodo desconectado puede no volver a llamar a process()
+    // y su memoria quedaba retenida (cada reconstrucción del grafo sumaba instancias hasta que el render sin conexión salía mudo).
+    this.port.onmessage = e => { if (e.data?.kill) { this.dead = true; this.e = this.io = this.par = this.buf = null; this.port.onmessage = null; this.port.close(); } else if (!this.dead) this.msg(e.data); };
   }
   views() { const b = this.e.memory.buffer; this.buf = b; this.io = [0, 1, 2, 3].map(k => new Float32Array(b, this.e.bz_io(k), 128)); this.par = new Float64Array(b, this.e.bz_par(), 64); }
   check() { if (this.buf !== this.e.memory.buffer) this.views(); }
