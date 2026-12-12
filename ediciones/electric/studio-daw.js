@@ -5,16 +5,16 @@
 // tira de canal del motor BENZAI AUDIO (EQ SVF + compresor con sidechain, WASM), envíos pre/post, grupos y VCA; master
 // con limitador de pico verdadero BENZAI, medición EBU R128 completa, espectro, goniómetro, correlación y referencia A/B
 // con volumen igualado; exportación WAV/BWF, FLAC y MP3 de mezcla, stems y regiones. La sesión se guarda sola.
-import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-5';
-import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-5';
-import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-5';
-import { knobLayers, installSkin } from './studio-skin.js?v=web-studio-5';
-import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-5';
-import * as A from './studio-auto.js?v=studio-pro-5';
-import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-5';
-import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-5';
-import { createAnalysis } from './studio-analysis.js?v=studio-pro-5';
-import { initPractice } from './studio-practice.js?v=studio-pro-5';
+import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-6';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-6';
+import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-6';
+import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-6';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-6';
+import * as A from './studio-auto.js?v=studio-pro-6';
+import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-6';
+import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-6';
+import { createAnalysis } from './studio-analysis.js?v=studio-pro-6';
+import { initPractice } from './studio-practice.js?v=studio-pro-6';
 import { initAInstein } from './studio-ainstein.js?v=ainstein-1';
 installSkin();
 
@@ -24,7 +24,7 @@ const g2db = g => g > 0 ? 20 * Math.log10(g) : -Infinity;
 const db2g = d => Math.pow(10, d / 20);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
-const COLORS = ['#3fd0ff', '#ff8a3d', '#8f7bff', '#39d98a', '#ff5d8f', '#ffd24d', '#4de0c8', '#c07bff', '#ff6b4a', '#7bb6ff'];
+const COLORS = ['#B8FF3C', '#38E1FF', '#FFC23D', '#A56BFF', '#FF6FB5', '#FF8A3D', '#4DE0C8', '#7BB6FF', '#FF5A4E', '#C07BFF'];
 const HEAD = 236, TAKE_H = 40, AUTO_H = 64, DPR = () => Math.min(2, devicePixelRatio || 1);
 const GROUPS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -32,7 +32,7 @@ const opener = (() => { try { return window.opener && window.opener.guitairStudi
 const ac = new AudioContext({ latencyHint: 'interactive', ...(opener?.guitairStudioRate?.() ? { sampleRate: opener.guitairStudioRate() } : {}) });
 
 const P = { version: 2, name: 'Proyecto sin título', bpm: 120, sig: [4, 4], markers: [], tracks: [], snap: true, grid: .25, loop: null, punch: false, click: false, count: true, xfadeMs: 10 };
-const UI = { pps: 50, pos: 0, sel: { track: null, clip: null }, playing: false, rec: null, undo: [], redo: [], monitors: new Map(), lh: 92, ab: 'A', mono: false, dim: false, faders: new Map(), writing: new Map() };
+const UI = { pps: 50, pos: 0, sel: { track: null, clip: null }, playing: false, rec: null, undo: [], redo: [], monitors: new Map(), lh: matchMedia('(pointer: coarse)').matches ? 132 : 92, ab: 'A', mono: false, dim: false, faders: new Map(), writing: new Map() };
 let G = null, play = null, saveTimer = null, AN = null, REF = null;
 
 // ---------- tiempo musical ----------
@@ -147,7 +147,7 @@ function setMaster(G, ctx) {
 async function ensureLoudness() {
   if (!ac.audioWorklet) return; const g = G;
   try {
-    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-5', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
+    if (!UI.loudNode) { await ac.audioWorklet.addModule(new URL('./studio-meter.js?v=studio-pro-6', import.meta.url)); UI.loudNode = new AudioWorkletNode(ac, 'guitair-loudness', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); UI.loudNode.port.onmessage = e => UI.loud = e.data; }
     if (g && !g.loud) { g.out.connect(UI.loudNode); g.loud = UI.loudNode; }
   } catch (e) { console.warn(e); }
 }
@@ -293,7 +293,17 @@ function meters() {
   const mw = meterW(peakOf(G.meter)) + '%'; document.querySelectorAll('[data-meter=master]').forEach(e => e.style.height = mw);
   document.querySelectorAll('[data-meter=rev]').forEach(e => e.style.height = meterW(peakOf(G.revM)) + '%'); document.querySelectorAll('[data-meter=dly]').forEach(e => e.style.height = meterW(peakOf(G.dlyM)) + '%');
   const gr = $('lim-gr'); if (gr) gr.textContent = 'GR ' + (G.lim.gr < -.05 ? G.lim.gr.toFixed(1) : '0,0') + ' dB';
-  const L = UI.loud; if (L) { const f = v => Number.isFinite(v) ? v.toFixed(1) : '—'; const el = $('loud'); if (el) el.innerHTML = `<span>S</span><b>${f(L.s)}</b><span>INT</span><b>${f(L.I)}</b><span>TP</span><b style="color:${L.tp > -1 ? '#ff6b6b' : '#7ef0ff'}">${f(L.tp)}</b>`; }
+  const L = UI.loud; readout(L);
+  if (L) { const f = v => Number.isFinite(v) ? v.toFixed(1) : '—'; const el = $('loud'); if (el) el.innerHTML = `<span>S</span><b>${f(L.s)}</b><span>INT</span><b>${f(L.I)}</b><span>TP</span><b style="color:${L.tp > -1 ? '#ff6b6b' : '#7ef0ff'}">${f(L.tp)}</b>`; }
+}
+// Lectura grande del master y chip de sonoridad de la cabecera (solo muestran lo que ya mide el estudio).
+function readout(L) {
+  const n = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString('es', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') : '—';
+  const put = (id, text, cls) => { const e = $(id); if (e && e.textContent !== text) e.textContent = text; if (e) e.className = cls || ''; };
+  put('m-int', L ? n(L.I) + ' LUFS' : '— LUFS'); put('m-tp', L ? n(L.tp) + ' dBTP' : '— dBTP', L && L.tp > -1 ? 'over' : '');
+  put('m-lra', L ? n(L.lra) + ' LU' : '— LU');
+  const c = AN?.correlation; put('m-phase', Number.isFinite(c) ? (c >= 0 ? '+' : '−') + Math.abs(c).toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—', Number.isFinite(c) && c < 0 ? 'over' : '');
+  put('hdr-lufs', (L ? n(L.I) : '—') + ' LUFS', 'chip lufs');
 }
 function follow() { const a = $('arrange'), x = HEAD + UI.pos * UI.pps; if (x > a.scrollLeft + a.clientWidth - 60 || x < a.scrollLeft + HEAD) a.scrollLeft = Math.max(0, x - HEAD - 120); }
 function autoFaders() { for (const t of P.tracks) { const f = UI.faders.get(t.id); if (f && t.autoMode !== 'off' && A.has(t.auto.vol) && !UI.writing.has(t.id + 'vol')) f.show(A.valueAt(defOf(t, 'vol'), t.auto.vol, UI.pos)); } }
@@ -429,52 +439,59 @@ const v0 = () => $('arrange').scrollLeft / UI.pps;
 function prep(cv, h) { const d = DPR(), w = viewW(); if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = w + 'px'; cv.style.height = h + 'px'; } const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h, d]; }
 function gridLines(g, w, h, vs) {
   const bar = barLen() * UI.pps, beat = beatLen() * UI.pps, x0 = -((vs * UI.pps) % bar);
-  if (bar > 80) { g.fillStyle = '#10151b'; for (let x = -((vs * UI.pps) % beat); x < w; x += beat) g.fillRect(Math.round(x), 0, 1, h); }
-  g.fillStyle = '#18202a'; for (let x = x0; x < w; x += bar) g.fillRect(Math.round(x), 0, 1, h);
+  if (bar > 80) { g.fillStyle = '#0F131A'; for (let x = -((vs * UI.pps) % beat); x < w; x += beat) g.fillRect(Math.round(x), 0, 1, h); }
+  g.fillStyle = '#161B24'; for (let x = x0; x < w; x += bar) g.fillRect(Math.round(x), 0, 1, h);
 }
 function drawRuler() {
   const c = $('ruler'), [g, w] = prep(c, 34), vs = v0(); $('rspace').style.width = contentW() + 'px';
-  g.fillStyle = '#12161b'; g.fillRect(0, 0, w, 34);
-  if (P.loop) { g.fillStyle = P.punch ? '#5a1a22' : '#14485a'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, 14); }
+  g.fillStyle = '#0B0E13'; g.fillRect(0, 0, w, 34); g.fillStyle = '#1C222D'; g.fillRect(0, 33, w, 1);
+  if (P.loop) { g.fillStyle = P.punch ? '#5a1a22' : '#0D2A33'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, 8); g.fillStyle = P.punch ? '#FF5A4E' : '#38E1FF'; g.fillRect((P.loop.a - vs) * UI.pps, 7, (P.loop.b - P.loop.a) * UI.pps, 1); }
   const bar = barLen(), bpx = bar * UI.pps, every = bpx < 28 ? Math.ceil(28 / bpx) * (bpx < 8 ? 4 : 1) : 1;
-  g.font = '10px Inter,system-ui';
+  g.font = '600 12px "JetBrains Mono",ui-monospace,monospace';
   for (let i = Math.max(0, Math.floor(vs / bar) - 1); (i * bar - vs) * UI.pps < w; i++) {
     const x = Math.round((i * bar - vs) * UI.pps) + .5;
-    if (i % every === 0) { g.fillStyle = '#5c6d7a'; g.fillRect(x, 14, 1, 20); g.fillStyle = '#aab7c2'; g.fillText(String(i + 1), x + 3, 25); }
-    if (bpx > 60) for (let k = 1; k < P.sig[0]; k++) { g.fillStyle = '#2b3540'; g.fillRect(x + k * beatLen() * UI.pps, 26, 1, 8); }
+    if (i % every === 0) { g.fillStyle = '#3A4352'; g.fillRect(x, 22, 1, 12); g.fillStyle = '#C9D1DE'; g.fillText(String(i + 1), x + 4, 21); }
+    if (bpx > 60) for (let k = 1; k < P.sig[0]; k++) { g.fillStyle = '#232A36'; g.fillRect(x + k * beatLen() * UI.pps, 28, 1, 6); }
   }
-  for (const m of P.markers) { const x = (m.t - vs) * UI.pps; if (x < -200 || x > w) continue; g.fillStyle = '#ffd24d'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x, 9); g.fill(); g.fillText(m.label.slice(0, 22), x + 10, 9); }
+  g.font = '600 10px "JetBrains Mono",ui-monospace,monospace';
+  for (const m of P.markers) { const x = (m.t - vs) * UI.pps; if (x < -200 || x > w) continue; g.fillStyle = '#FFC23D'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x, 9); g.fill(); g.fillText(m.label.slice(0, 22), x + 10, 9); }
 }
 function drawClip(g, t, c, x, h, vs, sel, aud, X, dim) {
   const cw = Math.max(3, c.dur * UI.pps), w = viewW(); if (x > w || x + cw < 0) return;
-  g.fillStyle = t.color + (dim ? '14' : aud ? '33' : '14'); g.fillRect(x, 1, cw, h - 2);
-  if (!dim) { g.fillStyle = t.color + (aud ? 'cc' : '55'); g.fillRect(x, 1, cw, 14); }
-  g.strokeStyle = sel ? '#ffffff' : t.color + (dim ? '66' : ''); g.lineWidth = sel ? 2 : 1; g.strokeRect(x + .5, 1.5, cw - 1, h - 3);
-  const top = dim ? 2 : 15;
-  if (!dim) { g.fillStyle = '#071015'; g.font = '600 10px Inter,system-ui'; g.save(); g.beginPath(); g.rect(x, 0, cw, 15); g.clip(); g.fillText((c.name || t.name) + (c.gain ? `  ${c.gain > 0 ? '+' : ''}${c.gain.toFixed(1)} dB` : ''), Math.max(x, 0) + 5, 11); g.restore(); }
-  const px0 = Math.max(0, Math.floor(-x)), px1 = Math.min(Math.ceil(cw), Math.ceil(w - x) + 1);
-  drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid: top + (h - top - 2) / 2, amp: (h - top - 4) / 2, env: clipEnv(c, X?.get(c)), color: dim ? t.color + '88' : aud ? t.color : '#3a4752' });
+  const y0 = dim ? 2 : 4, hh = h - y0 * 2, r = Math.min(8, cw / 2, hh / 3), on = aud && !dim;
+  g.save(); g.beginPath(); g.roundRect(x + .5, y0 + .5, cw - 1, hh - 1, r);
+  g.fillStyle = t.color + (dim ? '0d' : aud ? '1c' : '0a'); g.fill();
+  g.strokeStyle = sel ? '#ffffff' : t.color + (dim ? '55' : aud ? 'd0' : '4d'); g.lineWidth = sel ? 2 : 1.2; g.stroke();
+  if (on) { g.strokeStyle = t.color + '30'; g.lineWidth = 4; g.stroke(); }
+  g.clip();
+  const top = dim ? y0 : y0 + 15;
+  if (!dim) { g.fillStyle = sel ? '#ffffff' : aud ? t.color : '#8A94A6'; g.font = '600 10px "JetBrains Mono",ui-monospace,monospace'; g.fillText((c.name || t.name).toUpperCase() + (c.gain ? `  ${c.gain > 0 ? '+' : ''}${c.gain.toFixed(1)} dB` : ''), Math.max(x, 0) + 7, y0 + 11); }
+  const px0 = Math.max(0, Math.floor(-x)), px1 = Math.min(Math.ceil(cw), Math.ceil(w - x) + 1), mid = top + (h - y0 - top) / 2, amp = (h - y0 - top - 4) / 2;
+  // Halo suave (una pasada más ancha y translúcida) y forma de onda nítida encima.
+  if (on) drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp: amp * 1.12, env: clipEnv(c, X?.get(c)), color: t.color + '38' });
+  drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp, env: clipEnv(c, X?.get(c)), color: dim ? t.color + '88' : aud ? t.color : '#3a4752' });
   const xv = X?.get(c);
-  if (xv?.xin) { const xw = xv.xin * UI.pps; g.strokeStyle = '#ffe9a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, h - 2); g.lineTo(x + xw, top); g.moveTo(x, top); g.lineTo(x + xw, h - 2); g.stroke(); g.fillStyle = '#ffe9a822'; g.fillRect(x, top, xw, h - top - 2); }
+  if (xv?.xin) { const xw = xv.xin * UI.pps; g.strokeStyle = '#ffe9a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, h - y0); g.lineTo(x + xw, top); g.moveTo(x, top); g.lineTo(x + xw, h - y0); g.stroke(); g.fillStyle = '#ffe9a822'; g.fillRect(x, top, xw, h - top - y0); }
   if (!dim) {
     g.strokeStyle = '#ffffffaa'; g.lineWidth = 1;
-    if (c.fin) { g.beginPath(); g.moveTo(x, h - 2); g.lineTo(x + c.fin * UI.pps, 16); g.stroke(); }
-    if (c.fout) { g.beginPath(); g.moveTo(x + cw - c.fout * UI.pps, 16); g.lineTo(x + cw, h - 2); g.stroke(); }
+    if (c.fin) { g.beginPath(); g.moveTo(x, h - y0); g.lineTo(x + c.fin * UI.pps, 16); g.stroke(); }
+    if (c.fout) { g.beginPath(); g.moveTo(x + cw - c.fout * UI.pps, 16); g.lineTo(x + cw, h - y0); g.stroke(); }
     g.fillStyle = '#fff8'; g.fillRect(x + c.fin * UI.pps - 3, 16, 6, 6); g.fillRect(x + cw - c.fout * UI.pps - 3, 16, 6, 6);
   }
+  g.restore();
 }
 function drawLane(t, cv) {
   const h = UI.lh - 1, [g, w] = prep(cv, h), vs = v0();
-  g.fillStyle = UI.sel.track === t ? '#0f141a' : isBus(t) ? '#0d0f14' : '#0b0e12'; g.fillRect(0, 0, w, h);
-  if (P.loop) { g.fillStyle = '#0f2630'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, h); }
+  g.fillStyle = UI.sel.track === t ? '#0C1016' : isBus(t) ? '#0A0C11' : '#090B0F'; g.fillRect(0, 0, w, h);
+  if (P.loop) { g.fillStyle = '#0B1C22'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, h); }
   gridLines(g, w, h, vs);
-  if (!isAudio(t)) { g.fillStyle = '#4a5866'; g.font = '11px Inter,system-ui'; g.fillText(isBus(t) ? 'Bus auxiliar · recibe de: ' + (P.tracks.filter(x => x.out === t.id || x.sends?.[t.id]?.lvl > 0).map(x => x.name).join(', ') || '—') : 'VCA · controla: ' + (P.tracks.filter(x => x.vca === t.id).map(x => x.name).join(', ') || '—'), 10, h / 2); return; }
+  if (!isAudio(t)) { g.fillStyle = '#8A94A6'; g.font = '12px "Space Grotesk",system-ui'; g.fillText(isBus(t) ? 'Bus auxiliar · recibe de: ' + (P.tracks.filter(x => x.out === t.id || x.sends?.[t.id]?.lvl > 0).map(x => x.name).join(', ') || '—') : 'VCA · controla: ' + (P.tracks.filter(x => x.vca === t.id).map(x => x.name).join(', ') || '—'), 10, h / 2); return; }
   const aud = audible(t), X = xfades(t);
   for (const c of t.clips) drawClip(g, t, c, (c.start - vs) * UI.pps, h, vs, UI.sel.clip === c, aud, X);
 }
 // carril de toma: el material usado en el comp se resalta
 function drawTake(t, take, cv) {
-  const h = TAKE_H - 1, [g, w] = prep(cv, h), vs = v0(); g.fillStyle = '#080a0d'; g.fillRect(0, 0, w, h); gridLines(g, w, h, vs);
+  const h = TAKE_H - 1, [g, w] = prep(cv, h), vs = v0(); g.fillStyle = '#07090C'; g.fillRect(0, 0, w, h); gridLines(g, w, h, vs);
   const tc = take.clip; drawClip(g, t, tc, (tc.start - vs) * UI.pps, h, vs, false, true, null, true);
   for (const c of t.clips) { if (c.buf !== tc.buf) continue; const a = Math.max(c.offset, tc.offset), b = Math.min(c.offset + c.dur, tc.offset + tc.dur); if (b <= a) continue; const s = tc.start + (a - tc.offset); g.fillStyle = t.color + '55'; g.fillRect((s - vs) * UI.pps, 1, (b - a) * UI.pps, h - 2); g.fillStyle = t.color; g.fillRect((s - vs) * UI.pps, h - 4, (b - a) * UI.pps, 3); }
   if (UI.swipe?.take === take) { const a = Math.min(UI.swipe.a, UI.swipe.b), b = Math.max(UI.swipe.a, UI.swipe.b); g.fillStyle = '#ffffff30'; g.fillRect((a - vs) * UI.pps, 0, (b - a) * UI.pps, h); }
@@ -486,6 +503,7 @@ function drawAuto(t, key, cv) {
 }
 function drawCursor() {
   $('lcd-bars').textContent = bbt(UI.pos); $('lcd-time').textContent = hms(UI.pos);
+  const ph = $('playhead'); if (ph) ph.style.left = (UI.pos * UI.pps) + 'px';
   const cur = $('cursor'); cur.style.left = (HEAD + UI.pos * UI.pps) + 'px'; cur.style.height = Math.max($('lanes').scrollHeight + 34, $('arrange').clientHeight) + 'px';
 }
 let drawPending = false;
@@ -499,7 +517,8 @@ function render() {
   for (const t of P.tracks) {
     const sel = UI.sel.track === t, kindIc = isBus(t) ? '⇉ BUS' : isVca(t) ? '▤ VCA' : t.source === 'pedal' ? '🎸 Pedalera GuitAIr' : '🎙 ' + (t.inCh === 'stereo' ? 'Entradas 1–2' : t.inCh === 'mono1' ? 'Entrada 2' : 'Entrada 1');
     const head = `<div class="col" style="background:${t.color}"></div><div class="body">
-      <div class="top"><input value="${esc(t.name)}" aria-label="Nombre de pista">${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm" title="Armar para grabar">R</button><button class="tb i ${t.mon ? 'on' : ''}" data-k="mon" title="Escuchar la entrada">I</button>` : ''}<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute" title="Silencio">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo" title="Solo">S</button>`}</div>
+      <div class="top"><input value="${esc(t.name)}" aria-label="Nombre de pista"></div>
+      <div class="msri"><button class="tb m ${t.mute ? 'on' : ''}" data-k="mute" title="Silencio" aria-label="Silencio · ${esc(t.name)}" aria-pressed="${!!t.mute}">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo" title="Solo" aria-label="Solo · ${esc(t.name)}" aria-pressed="${!!t.solo}">S</button>`}${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm" title="Armar para grabar" aria-label="Armar para grabar · ${esc(t.name)}" aria-pressed="${!!t.arm}">R</button><button class="tb i ${t.mon ? 'on' : ''}" data-k="mon" title="Escuchar la entrada" aria-label="Escuchar la entrada · ${esc(t.name)}" aria-pressed="${!!t.mon}">I</button>` : ''}</div>
       <div class="src">${kindIc} · ${formatDb(t.vol)} dB${t.group ? ' · G' + t.group : ''}${t.out ? ' → ' + esc(byId(t.out)?.name || '') : ''}</div>
       <div class="hrow"><div class="hmeter"><i data-meter="${t.id}"></i></div><button class="tb a ${t.autoShow.length ? 'on' : ''}" data-k="auto" title="Carriles de automatización · A">A</button>${t.takes.length ? `<button class="tb t ${t.showTakes ? 'on' : ''}" data-k="takes" title="Carriles de tomas (comping)">T${t.takes.length}</button>` : ''}</div></div>`;
     const lane = row((sel ? 'sel ' : '') + (isBus(t) ? 'bus' : isVca(t) ? 'vca' : ''), UI.lh, head, cv => drawLane(t, cv), cv => laneMouse(t, cv));
@@ -650,7 +669,7 @@ function strips() {
     UI.faders.set(t.id, { show: x => { fd.show(x); db.textContent = formatDb(x); } });
     const vm = document.createElement('div'); vm.className = 'vm'; vm.innerHTML = isVca(t) ? '' : `<i class="v" data-meter="${t.id}"></i>`;
     fb.append(fd, vm); db.textContent = formatDb(eff(t, 'vol', t.vol));
-    const msr = document.createElement('div'); msr.className = 'msr'; msr.innerHTML = `<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo">S</button>`}${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm">R</button>` : ''}`;
+    const msr = document.createElement('div'); msr.className = 'msr'; msr.innerHTML = `<button class="tb m ${t.mute ? 'on' : ''}" data-k="mute" aria-label="Silencio · ${esc(t.name)}" aria-pressed="${!!t.mute}">M</button>${isVca(t) ? '' : `<button class="tb s ${t.solo ? 'on' : ''}" data-k="solo" aria-label="Solo · ${esc(t.name)}" aria-pressed="${!!t.solo}">S</button>`}${isAudio(t) ? `<button class="tb r ${t.arm ? 'on' : ''}" data-k="arm" aria-label="Armar · ${esc(t.name)}" aria-pressed="${!!t.arm}">R</button>` : ''}`;
     msr.querySelectorAll('[data-k]').forEach(b => b.onclick = () => toggleTrack(t, b.dataset.k));
     const am = document.createElement('div'); am.className = 'amode ' + t.autoMode; am.title = 'Modo de automatización (clic para cambiar)'; am.textContent = { off: 'OFF', read: 'READ', touch: 'TOUCH', latch: 'LATCH' }[t.autoMode] + (t.group ? ' · ' + t.group : '');
     am.onclick = () => { const m = ['read', 'touch', 'latch', 'off']; t.autoMode = m[(m.indexOf(t.autoMode) + 1) % 4]; live(); render(); dirty(); };
@@ -670,7 +689,8 @@ function strips() {
   const m = document.createElement('div'); m.className = 'strip master';
   m.innerHTML = `<div class="cap" style="background:#fff"></div><div class="ins"><button class="${P.limiter !== false ? 'on' : ''}" id="lim" title="Limitador de pico verdadero BENZAI (4×, anticipación 1,5 ms)">TP LIM ${String(P.ceiling ?? -1).replace('.', ',').replace('-', '−')}</button></div><div class="lim-gr" id="lim-gr">GR 0,0 dB</div>
     <div class="ins mon"><button id="mono" class="${UI.mono ? 'on' : ''}" title="Escucha en mono (comprobar fase)">MONO</button><button id="dim" class="${UI.dim ? 'on' : ''}" title="Atenuar la escucha −20 dB">DIM</button></div>
-    <div class="ins ab"><button id="ab-a" class="${UI.ab === 'A' ? 'on' : ''}" title="Escuchar la mezcla">MEZCLA</button><button id="ab-b" class="${UI.ab === 'B' ? 'on ref' : ''}" title="${REF ? 'Escuchar la referencia «' + esc(P.ref?.name) + '» con volumen igualado · Q' : 'Carga una referencia en el inspector de sesión'}">REF</button></div><div class="loud" id="loud"><span>INT</span><b>—</b></div>`;
+    <div class="ins ab"><button id="ab-a" class="${UI.ab === 'A' ? 'on' : ''}" title="Escuchar la mezcla">MEZCLA</button><button id="ab-b" class="${UI.ab === 'B' ? 'on ref' : ''}" title="${REF ? 'Escuchar la referencia «' + esc(P.ref?.name) + '» con volumen igualado · Q' : 'Carga una referencia en el inspector de sesión'}">REF</button></div><div class="loud" id="loud"><span>INT</span><b>—</b></div>
+    <div class="mreadout" id="mreadout" title="Doble clic: reiniciar la medición"><div><small>INTEGRADO</small><b id="m-int">—</b></div><div><small>TRUE PEAK</small><b id="m-tp">—</b></div><div><small>LRA</small><b id="m-lra">—</b></div><div><small>FASE</small><b id="m-phase">—</b></div></div>`;
   const fb = document.createElement('div'); fb.className = 'fadebox'; const db = document.createElement('div'); db.className = 'db'; db.textContent = formatDb(P.masterVol || 0);
   fb.append(hwFader(P.masterVol || 0, v => { P.masterVol = v; db.textContent = formatDb(v); setMaster(G, ac); dirty(); }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i class="v" data-meter="master"></i>' }), Object.assign(document.createElement('div'), { className: 'vm', innerHTML: '<i class="v" data-meter="master"></i>' }));
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = 'MASTER'; m.append(fb, db, nm); box.append(m);
@@ -678,7 +698,7 @@ function strips() {
   m.querySelector('#mono').onclick = () => { UI.mono = !UI.mono; setMaster(G, ac); strips(); };
   m.querySelector('#dim').onclick = () => { UI.dim = !UI.dim; setMaster(G, ac); strips(); };
   m.querySelector('#ab-a').onclick = () => setAB('A'); m.querySelector('#ab-b').onclick = () => setAB('B');
-  m.querySelector('#loud').ondblclick = () => G.loud?.port.postMessage('reset');
+  m.querySelector('#loud').ondblclick = m.querySelector('#mreadout').ondblclick = () => G.loud?.port.postMessage('reset');
   const an = document.createElement('div'); an.className = 'analysis'; box.append(an);
   AN = createAnalysis(an); AN.attach({ spec: G.spec, l: G.anL, r: G.anR }); AN.source(UI.ab === 'B' ? 'REFERENCIA · igualada ' + (REF ? formatDb(REF.match) + ' dB' : '') : 'MEZCLA', UI.ab === 'B');
 }

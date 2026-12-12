@@ -50,12 +50,14 @@ export function brushed(w = 512, h = 256, tone = 32) {
   let s = 11; for (let y = 0; y < h; y += .5) { s = (s * 16807) % 2147483647; g.fillStyle = `rgba(255,255,255,${(s / 2147483647) * .035})`; g.fillRect(0, y, w, .5); }
   noise(g, w, h, 6, 5); return c.toDataURL();
 }
-export function installSkin(accent = '#3fd0ff') {
+// Piel «tech 2030» (coherente con el Modo Vivo): tiras como tarjetas oscuras de vidrio, faders metálicos
+// y medidores de LED por segmentos (lima, ámbar arriba, rojo al final) fijos a la altura del medidor.
+export function installSkin(accent = '#38E1FF') {
   const st = document.createElement('style');
   st.textContent = `
-  .strip{background:url(${brushed(200, 400, 30)}) center/cover,linear-gradient(#20262c,#14181c)!important;box-shadow:inset 0 1px 0 #ffffff14,inset 0 -1px 0 #000,0 2px 6px #0008}
-  .strip.master{background:url(${brushed(300, 400, 36)}) center/cover!important}
-  .console{background:url(${brushed(800, 300, 22)}) center/cover!important}
+  .strip{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01) 30%,rgba(0,0,0,.2)),#0A0C11!important;border:1px solid #1A2029!important;border-radius:14px!important;box-shadow:inset 0 1px 0 #ffffff0d,0 8px 18px #0009}
+  .strip.master{background:linear-gradient(180deg,rgba(184,255,60,.07),rgba(184,255,60,.01) 35%,rgba(0,0,0,.2)),#0A0D08!important;border-color:#2B3F0E!important}
+  .console{background:#06070A!important}
   .hwknob{position:relative;cursor:ns-resize;touch-action:none}
   .hwknob img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
   .fader{-webkit-appearance:none;appearance:none;background:transparent;width:30px!important;flex:none}
@@ -63,10 +65,10 @@ export function installSkin(accent = '#3fd0ff') {
   .fader::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:46px;background:url(${faderCap()}) center/100% 100% no-repeat;border:0;margin-left:-12px;cursor:grab}
   .fadebox{gap:6px!important}
   .fader::-moz-range-thumb{width:30px;height:46px;background:url(${faderCap()}) center/100% 100% no-repeat;border:0}
-  .vm{background:linear-gradient(90deg,#020304,#0b0e10 50%,#020304)!important;box-shadow:inset 0 0 3px #000,0 0 0 1px #000}
-  .vm i{background:repeating-linear-gradient(0deg,transparent 0 2px,#0006 2px 3px),linear-gradient(0deg,#1fe07a 0 62%,#c8f046 62% 78%,#ffc23a 78% 90%,#ff3b3b 90%)!important;box-shadow:0 0 8px #3dff9a55}
-  .lcd{background:radial-gradient(120% 140% at 30% 0%,#0d1f26 0%,#03080a 60%)!important;box-shadow:inset 0 0 0 1px #1c3440,inset 0 10px 25px #000,0 1px 0 #ffffff10!important}
-  .transport button,.tools button,.right button{background:linear-gradient(#2a3138,#171b20);box-shadow:inset 0 1px 0 #ffffff1c,0 1px 2px #000a}
+  .vm{container-type:size;width:8px;border-radius:2px;box-shadow:inset 0 0 0 1px #000,0 0 0 1px #161B24;
+    background:repeating-linear-gradient(0deg,transparent 0 3px,#06070A 3px 5px) bottom/100% 100cqh,linear-gradient(0deg,#1c2a0a 0 64%,#2e2810 64% 84%,#2e1210 84%) bottom/100% 100cqh!important}
+  .vm i{background:repeating-linear-gradient(0deg,transparent 0 3px,#06070A 3px 5px) bottom/100% 100cqh,linear-gradient(0deg,#B8FF3C 0 64%,#FFC23D 64% 84%,#FF5A4E 84%) bottom/100% 100cqh!important;box-shadow:0 0 10px rgba(184,255,60,.35)}
+  .lcd{background:transparent!important;box-shadow:none!important}
   `;
   document.head.append(st);
 }

@@ -38,7 +38,7 @@ const voicings={
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=web-studio-22',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -56,8 +56,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const q=s=>box.querySelector(s),select=q('select:not(.ii-src)'),status=s=>q('.ii-status').textContent=s;
  // Pastilla de la guitarra del usuario: convierte su circuito al de la referencia o del instrumento objetivo.
  const sourceNotes=['Referencia de las emulaciones (ProBucker 3, datos del fabricante).','Humbucker de mástil tipo PAF · calculado con datos publicados (Seymour Duncan Antiquity: 7,8 kΩ, 4,22 H).','Single coil tipo Strat · calculado con datos publicados (Fender Pure Vintage 59: 5,8 kΩ, 2,2 H).','Telecaster de puente · calculado con datos publicados (Fender Pure Vintage 52: 6,6 kΩ, 3,8 H).','P-90 · calculado con datos publicados (Seymour Duncan Antiquity: 8,6 kΩ, 7,41 H).','Activa · salida con preamplificador, sin resonancia de pastilla.'];
- const srcSelect=q('.ii-src');q('.ii-pickup').hidden=q('.ii-src-note').hidden=edition!=='electric';
- const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
+ // Se guardan las referencias: el editor puede mover el selector a su panel «Guitarra».
+ const srcSelect=q('.ii-src'),pickup=q('.ii-pickup'),srcNote=q('.ii-src-note');pickup.hidden=srcNote.hidden=edition!=='electric';
+ const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);srcNote.textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
  srcSelect.onchange=()=>{try{apply({instrument_source:Number(srcSelect.value)},'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);}catch(err){status(err.message);}showSource();};
  showSource();
  for(const [id,label] of targets[edition])select.add(new Option(label,id));
@@ -211,5 +212,11 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  box.addEventListener('toggle',()=>{if(box.open)syncActiveTarget();});
  syncActiveTarget();
- return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
+ store.subscribe?.(()=>showSource());
+ // Para las tarjetas del panel «Guitarra» del editor: misma lógica que la galería.
+ const activeTarget=()=>{const voice=Number(store.params.instrument_voice);return voice?(plain(voice)===1?2:plain(voice)):0;};
+ const chooseTarget=id=>{const card=gallery.querySelector('[data-id="'+id+'"]');if(card)card.click();};
+ return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});},
+  targets:targets[edition],choose:chooseTarget,useOriginal:()=>{const ok=useOriginal();anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label:originalLabel,original:true}}));return ok;},
+  activeTarget,originalLabel,pickup,pickupNote:srcNote,box,imageUrl:id=>new URL('./assets/instruments/'+id+'.webp',import.meta.url).href};
 }

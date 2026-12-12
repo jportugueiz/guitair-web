@@ -1,8 +1,8 @@
 // GuitAIr Studio · Informe de práctica (fase 1).
-// Carga una partitura de referencia (MusicXML o MIDI), elige una grabación de la pedalera (escritorio: MIX + DI) y pide al
+// Carga una partitura de referencia (Guitar Pro, MusicXML o MIDI), elige una grabación de la pedalera (escritorio: MIX + DI) y pide al
 // escritorio que verifique la DI contra la partitura. Rojo = error con evidencia clara; amarillo = dudoso (no cuenta);
 // verde = bien. Desde la tarjeta se practican los compases con más errores al 70 % con el click del estudio.
-import { desktopToken } from './studio-vst3.js?v=studio-pro-5';
+import { desktopToken } from './studio-vst3.js?v=studio-pro-6';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KIND_ICON = { 'nota equivocada': '≠', 'nota faltante': '∅', 'nota sobrante': '+', atrasada: '→', adelantada: '←', dudosa: '?' };
@@ -41,8 +41,8 @@ function renderPanel() {
   box.innerHTML = `
   <div class="pr-head">PRÁCTICA CON PARTITURA</div>
   <label class="pr-l">Grabación de la pedalera<select id="pr-sess">${sess || '<option value="">Sin grabaciones con DI</option>'}</select></label>
-  <label class="pr-drop">${state.file ? '📄 ' + esc(state.file) : 'Partitura de referencia: <u>MusicXML o MIDI</u>'}<input id="pr-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.gp,.gpx,.gp3,.gp4,.gp5" hidden></label>
-  ${state.info ? `<p class="hint">${esc(state.info.title || '')} · ${state.info.measures} compases · ${state.info.bpm} BPM escrito · ${state.info.sig.join('/')}</p>
+  <label class="pr-drop">${state.file ? '📄 ' + esc(state.file) : 'Partitura de referencia: <u>Guitar Pro, MusicXML o MIDI</u>'}<input id="pr-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.gp,.gpx,.gp3,.gp4,.gp5" hidden></label>
+  ${state.info ? `<p class="hint">${esc(state.info.title || '')} · ${state.info.measures} compases · ${state.info.bpm} BPM escrito${state.info.tempo_changes ? ` (+${state.info.tempo_changes} cambios)` : ''} · ${state.info.sig.join('/')}${state.info.sections?.length ? ` · secciones: ${esc(state.info.sections.map(x => x.name).join(', '))}` : ''}</p>
   <label class="pr-l">Parte<select id="pr-part">${parts}</select></label>` : ''}
   <details class="pr-adv"><summary>Opciones</summary>
     <label class="pr-l">Compás 1 en la toma (s)<input id="pr-bar1" type="number" step="0.01" min="0" placeholder="automático"></label>
@@ -105,8 +105,8 @@ async function loadReports() {
 }
 
 // ---------- tarjeta «INFORME DE PRÁCTICA» ----------
-function barCode(b) { return 'c.' + b.label; }
-function rangeLabel(p) { return p.from === p.to ? `compás ${p.from_label}` : `compases ${p.from_label}–${p.to_label}`; }
+function barCode(b) { return 'c.' + b.label + (b.section ? ' · ' + b.section : ''); }
+function rangeLabel(p) { return (p.from === p.to ? `compás ${p.from_label}` : `compases ${p.from_label}–${p.to_label}`) + (p.section ? ` (${p.section})` : ''); }
 
 function card(r, target = box.querySelector('#pr-card'), full = false) {
   const s = r.summary, bars = r.bars || [], reds = r.events.filter(e => e.level === 'rojo'), yel = r.events.filter(e => e.level === 'amarillo');
