@@ -1,0 +1,141 @@
+// Flujo completo del buscador: análisis → catálogo → refinamiento con el motor → efectos → propuestas.
+// No depende del navegador: el Worker y las pruebas de Node le pasan una función render().
+import {describe,BANDS} from './tone-analysis.js?v=tone-2';
+import {analyzeEffects,analyzeSource,analyzeStereo} from './tone-effects.js?v=tone-2';
+import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition} from './tone-search.js?v=tone-2';
+import {toneMode,EDITION_EQ} from './tone-model.js?v=tone-2';
+import {lufs} from './tone-loudness.js?v=tone-2';
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LIVE_SEGS=2; // tramos de 2 s del DI que se renderizan en vivo
+function addDelta(base,live,pred){
+ const o={...base,ltas:base.ltas.map((v,i)=>v+live.ltas[i]-pred.ltas[i]),env:base.env.map((e,j)=>e.map((v,i)=>v+live.env[j][i]-pred.env[j][i]))};
+ for(const k of ['spread','flat','peak'])o[k]=base[k].map((v,i)=>v+live[k][i]-pred[k][i]);
+ for(const k of ['crest','dyn'])o[k]=base[k]+live[k]-pred[k];
+ return o;
+}
+export function sourceWarnings(src,edition,f){
+ const notes=[];let density=0;
+ const bassLike=src.midi!==null&&src.midi<45&&src.low>-12;
+ const guitarLike=src.midi!==null&&src.midi>=47;
+ if(edition!=='bass'&&bassLike)notes.push({kind:'instrument',text:'El registro del fragmento parece de bajo. Para un bajo, usa la edición Bajo de GuitAIr.'});
+ if(edition==='bass'&&guitarLike&&src.low<-14)notes.push({kind:'instrument',text:'El registro del fragmento parece de guitarra, no de bajo. Para guitarra, usa la edición Eléctrica o Acústica.'});
+ if(edition!=='bass'&&src.low>-6){density+=1.2;notes.push({kind:'mix',text:'Hay mucha energía por debajo de 90 Hz: es probable que suene un bajo o un bombo de fondo.'});}
+ if(src.perc>2.5){density+=1.5;notes.push({kind:'mix',text:'Se detectan golpes de batería (ataques simultáneos en graves y agudos).'});}
+ if(src.side!==null&&src.side>-3){density+=.4;notes.push({kind:'mix',text:'La toma es muy estéreo: suele indicar una mezcla o efectos de estudio.'});}
+ if(src.pitched<3)density+=.5;
+ return {notes,density,mixture:density>=1.2};
+}
+
+// Puntuación de parecido 0–100 % (nunca 100): parte de la distancia espectral y de cresta.
+export function similarity(spec,crestDiff,fxPenalty,density){
+ const raw=100-9*Math.max(0,spec-.6)-4*Math.max(0,crestDiff-.5)-fxPenalty-12*density;
+ return Math.round(clamp(raw,5,96));
+}
+
+const REGIONS=[['graves',60,250],['medios graves',250,800],['medios',800,2500],['presencia',2500,6000],['brillo',6000,12000]];
+export function explain(ref,cand,fxEst,fxRef,opt){
+ const out={match:[],differ:[]};
+ for(const [name,lo,hi] of REGIONS){
+  const ids=BANDS.map((f,i)=>i).filter(i=>BANDS[i]>=lo&&BANDS[i]<hi);
+  const m=ids.reduce((s,i)=>s+ref.ltas[i]-cand.ltas[i],0)/ids.length;
+  // quita el desplazamiento medio para hablar de forma, no de volumen
+  out[name]=m;
+ }
+ const mean=REGIONS.reduce((s,[n])=>s+out[n],0)/REGIONS.length;
+ for(const [name] of REGIONS){const d=out[name]-mean;delete out[name];
+  if(Math.abs(d)<1.5)out.match.push(name);
+  else{let t=`La referencia tiene ${d>0?'más':'menos'} ${name} (${d>0?'+':''}${d.toFixed(1).replace('.',',')} dB).`;
+   if(name==='graves'&&d>0&&fxEst.reverb)t=`La referencia tiene más graves de sala (${'+'+d.toFixed(1).replace('.',',')} dB): puede venir del micrófono o de la habitación.`;
+   out.differ.push(t);}
+ }
+ const cd=ref.crest-cand.crest;
+ if(Math.abs(cd)>1.5)out.differ.push(cd<0?'La referencia está más comprimida o saturada (menos diferencia entre picos y media).':'La referencia tiene más dinámica en los ataques (más pico sobre la media).');
+ else out.match.push('saturación y compresión');
+ return out;
+}
+
+export async function runSearch(o){
+ const {ref,bank,render,edition,names={},current=null,progress=()=>{},W=weightsForEdition(o.edition),refine=true,options=3,side=null}=o;
+ const check=()=>{if(o.cancelled?.())throw Object.assign(Error('Análisis detenido.'),{cancelled:true});};
+ progress(.03,'Analizando el fragmento…');
+ const f=describe(ref);if(!f)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
+ const fx=analyzeEffects(ref);fx.stereo=o.stereo?analyzeStereo(o.stereo[0],o.stereo[1]):null;
+ const src=analyzeSource(ref,f.ltas,BANDS,side),warn=sourceWarnings(src,edition,f);
+ check();progress(.12,'Comparando con el catálogo del motor…');
+ const ranked=rankBank(f,bank,{W,allowed:o.allowed,top:6});
+ check();
+ const fxEst=estimateEffects(fx);
+ const picks=ranked.slice(0,options);
+ let refined=picks;
+ if(refine){
+  progress(.2,'Afinando ganancia y tono con el motor real…');
+  let done=0;const total=Math.min(2,picks.length);
+  // Afinado con renders reales para las dos primeras; la tercera queda con la estimación del catálogo.
+  refined=await Promise.all(picks.map(async(c,i)=>{
+   if(i>=2)return c;
+   const r=await refineAmp(c,f,bank,render,edition,W,check);done++;progress(.2+.5*done/total,'Afinando ganancia y tono con el motor real…');return r;}));
+  refined.sort((p,q)=>p.d-q.d);
+ }
+ check();progress(.72,'Añadiendo efectos y midiendo cada propuesta…');
+ const optionsOut=await Promise.all(refined.map(async c=>{
+  const A=bank.amps[c.a],segs=topSegments(c.mix,LIVE_SEGS);
+  const params={...ampParams(c.a,+c.g.toFixed(1),+c.t.toFixed(2),c.cab),eq_enabled:true,...c.eq,amp_level_db:0,
+   delay_enabled:false,reverb_enabled:false,mod_enabled:false,...(fxEst.delay||{}),...(fxEst.reverb||{}),...(fxEst.mod||{})};
+  const y=await render(params,{segs,tail:fxEst.delay||fxEst.reverb?1:0});
+  check();
+  const fxc=analyzeEffects(y);
+  const pen=fxPenalty(fx,fxc,fxEst);
+  return {...c,params,audio:y,loud:lufs(y),fxc,pen};
+ }));
+ let currentLoud=null;
+ if(current){const segs=topSegments(refined[0].mix,LIVE_SEGS);const y=await render({...current,output_gain_db:-18},{segs,tail:0});currentLoud=lufs(y);}
+ progress(.97,'Preparando las propuestas…');
+ const refLoud=lufs(ref);
+ const out=optionsOut.map((c,i)=>{
+  const crestDiff=Math.abs(f.crest-c.cand.crest);
+  const score=similarity(c.spec,crestDiff,c.pen,warn.density);
+  // nivel del ampli para igualar la sonoridad del sonido actual (PROBAR a igual volumen)
+  const level=currentLoud===null?0:clamp(Math.round((currentLoud-c.loud)*2)/2,-24,6);
+  const params={...c.params,amp_level_db:level};
+  const ex=explain(f,c.cand,fxEst,fx,c);
+  return {rank:i+1,id:c.a,name:names[c.a]||('Ampli '+c.a),score,params,explain:ex,effects:describeFx(fxEst),gain:c.g,tone:c.t,cab:c.cab,
+   audio:c.audio,audioLufs:c.loud,distance:c.d,spec:c.spec,mix:c.mix};
+ });
+ out.sort((a,b)=>b.score-a.score);out.forEach((o,i)=>o.rank=i+1);
+ return {options:out,warnings:warn.notes,mixture:warn.mixture,density:warn.density,refLufs:refLoud,analysis:{f,fx,src,fxEst},ranked};
+}
+function fxPenalty(fx,fxc,est){
+ let p=0;
+ if(est.delay&&fxc.delay.score<.5*fx.delay.score)p+=4;
+ if(est.reverb&&fxc.reverb.tailRel<fx.reverb.tailRel-8)p+=4;
+ return p;
+}
+export function describeFx(est){
+ const out=[];
+ if(est.delay)out.push(`Delay ${est.delay.delay_ms} ms · realimentación ${Math.round(est.delay.delay_feedback*100)} % · mezcla ${Math.round(est.delay.delay_mix*100)} %`);
+ if(est.reverb)out.push(`Reverb · decaimiento ${est.reverb.reverb_decay.toFixed(2).replace('.',',')} · mezcla ${Math.round(est.reverb.reverb_mix*100)} %`);
+ if(est.mod)out.push(`${['Chorus','Flanger','Phaser','Trémolo'][est.mod.mod_type]} a ${est.mod.mod_rate_hz.toFixed(2).replace('.',',')} Hz`);
+ return out;
+}
+
+async function refineAmp(c,ref,bank,render,edition,W,check){
+ const A=bank.amps[c.a],segs=topSegments(c.mix,LIVE_SEGS);
+ const wR=segs.map(k=>c.mix[k]),sR=wR.reduce((a,b)=>a+b,0)||1;for(let i=0;i<wR.length;i++)wR[i]/=sR;
+ const cache=new Map(),post=toneMode(c.a)==='post';
+ const baseAt=(g,tr)=>{const key=g+'|'+tr;if(!cache.has(key))cache.set(key,(async()=>{
+   const y=await render(ampParams(c.a,g,tr,null),{segs});check();
+   const live=mixEntry(compactSegs(y,segs.length),wR),pred=interpSegs(A,g,tr);
+   return addDelta(mixEntry(pred,c.mix),live,mixEntry(segs.map(k=>pred[k]),wR));})());return cache.get(key);};
+ const evalAt=async(g,t)=>{
+  g=clamp(+g.toFixed(2),1,12);t=clamp(+t.toFixed(2),0,1);
+  const base=await baseAt(g,post?.5:t);
+  if(!post)return {...c,g,t,...scanBase(ref,A,base,t,edition,W,bank.sigma)};
+  let best=null;for(let k=0;k<=8;k++){const tt=k/8,s=scanBase(ref,A,base,tt,edition,W,bank.sigma);if(!best||s.d<best.d)best={...c,g,t:tt,...s};}
+  return best;
+ };
+ const g0=c.g,up=Math.min(12,g0*1.3),dn=Math.max(1,g0/1.3);
+ let pts=await Promise.all([evalAt(dn,c.t),evalAt(g0,c.t),evalAt(up,c.t)]);
+ let best=pts.reduce((a,b)=>b.d<a.d?b:a);
+ return best;
+}

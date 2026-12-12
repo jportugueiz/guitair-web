@@ -2,23 +2,23 @@ import {createLedEQ} from './led-eq.js';
 import {mountMaster31} from './master-geq31.js';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
-import { StateStore, loadCatalog } from './state.js?v=web-studio-15';
+import { StateStore, loadCatalog } from './state.js?v=web-studio-16';
 import { PedalAudio } from './desktop-audio.js?v=mic-2';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
-import { mountPluginLab } from './plugin-lab.js?v=web-studio-15';
+import { mountPluginLab } from './plugin-lab.js?v=web-studio-16';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
 import {decoratePedal,mountLiveWorkspace} from './live-workspace.js';
-import { AInsteinPedalera } from './ainstein.js?v=web-studio-15';
+import { AInsteinPedalera } from './ainstein.js?v=web-studio-16';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
 import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=web-studio-15';
+import { mountStudio } from './studio-panel.js?v=web-studio-16';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -552,9 +552,41 @@ $('#import-file').addEventListener('change',async event=>{
   try{if(file.size>8*1024*1024)throw new Error('El archivo supera el máximo de 8 MiB.');const count=store.importPresets(await file.text());notify(`${count} presets importados. Verifícalos antes del concierto.`,'success');}catch(error){notify(error.message,'error');}finally{event.target.value='';}
 });
 
+// AInstein y el buscador de sonido por audio: las opciones del panel también se ofrecen en el chat.
+function toneFinderIntent(text){
+  const t=String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return /buscar (un |el )?sonido por audio|(buscar|encontrar|igualar|sacar|copiar|clonar|imitar|conseguir)[^.]{0,40}(sonido|tono|timbre)[^.]{0,40}(audio|grabacion|cancion|wav|mp3|archivo|toma|tema|disco)|(subir|cargar|analizar) (un |una |el |la )?(wav|mp3|audio|grabacion)/.test(t);
+}
+function showToneFinderCard(){
+  const target=$('#assistant-result'),finder=window.guitairToneFinder,r=finder?.results;
+  target.replaceChildren();target.hidden=false;
+  const title=document.createElement('h3');title.textContent='AInstein · Buscar sonido por audio';target.append(title);
+  const text=document.createElement('p');target.append(text);
+  if(!r){
+    text.textContent='Carga un WAV o MP3 de la guitarra o el bajo que quieres imitar. Lo analizo con el motor de esta pedalera y te propongo 2 o 3 opciones: PROBAR las escucha a igual volumen sin perder tu sonido y CARGAR deja la elegida lista para guardar como preset.';
+    const open=document.createElement('button');open.type='button';open.className='button primary';open.textContent='Abrir el buscador';
+    open.addEventListener('click',()=>{if(location.hash==='#buscar-sonido')window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash='#buscar-sonido';});
+    const actions=document.createElement('div');actions.className='proposal-actions';actions.append(open);target.append(actions);return;
+  }
+  text.textContent=(r.mixture?'El fragmento parece una mezcla densa, así que la confianza es menor. ':'')+'Estas son las opciones más parecidas. PROBAR las oyes en vivo a igual volumen; CARGAR deja la opción aplicada.';
+  for(const w of r.warnings||[]){const p=document.createElement('p');p.textContent='Aviso: '+w.text;p.style.color='var(--amber)';target.append(p);}
+  r.options.forEach((o,i)=>{
+    const row=document.createElement('div');row.className='proposal-diff';
+    const p=document.createElement('p');p.textContent=`${i+1}. ${o.name} · ${o.score} % de parecido · ganancia ${Number(o.params.amp_gain).toLocaleString('es')} / 12`+(o.effects.length?' · '+o.effects.join(' · '):'');
+    const actions=document.createElement('div');actions.className='proposal-actions';
+    const probe=document.createElement('button');probe.type='button';probe.className='button'+(finder.probing===i?' primary':'');probe.textContent=finder.probing===i?'PROBANDO':'PROBAR';
+    probe.addEventListener('click',()=>finder.probe(i).catch(e=>notify(e.message,'error')));
+    const load=document.createElement('button');load.type='button';load.className='button primary';load.textContent='CARGAR';
+    load.addEventListener('click',()=>finder.load(i).then(()=>notify(`Opción ${i+1} cargada. Puedes guardarla como preset.`,'success')).catch(e=>notify(e.message,'error')));
+    actions.append(probe,load);row.append(p,actions);target.append(row);
+  });
+  if(finder.probing>=0){const back=document.createElement('button');back.type='button';back.className='button subtle';back.textContent='Volver al sonido original';back.addEventListener('click',()=>finder.restore().catch(e=>notify(e.message,'error')));const actions=document.createElement('div');actions.className='proposal-actions';actions.append(back);target.append(actions);}
+}
+window.addEventListener('guitair-tone-results',({detail})=>{if(detail.results)showToneFinderCard();});
 function propose(text){
   voicePanel?.cancelPending();
   cancelPendingProposal();
+  if(toneFinderIntent(text)){showToneFinderCard();return;}
   run(()=>{
     const understood=ainsteinLibrary&&$('#ainstein-normalize').checked?ainsteinLibrary.normalize(text):text;
     const proposal=assistant.propose(understood,store.params.bpm);

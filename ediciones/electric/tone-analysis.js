@@ -1,118 +1,131 @@
-const N=2048,half=N/2;
-const windowHann=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(N-1)));
-const reverse=Uint16Array.from({length:N},(_,i)=>parseInt(i.toString(2).padStart(11,'0').split('').reverse().join(''),2));
-const cos=Float64Array.from({length:half},(_,i)=>Math.cos(-2*Math.PI*i/N)),sin=Float64Array.from({length:half},(_,i)=>Math.sin(-2*Math.PI*i/N));
-function quantile(values,p){const s=[...values].sort((a,b)=>a-b),i=(s.length-1)*p,j=Math.floor(i);return s[j]+(s[Math.ceil(i)]-s[j])*(i-j);}
-function frame(x,offset,edges){
- const re=new Float64Array(N),im=new Float64Array(N);
+// Huella acústica para «Buscar sonido por audio». Todo en JS puro: lo usan el Worker
+// del navegador y las pruebas en Node. Frecuencia de trabajo: 48 kHz mono.
+export const SR=48000;
+
+// ---------- FFT radix-2 en sitio ----------
+const fftCache=new Map();
+function plan(n){
+ let p=fftCache.get(n);if(p)return p;
+ const bits=Math.log2(n),rev=new Uint32Array(n),cos=new Float64Array(n/2),sin=new Float64Array(n/2);
+ for(let i=0;i<n;i++){let r=0,v=i;for(let b=0;b<bits;b++){r=(r<<1)|(v&1);v>>=1;}rev[i]=r;}
+ for(let i=0;i<n/2;i++){cos[i]=Math.cos(-2*Math.PI*i/n);sin[i]=Math.sin(-2*Math.PI*i/n);}
+ p={rev,cos,sin};fftCache.set(n,p);return p;
+}
+export function fft(re,im,inverse=false){
+ const n=re.length,{rev,cos,sin}=plan(n),s=inverse?-1:1;
+ for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let size=2;size<=n;size<<=1){const h=size>>1,step=n/size;
+  for(let i=0;i<n;i+=size)for(let j=0,k=0;j<h;j++,k+=step){
+   const a=i+j,b=a+h,c=cos[k],d=s*sin[k],tr=re[b]*c-im[b]*d,ti=re[b]*d+im[b]*c;
+   re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}
+ if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}
+}
+const hannCache=new Map();
+function hann(n){let w=hannCache.get(n);if(!w){w=Float64Array.from({length:n},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/n));hannCache.set(n,w);}return w;}
+export function quantile(v,p){if(!v.length)return NaN;const s=Float64Array.from(v).sort(),i=(s.length-1)*p,j=Math.floor(i);return s[j]+(s[Math.min(s.length-1,j+1)]-s[j])*(i-j);}
+const db=v=>10*Math.log10(Math.max(v,1e-20));
+
+// Tercios de octava de 40 Hz a 16 kHz.
+export const BANDS=Array.from({length:27},(_,i)=>1000*2**((i-14)/3));
+export const OCT=[125,250,500,1000,2000,4000,8000];
+
+// ---------- espectrograma básico ----------
+// Devuelve potencias por bin de cada trama (N=4096, salto 2048) y la energía de trama.
+export function spectrogram(x,N=4096,hop=2048){
+ const w=hann(N),frames=[],re=new Float64Array(N),im=new Float64Array(N);
+ for(let at=0;at+N<=x.length;at+=hop){
+  let e=0;for(let i=0;i<N;i++){const v=x[at+i];e+=v*v;re[i]=v*w[i];im[i]=0;}
+  fft(re,im);
+  const p=new Float32Array(N/2);for(let k=0;k<N/2;k++)p[k]=re[k]*re[k]+im[k]*im[k];
+  frames.push({p,e:e/N,at});
+ }
+ return frames;
+}
+function bandEdges(centers,N,width){return centers.map(f=>[Math.max(1,Math.round(f*2**(-width/2)*N/SR)),Math.max(2,Math.round(f*2**(width/2)*N/SR))]);}
+
+// Tramas con señal: por encima de -45 dB del percentil 95 y de un suelo absoluto.
+function activeFrames(frames){
+ const top=quantile(frames.map(f=>f.e),.95);
+ return frames.filter(f=>f.e>Math.max(top*10**(-4.5),1e-11));
+}
+
+// ---------- huella tímbrica ----------
+export function describe(x){
+ const frames=spectrogram(x),act=activeFrames(frames),N=4096;
+ if(act.length<6)return null;
+ const third=bandEdges(BANDS,N,1/3),oct=bandEdges(OCT,N,1);
+ // LTAS ponderado por energía (promedio de potencia).
+ const sum=new Float64Array(N/2);for(const f of act)for(let k=0;k<N/2;k++)sum[k]+=f.p[k];
+ const ltas=third.map(([a,b])=>{let s=0;for(let k=a;k<b;k++)s+=sum[k];return db(s/(act.length*(b-a)));});
+ const ref=mean(ltas.slice(BANDS.findIndex(f=>f>=100),BANDS.findIndex(f=>f>5000)));
+ const shape=ltas.map(v=>v-ref);
+ // Estadísticos por octava invariantes a una ganancia por banda (EQ).
+ const spread=[],flat=[],peak=[];
+ for(const [a,b] of oct){
+  const lv=[],fl=[];
+  for(const f of act){let s=0,lg=0;for(let k=a;k<b;k++){s+=f.p[k];lg+=Math.log(f.p[k]+1e-24);}const m=s/(b-a);lv.push(db(m));fl.push(10*(lg/(b-a))/Math.LN10-db(m));}
+  spread.push(quantile(lv,.9)-quantile(lv,.1));flat.push(quantile(fl,.5));peak.push(quantile(lv,.98)-quantile(lv,.6));
+ }
+ // Cresta de ventanas de 20 ms y relación brillo/nivel.
+ const crest=crestStat(x);
+ const lvl=[],bright=[];const lo=bandEdges([500],N,2)[0],hi=bandEdges([4000],N,2)[0];
+ for(const f of act){let a=0,b=0;for(let k=lo[0];k<lo[1];k++)a+=f.p[k];for(let k=hi[0];k<hi[1];k++)b+=f.p[k];lvl.push(db(f.e));bright.push(db(b)-db(a));}
+ const slope=regress(lvl,bright);
+ const levels=act.map(f=>db(f.e));
+ // Envolvente cepstral media (independiente de las notas tocadas): dos suavizados.
+ const env=[envelopeLtas(act,third,16),envelopeLtas(act,third,32)];
+ return {env,ltas:shape,level:ref,spread,flat,peak,crest,slope,dyn:quantile(levels,.9)-quantile(levels,.1),frames:act.length};
+}
+function mean(v){let s=0;for(const a of v)s+=a;return s/v.length;}
+function regress(x,y){const mx=mean(x),my=mean(y);let a=0,b=0;for(let i=0;i<x.length;i++){a+=(x[i]-mx)*(y[i]-my);b+=(x[i]-mx)**2;}return b>0?a/b:0;}
+function crestStat(x){
+ const w=960,c=[],r=[];
+ for(let at=0;at+w<=x.length;at+=w){let e=0,p=0;for(let i=at;i<at+w;i++){const v=x[i];e+=v*v;const a=v<0?-v:v;if(a>p)p=a;}r.push(e/w);c.push(p);}
+ const top=quantile(r,.95),out=[];
+ for(let i=0;i<r.length;i++)if(r[i]>top*.03)out.push(20*Math.log10(c[i]/Math.sqrt(r[i])));
+ return out.length?quantile(out,.5):0;
+}
+
+// Envolvente espectral por liftrado cepstral de cada trama (quefrencia < q muestras),
+// promediada en dB y relativa al nivel de la trama. Normalizada como el LTAS.
+function envelopeLtas(frames,edges,q){
+ const N=4096,re=new Float64Array(N),im=new Float64Array(N),acc=new Float64Array(edges.length);
+ for(const f of frames){
+  for(let k=0;k<N/2;k++){const v=db(f.p[k]+1e-14);re[k]=v;re[N-1-k]=v;im[k]=0;im[N-1-k]=0;}
+  fft(re,im,true);for(let k=q;k<N-q;k++){re[k]=0;im[k]=0;}fft(re,im);
+  const lev=db(f.e);
+  edges.forEach(([a,b],i)=>{let s=0;for(let k=a;k<b;k++)s+=re[k];acc[i]+=s/(b-a)-lev;});
+ }
+ const v=Array.from(acc,x=>x/frames.length),i0=BANDS.findIndex(f=>f>=100),i1=BANDS.findIndex(f=>f>5000);
+ let m=0;for(let i=i0;i<i1;i++)m+=v[i];m/=i1-i0;return v.map(x=>x-m);
+}
+
+// ---------- compatibilidad: huella anterior usada por instrument-fit.js ----------
+const LN=2048,Lhalf=LN/2;
+const lWindow=Float64Array.from({length:LN},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(LN-1)));
+const lReverse=Uint16Array.from({length:LN},(_,i)=>parseInt(i.toString(2).padStart(11,'0').split('').reverse().join(''),2));
+const lcos=Float64Array.from({length:Lhalf},(_,i)=>Math.cos(-2*Math.PI*i/LN)),lsin=Float64Array.from({length:Lhalf},(_,i)=>Math.sin(-2*Math.PI*i/LN));
+function lquantile(values,p){const s=[...values].sort((a,b)=>a-b),i=(s.length-1)*p,j=Math.floor(i);return s[j]+(s[Math.ceil(i)]-s[j])*(i-j);}
+function lframe(x,offset,edges){
+ const re=new Float64Array(LN),im=new Float64Array(LN);
  let energy=0,peak=0;
- for(let i=0;i<N;i++){let v=x[offset+i];energy+=v*v;peak=Math.max(peak,Math.abs(v));re[reverse[i]]=v*windowHann[i];}
- for(let size=2;size<=N;size*=2){const m=size/2,step=N/size;
-  for(let i=0;i<N;i+=size)for(let j=0;j<m;j++){
-   const a=i+j,b=a+m,k=j*step,r=re[b]*cos[k]-im[b]*sin[k],z=re[b]*sin[k]+im[b]*cos[k];
+ for(let i=0;i<LN;i++){let v=x[offset+i];energy+=v*v;peak=Math.max(peak,Math.abs(v));re[lReverse[i]]=v*lWindow[i];}
+ for(let size=2;size<=LN;size*=2){const m=size/2,step=LN/size;
+  for(let i=0;i<LN;i+=size)for(let j=0;j<m;j++){
+   const a=i+j,b=a+m,k=j*step,r=re[b]*lcos[k]-im[b]*lsin[k],z=re[b]*lsin[k]+im[b]*lcos[k];
    re[b]=re[a]-r;im[b]=im[a]-z;re[a]+=r;im[a]+=z;
   }
  }
  let bands=[],sum=0;
  for(let i=1;i<edges.length;i++){let e=0;for(let j=edges[i-1];j<edges[i];j++)e+=re[j]**2+im[j]**2;bands.push(e);sum+=e;}
- return {power:energy/N,crest:20*Math.log10(Math.max(1e-10,peak/Math.sqrt(Math.max(energy/N,1e-30)))),shape:bands.map(v=>Math.max(-65,10*Math.log10(Math.max(1e-12,v/Math.max(sum,1e-30)))))};
+ return {power:energy/LN,crest:20*Math.log10(Math.max(1e-10,peak/Math.sqrt(Math.max(energy/LN,1e-30)))),shape:bands.map(v=>Math.max(-65,10*Math.log10(Math.max(1e-12,v/Math.max(sum,1e-30)))))};
 }
 export function fingerprint(x,bands){
- const edges=bands.map(f=>Math.ceil(f*N/48000)),frames=[];
- for(let at=0;at+N<=x.length;at+=1024)frames.push(frame(x,at,edges));
+ const edges=bands.map(f=>Math.ceil(f*LN/48000)),frames=[];
+ for(let at=0;at+LN<=x.length;at+=1024)frames.push(lframe(x,at,edges));
  const peak=Math.max(...frames.map(f=>f.power));
  const active=frames.filter(f=>f.power>Math.max(1e-12,peak*.001));
  if(active.length<5)return null;
  const energy=active.map(f=>10*Math.log10(f.power));
- return [...bands.slice(1).map((_,j)=>quantile(active.map(f=>f.shape[j]),.5)),quantile(active.map(f=>f.crest),.5),quantile(energy,.85)-quantile(energy,.15)];
-}
-const weights=[.38,.62,.8,1,1,1,1,1.2,1.2,1,.68,.3,.85,.35];
-function distance(a,b,crestWeight=1){let s=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);s+=weights[i]*d*(i===12?crestWeight:1);}return s/weights.reduce((p,v)=>p+v,0);}
-export function analyzePassages(x,bands,edition){
- const windows=Math.max(1,Math.min(16,Math.floor(x.length/48000))),target=[];
- for(let j=0;j<windows;j++){const start=Math.round(j/Math.max(1,windows-1)*Math.max(0,x.length-48000));const f=fingerprint(x.subarray(start,start+48000),bands);if(f)target.push(f);}
- return {target,narrow:edition==='bass'&&narrowBassRegister(x)};
-}
-export function rank(x,bank,edition,allowed){
- const {target,narrow}=analyzePassages(x,bank.bands,edition);
- return rankFingerprints(target,bank,edition,allowed,narrow);
-}
-export function rankFingerprints(target,bank,edition,allowed,narrow=false){
- if(!target.length)throw Error('El fragmento no tiene suficiente seÃ±al. Selecciona una parte donde suene el instrumento.');
- const candidates=bank.rows.filter(([ed,id])=>ed===edition&&id!==1&&id!==2&&allowed.includes(id)).map(([,id,setting,refs])=>{
-  function compare(crestWeight, windows=target){
-   const baseScores=[],expandedScores=[];
-   const baseCount=bank.baseReferenceCount?.[edition]??refs.length;
-   for(const f of windows){
-    const distances=refs.map(v=>distance(f,v,crestWeight));
-    const nearestPair=values=>{
-     values.sort((a,b)=>a-b);
-     return .8*values[0]+.2*values[1];
-    };
-    baseScores.push(nearestPair(distances.slice(0,baseCount)));
-    if(refs.length>baseCount)expandedScores.push(nearestPair(distances));
-   }
-   const summary=values=>quantile(values,.5)*.8+quantile(values,.85)*.2;
-   const baseScore=summary(baseScores);
-   return expandedScores.length ? .75*baseScore+.25*summary(expandedScores) : baseScore;
-  }
-  const crestWeight=edition==='bass'?3:1;
-  const normalization=edition==='bass'?weights.reduce((sum,w)=>sum+w,0)/(weights.reduce((sum,w)=>sum+w,0)+2*weights[12]):1;
-  const score=compare(crestWeight)*normalization;
-  const halves=edition!=='electric'&&target.length>=4?[0,1].map(parity=>compare(crestWeight,target.filter((_,i)=>i%2===parity))*normalization):[];
-  return {id,setting,score,halves,recipeScore:edition==="electric"?compare(4):score};
- }).sort((a,b)=>a.score-b.score);
- const out=[];
- for(const candidate of candidates){
-  if(out.some(v=>v.id===candidate.id))continue;
-  const closeGains=candidates.filter(v=>v.id===candidate.id&&v.score<=candidate.score+.45)
-   .map(v=>bank.settings[v.setting][0]);
-  const recipes=candidates.filter(v=>v.id===candidate.id);
-  recipes.sort((a,b)=>a.recipeScore-b.recipeScore);
-  const bestRecipe=recipes[0];
-  closeGains.push(bank.settings[bestRecipe.setting][0]);
-  out.push({...candidate,setting:bestRecipe.setting,auditionSettings:recipes.slice(0,3).map(v=>v.setting),nearbyGains:[Math.min(...closeGains),Math.max(...closeGains)]});
-  if(out.length===3)break;
- }
- if(out.length && edition!=='electric'){
-  const first=out[0], runnerUp=out[1];
-  const margin=runnerUp?runnerUp.score-first.score:0;
-  const reasons=[];
-  if(target.length<4)reasons.push('Hay menos de cuatro ventanas con señal útil.');
-  if(first.score>(edition==='bass'?2.5:5))reasons.push('La toma queda lejos del banco medido.');
-  if(!runnerUp || margin<.45)reasons.push('Varios modelos tienen una respuesta parecida.');
-  if(first.halves.length && [0,1].some(i=>candidates.reduce((a,b)=>a.halves[i]<b.halves[i]?a:b).id!==first.id)){
-   reasons.push('Los pasajes del fragmento favorecen modelos distintos.');
-  }
-  if(narrow)reasons.push('La toma contiene muy poca variedad de notas de bajo.');
-  first.identification={uncertain:reasons.length>0,reasons,margin};
- }
- return out;
-}
-
-// For a sustained bass note, the instrument and the amp cannot be separated reliably.
-// Short decimated frames and normalized autocorrelation estimate register without
-// assuming the note name or a particular bass model.
-function narrowBassRegister(samples){
- const down=8, size=600, pitches=[];
- for(let start=0;start+(size+172)*down<=samples.length;start+=12000){
-  const frame=new Float64Array(size+172);
-  for(let i=0;i<frame.length;i++){
-   for(let j=0;j<down;j++)frame[i]+=samples[start+down*i+j]/down;
-  }
-  const correlations=[];
-  for(let lag=12;lag<=171;lag++){
-   let cross=0,left=0,right=0;
-   for(let i=0;i<size;i++){const a=frame[i],b=frame[i+lag];cross+=a*b;left+=a*a;right+=b*b;}
-   correlations[lag]=cross/Math.sqrt(Math.max(1e-18,left*right));
-  }
-  const peaks=[];
-  for(let lag=13;lag<171;lag++)if(correlations[lag]>=.8 && correlations[lag]>=correlations[lag-1] && correlations[lag]>correlations[lag+1])peaks.push(lag);
-  if(peaks.length){
-   const best=Math.max(...peaks.map(lag=>correlations[lag]));
-   const lag=peaks.find(lag=>correlations[lag]>=best-.06);
-   pitches.push(12*Math.log2(6000/lag));
-  }
- }
- return pitches.length>=4 && quantile(pitches,.85)-quantile(pitches,.15)<2;
+ return [...bands.slice(1).map((_,j)=>lquantile(active.map(f=>f.shape[j]),.5)),lquantile(active.map(f=>f.crest),.5),lquantile(energy,.85)-lquantile(energy,.15)];
 }

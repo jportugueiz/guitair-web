@@ -1,5 +1,5 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-15';
-import {mountToneFinder} from './tone-finder.js';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-16';
+import {mountToneFinder} from './tone-finder.js?v=tone-2';
 import {layouts,assets} from './amp-editor-layouts.js';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
@@ -366,14 +366,24 @@ dialog.addEventListener('benzai-instrument-selected',e=>{
  guitars.textContent=instrumentButton.textContent=(edition==='bass'?'Bajos':'Guitarras')+' · '+e.detail.label;
  if(dialog.open)inputInstrument.openPanel();
 });
-const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPlayback,playDemo:play,apply:async(id,recipe,name)=>{
+const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,names:Object.fromEntries(ids.map((id,i)=>[id,names[i]])),stopDemo:stopPlayback,playDemo:play,
+ // Instantánea completa para que PROBAR sea reversible (parámetros + micrófono virtual del editor).
+ getParams:()=>({...store.params,__mic:{...mic}}),
+ restore:async values=>{
+  const {__mic,...rest}=values;
+  const params=Object.fromEntries(Object.entries(rest).filter(([key])=>catalog.specs[key]));
+  apply(params,'Buscar sonido · volver al sonido original');
+  if(__mic){mic={...__mic};updateMic();}
+  await model(params.amp_type,false);
+ },
+ apply:async(id,recipe,name,{probe=false}={})=>{
  const params=Object.fromEntries(Object.entries(recipe).filter(([key])=>catalog.specs[key]));
  // Reset optional amp circuit switches to the same defaults used for the reference render.
  for(const key of Object.keys(catalog.specs)){
   if(/^(orange_|amp_eq3_|svt_|b15_|marshall_|vox_|aguilar_|roland_|fishman_)/.test(key))params[key]=catalog.specs[key].default;
  }
- apply(params,'Buscar sonido · '+name);
- mic={...micDefaults};updateMic();await model(id,false);q('.ae-preset').value=(name+' · '+currentName()).slice(0,78);
+ apply(params,(probe?'Probar sonido · ':'Buscar sonido · ')+name);
+ mic={...micDefaults};updateMic();await model(id,false);if(!probe)q('.ae-preset').value=(name+' · '+currentName()).slice(0,78);
 }});
 opener.onclick=protect(async()=>{ampChoices.open=true;await open();});window.addEventListener('resize',()=>{if(dialog.open)dimension();});
 window.addEventListener('benzai-open-amplifier',e=>protect(()=>open(e.detail.id))());
