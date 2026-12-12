@@ -1,6 +1,6 @@
 import { ENGINEERING_LESSONS, ENGINEERING_SOURCES, SCHOOL_VERSION, retrieveEngineeringKnowledge } from './vendor/ainstein/ainstein_escuela.js';
 import { loadPedalLibrary } from './ainstein-library.js?v=tone-2';
-import { RuleAssistant } from './state.js?v=web-studio-18';
+import { RuleAssistant } from './state.js?v=web-studio-19';
 
 const school = 'Ingeniería de audio';
 const prefix = 'ainstein Escuela/';

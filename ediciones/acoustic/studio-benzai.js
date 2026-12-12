@@ -2,10 +2,10 @@
 // ley de fader y curva exacta de la EQ (portadas de ui/src/console/faderlaw.ts y eqcurve.ts, commit ea3e0d5).
 const here = p => new URL(p, import.meta.url).href;
 let modP = null;
-export function benzaiModule() { return modP ??= fetch(here('./benzai-dsp.wasm?v=studio-pro-2')).then(r => { if (!r.ok) throw new Error('Falta benzai-dsp.wasm'); return r.arrayBuffer(); }).then(b => WebAssembly.compile(b)); }
+export function benzaiModule() { return modP ??= fetch(here('./benzai-dsp.wasm?v=studio-pro-3')).then(r => { if (!r.ok) throw new Error('Falta benzai-dsp.wasm'); return r.arrayBuffer(); }).then(b => WebAssembly.compile(b)); }
 const loaded = new WeakMap();
 export async function loadBenzai(ctx) {
-  if (!loaded.has(ctx)) loaded.set(ctx, Promise.all([benzaiModule(), ctx.audioWorklet.addModule(here('./studio-dsp.js?v=studio-pro-2'))]).then(([m]) => (ctx.__bz = m)));
+  if (!loaded.has(ctx)) loaded.set(ctx, Promise.all([benzaiModule(), ctx.audioWorklet.addModule(here('./studio-dsp.js?v=studio-pro-3'))]).then(([m]) => (ctx.__bz = m)));
   return loaded.get(ctx);
 }
 export const benzaiReady = ctx => !!ctx.__bz;

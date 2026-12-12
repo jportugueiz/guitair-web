@@ -1,6 +1,6 @@
 // Automatización: carriles por pista con puntos y curvas (volumen, pan, mute, envíos, EQ, umbral del compresor y
 // parámetros de los plugins). La misma evaluación sirve para la reproducción, la exportación y el dibujo.
-import { dbToPos, posToDb, formatDb } from './studio-benzai.js?v=studio-pro-2';
+import { dbToPos, posToDb, formatDb } from './studio-benzai.js?v=studio-pro-3';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Lista de destinos automatizables de una pista. catalog: CATALOG de plugins; buses: lista de buses de envío.

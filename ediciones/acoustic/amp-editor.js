@@ -1,4 +1,4 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-16';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-17';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';

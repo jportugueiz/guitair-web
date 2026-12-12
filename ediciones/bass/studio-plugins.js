@@ -18,7 +18,7 @@ async function guitairSpecs() {
   return specsPromise;
 }
 async function guitairDsp(ctx, params) {
-  wasmModule ??= fetch(here('./pedal-dsp-201.wasm')).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b));
+  wasmModule ??= fetch(here('./pedal-dsp-201b.wasm')).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b));
   if (!ctx.__guitairWorklet) ctx.__guitairWorklet = ctx.audioWorklet.addModule(here('./worklet-201.js'));
   const [module] = await Promise.all([wasmModule, ctx.__guitairWorklet]);
   const node = new AudioWorkletNode(ctx, 'pedalera-dsp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit', processorOptions: { module, channel: 0, params, loopSeconds: 1 } });
