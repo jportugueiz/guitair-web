@@ -147,7 +147,7 @@ export function flacOf(buf, bits = 24, tags = {}) {
 // ---------- MP3 (lamejs, LGPL, en un worker) ----------
 export function mp3Of(buf, kbps = 320, onProgress) {
   return new Promise((ok, bad) => {
-    const wk = new Worker(new URL('./studio-mp3-worker.js?v=studio-pro-1', import.meta.url));
+    const wk = new Worker(new URL('./studio-mp3-worker.js?v=studio-pro-2', import.meta.url));
     const toI16 = d => { const o = new Int16Array(d.length); for (let i = 0; i < d.length; i++) { const s = clamp(d[i] + (Math.random() - Math.random()) / 32768, -1, 1); o[i] = s < 0 ? s * 32768 : s * 32767; } return o; };
     const L = toI16(buf.getChannelData(0)), R = buf.numberOfChannels > 1 ? toI16(buf.getChannelData(1)) : null;
     wk.onmessage = e => { if (e.data.progress != null) onProgress?.(e.data.progress); else if (e.data.error) { wk.terminate(); bad(new Error(e.data.error)); } else { wk.terminate(); ok(new Blob(e.data.chunks, { type: 'audio/mpeg' })); } };

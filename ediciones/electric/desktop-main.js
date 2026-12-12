@@ -2,23 +2,23 @@ import {createLedEQ} from './led-eq.js';
 import {mountMaster31} from './master-geq31.js';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
-import { StateStore, loadCatalog } from './state.js?v=web-studio-14';
+import { StateStore, loadCatalog } from './state.js?v=web-studio-15';
 import { PedalAudio } from './desktop-audio.js?v=mic-2';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
-import { mountPluginLab } from './plugin-lab.js?v=web-studio-14';
+import { mountPluginLab } from './plugin-lab.js?v=web-studio-15';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
 import {decoratePedal,mountLiveWorkspace} from './live-workspace.js';
-import { AInsteinPedalera } from './ainstein.js?v=web-studio-14';
+import { AInsteinPedalera } from './ainstein.js?v=web-studio-15';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
 import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=web-studio-14';
+import { mountStudio } from './studio-panel.js?v=web-studio-15';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -41,8 +41,10 @@ const EFFECTS = [
   {name:'Compresor',short:'Compresor',subtitle:'DINÁMICA NATURAL',enable:'comp_enabled',color:'#b4a2d6',graph:'M0 31 36 14 90 5 M36 14V32',summary:p=>`${p.comp_ratio}:1 · ${p.comp_threshold_db} dB`},
   {name:'Modulación',short:'Modulación',subtitle:'MOVIMIENTO SUTIL',enable:'mod_enabled',color:'#82b9ad',graph:'M0 19C8 2 15 2 23 19S38 36 46 19 61 2 69 19 83 35 90 19',summary:p=>`${['Chorus','Flanger','Phaser','Tremolo'][p.mod_type]} · ${percent(p.mod_mix)}`},
   {name:'Smart Delay',short:'Smart Delay',subtitle:'ESPACIO Y RITMO',enable:'delay_enabled',color:'#d0ac71',graph:'M4 30V5m15 25V12m15 18V17m15 13V21m15 9V24m15 6V27',summary:p=>`${Math.round(p.delay_sync?60000*p.delay_beats/p.bpm:p.delay_ms)} ms · ${percent(p.delay_mix)}`},
-  {name:'Reverb',short:'Reverb',subtitle:'PROFUNDIDAD Y AIRE',enable:'reverb_enabled',color:'#a2a7d4',graph:'M0 28C5 4 7 2 11 28 16 8 18 8 22 28 27 12 29 14 33 28 38 17 40 18 44 28 49 20 51 21 55 28 60 23 62 24 66 28 71 25 73 26 78 28L90 28',summary:p=>`${['Classic','Room','Hall','Plate'][p.reverb_type]} · ${percent(p.reverb_mix)}`}
+  {name:'Reverb',short:'Reverb',subtitle:'PROFUNDIDAD Y AIRE',enable:'reverb_enabled',color:'#a2a7d4',graph:'M0 28C5 4 7 2 11 28 16 8 18 8 22 28 27 12 29 14 33 28 38 17 40 18 44 28 49 20 51 21 55 28 60 23 62 24 66 28 71 25 73 26 78 28L90 28',summary:p=>`${REVERB_TYPES[p.reverb_type]??'Classic'}${p.fx_routing?' ∥':''} · ${percent(p.reverb_mix)}`}
 ];
+const REVERB_TYPES = ['Classic','Room','Hall','Plate','Hall 480','Spring','Bloom'];
+const DELAY_COLORS = ['Digital','Tape','Radio','Space Echo','BBD · Memory','Reverse'];
 const QUICK_CONTROLS = [
   [['low_db','GRAVES'],['mid_db','MEDIOS'],['high_db','AGUDOS']],
   [['comp_threshold_db','UMBRAL'],['comp_ratio','RATIO'],['comp_makeup_db','SALIDA']],
@@ -58,8 +60,9 @@ const SELECT_OPTIONS = {
   amp_type:['Clean','Crunch','Lead'].map((label,value)=>[value,label]),
   cab_type:['1×12 abierta','2×12','4×12 cerrada'].map((label,value)=>[value,label]),
   mod_type:['Chorus','Flanger','Phaser','Tremolo'].map((label,value)=>[value,label]),
-  reverb_type:['Classic','Room','Hall','Plate'].map((label,value)=>[value,label]),
-  delay_color:['Digital','Tape','Radio'].map((label,value)=>[value,label]),
+  reverb_type:REVERB_TYPES.map((label,value)=>[value,label]),
+  delay_color:DELAY_COLORS.map((label,value)=>[value,label]),
+  fx_routing:[[0,'En serie · según el orden de la cadena'],[1,'En paralelo · delay ∥ reverb']],
   delay_sync:[[0,'Milisegundos (ms)'],[1,'Figuras · sincronizar con BPM']],
   delay_beats:NOTE_VALUES.flatMap(([value,label])=>[[value,label],[value*1.5,`${label} · puntillo`],[value*2/3,`${label} · tresillo`]]),
   metro_division:[[1,'Negras · 1 clic por pulso'],[2,'Corcheas · 2 clics por pulso'],[3,'Tresillos · 3 clics por pulso'],[4,'Semicorcheas · 4 clics por pulso']]
@@ -76,8 +79,8 @@ const GROUPS = {
   'Ecualizador':['eq_enabled','hp_hz','lp_hz','low_db','low_hz','mid_db','mid_hz','mid_q','high_db','high_hz','notch_hz','notch_q','notch_db'],
   'Compresor':['comp_enabled','comp_rms','comp_threshold_db','comp_ratio','comp_attack_ms','comp_release_ms','comp_knee_db','comp_makeup_db'],
   'Modulación':['mod_enabled','mod_type','mod_mix','mod_rate_hz','mod_depth_ms','mod_feedback'],
-  'Smart Delay':['delay_enabled','delay_sync','bpm','delay_beats','delay_ms','delay_ping_pong','delay_mix','delay_feedback','delay_color','delay_drive','delay_hp_hz','delay_lp_hz'],
-  'Reverb':['reverb_enabled','reverb_fdn_enabled','reverb_type','reverb_mix','reverb_decay','reverb_damping','reverb_predelay_ms','reverb_hp_hz','reverb_lp_hz'],
+  'Smart Delay':['delay_enabled','delay_sync','bpm','delay_beats','delay_ms','delay_ping_pong','delay_mix','delay_feedback','delay_color','delay_drive','delay_mod','delay_hp_hz','delay_lp_hz'],
+  'Reverb':['reverb_enabled','reverb_fdn_enabled','reverb_type','reverb_mix','reverb_decay','reverb_damping','reverb_predelay_ms','reverb_shimmer','reverb_hp_hz','reverb_lp_hz','fx_routing'],
   'Metrónomo':['metro_enabled','metro_beats','metro_division','metro_level_db','metro_tone_hz','metro_accent'],
   'SOLO':['solo_boost_db','solo_presence_db','solo_delay_mix'],
   'Looper':['loop_quantize','loop_beats','loop_level','loop_feedback'],

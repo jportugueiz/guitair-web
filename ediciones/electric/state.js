@@ -195,11 +195,13 @@ function validatePresets(value, specs) {
 }
 
 function migrateLegacy(document, defaults, specs) {
-  if(isObject(document)&&[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].includes(document.schema_version)&&['pedalera-state','pedalera-presets'].includes(document.kind))return migrateLegacy({...clone(document),schema_version:2},defaults,specs);
+  if(isObject(document)&&[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(document.schema_version)&&['pedalera-state','pedalera-presets'].includes(document.kind))return migrateLegacy({...clone(document),schema_version:2},defaults,specs);
   if(isObject(document)&&document.schema_version===2&&['pedalera-state','pedalera-presets'].includes(document.kind)){
     const masterKeys=Object.keys(specs).filter(k=>k.startsWith('master_eq31_'));
-    const v17Specs=Object.fromEntries(Object.entries(specs).filter(([key])=>key!=='instrument_source'));
-    const v16Specs=Object.fromEntries(Object.entries(specs).filter(([key])=>!key.startsWith('instrument_')));
+    const STUDIO_FX_KEYS=['fx_routing','reverb_shimmer','delay_mod'];
+    const v18Specs=Object.fromEntries(Object.entries(specs).filter(([key])=>!STUDIO_FX_KEYS.includes(key)));
+    const v17Specs=Object.fromEntries(Object.entries(v18Specs).filter(([key])=>key!=='instrument_source'));
+    const v16Specs=Object.fromEntries(Object.entries(v18Specs).filter(([key])=>!key.startsWith('instrument_')));
     const v15Specs=Object.fromEntries(Object.entries(v16Specs).filter(([key])=>!['b15_interstage_enabled','b15_volume','b15_ultra_hi','b15_ultra_lo'].includes(key)));
     const v14Specs=Object.fromEntries(Object.entries(v15Specs).filter(([key])=>!['roland_space','fishman_phase'].includes(key)));
     const v13Specs=Object.fromEntries(Object.entries(v14Specs).filter(([key])=>key!=='amp_input_pad'));
@@ -221,6 +223,7 @@ function migrateLegacy(document, defaults, specs) {
       if(!isObject(value))return value;
       const count=Object.keys(value).length, targetCount=Object.keys(specs).length;
       if(count===targetCount)return value;
+      if(count===189&&targetCount>=192)return {...clone(defaults),...validateParams(value,v18Specs)};
       if(count===188&&targetCount>=189)return {...clone(defaults),...validateParams(value,v17Specs)};
       if(count===179&&targetCount>=188)return {...clone(defaults),...validateParams(value,v16Specs)};
       if(count===175&&targetCount>=179)return {...clone(defaults),...validateParams(value,v15Specs)};
@@ -269,7 +272,7 @@ export async function loadCatalog(url = './parameters.json') {
 export class StateStore {
   constructor(catalog, options = {}) {
     exactKeys(catalog, ['schema_version', 'specs', 'defaults', 'factory', 'hierarchy'], 'catálogo');
-    if (catalog.schema_version !== 2 || !isObject(catalog.specs) || ![97,116,148,149,155,157,161,164,170,171,172,173,175,179,188,189].includes(Object.keys(catalog.specs).length))
+    if (catalog.schema_version !== 2 || !isObject(catalog.specs) || ![97,116,148,149,155,157,161,164,170,171,172,173,175,179,188,189,192].includes(Object.keys(catalog.specs).length))
       throw new ValidationError('Catálogo de controles incompatible.');
     this.specs = clone(catalog.specs);
     this._factoryNames = new Map(catalog.factory.filter(p=>p.origin==='factory').map(p=>[p.id,p.name]));
