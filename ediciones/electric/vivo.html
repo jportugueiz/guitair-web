@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es" data-edition="electric">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06070A">
+<title>GuitAIr · Modo Vivo</title>
+<link rel="icon" type="image/svg+xml" href="./assets/benzai/guitair-icon.svg">
+<link rel="stylesheet" href="./vivo.css?v=vivo-1">
+</head>
+<body>
+<div class="vv" id="vivo">
+  <header class="vv-head card">
+    <div class="brand"><b>GuitAIr</b><i>VIVO</i></div>
+    <div class="sep"></div>
+    <div class="song"><span class="num" id="song-num">01 / 01</span><h1 id="song-title">—</h1><span class="chip bpm" id="song-bpm">— BPM</span><span class="chip" id="song-tuning">Afinación estándar</span></div>
+    <div class="stats"><span>LAT <b id="st-lat">—</b></span><span>IA <b id="st-cpu">—</b></span><span id="st-rate">— kHz</span></div>
+    <button class="hbtn" id="btn-settings" type="button">AJUSTES</button>
+    <button class="hbtn" id="btn-map" type="button">MAPA</button>
+    <button class="hbtn" id="btn-lock" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Desbloqueado</span></button>
+  </header>
+
+  <section class="vv-track card" aria-label="Posición en la canción">
+    <div class="where"><div class="sec" id="pos-sec">—<small id="pos-bar"></small></div><div class="next" id="pos-next" aria-live="polite"></div></div>
+    <div class="conf" id="conf" data-s="dudando" role="status">ESPERANDO</div>
+    <button class="big undo" id="btn-undo" type="button" title="Deshace el último cambio y fija la escena hasta la próxima sección">ANULAR</button>
+    <button class="big solo" id="btn-solo" type="button" aria-pressed="false" title="Sale del mapa (congela posición y escena). Tócalo de nuevo para volver justo donde estabas">SOLO LIBRE</button>
+  </section>
+
+  <main class="vv-main">
+    <div class="vv-left">
+      <section class="reader card" aria-label="Lectura guiada de la partitura">
+        <div class="tools"><button id="btn-mode" type="button" aria-pressed="false">SOLO ACORDES</button></div>
+        <div class="reader-host" id="reader"></div>
+        <div class="reader-msg" id="msg" role="alert"><div class="msg-main"><span id="msg-title"></span><span class="msg-sub" id="msg-sub"></span></div><button id="msg-a" type="button" hidden></button><button id="msg-b" type="button" hidden></button></div>
+      </section>
+      <section class="scenes" id="scenes" aria-label="Escenas de la canción"></section>
+    </div>
+    <aside class="aside">
+      <div class="card tuner"><div class="row lbl"><span>AFINADOR</span><span id="tu-ref">440 Hz</span></div><div class="note off" id="tu-note"><b>—</b><span id="tu-cents"></span></div><div class="ticks" id="tu-ticks" aria-hidden="true"></div></div>
+      <button class="tap" id="btn-tap" type="button"><span class="lbl" style="color:var(--cyan)">TAP TEMPO</span><span class="v" id="tap-v">—</span><span class="s" id="tap-s">AInstein sigue tu tempo</span></button>
+      <div class="card sections"><span class="lbl">SECCIONES · TOCA PARA SALTAR</span><div class="list" id="sec-list"></div></div>
+      <div class="card nextsong"><span class="lbl">SIGUIENTE</span><b id="next-title">—</b><span id="next-info"></span></div>
+    </aside>
+  </main>
+
+  <section class="vv-chain card" aria-label="Cadena de señal" id="chain"><span class="lbl" style="margin-right:6px">SEÑAL</span></section>
+
+  <footer class="vv-foot">
+    <button id="btn-prev" type="button">‹ Canción anterior</button>
+    <button id="btn-clean" class="clean" type="button" aria-pressed="false">TODO LIMPIO</button>
+    <button id="btn-next" type="button">Siguiente canción ›</button>
+    <div class="card meter"><span class="lbl" id="out-db">SALIDA —</span><div class="bar"><i id="out-l"></i></div><div class="bar"><i id="out-r"></i></div></div>
+  </footer>
+</div>
+
+<div class="overlay" id="start">
+  <div class="ov-card">
+    <h2>Modo Vivo</h2>
+    <p>AInstein escucha tu guitarra (DI), sabe por qué nota y compás vas y deja cada escena hecha <b>antes</b> de la primera nota de la sección. No hace falta ir a tempo: si paras, espera; si te sales del mapa, toca <b>SOLO LIBRE</b>.</p>
+    <p class="note">Usa la entrada directa de la guitarra. Con micrófono en un escenario con banda el seguimiento puede fallar.</p>
+    <div class="row"><button class="btn primary" id="btn-start" type="button">Iniciar audio</button><button class="btn cyan" id="btn-demo" type="button">Probar con la demo</button><button class="btn" id="btn-edit0" type="button">Preparar mapa</button><button class="btn" id="btn-settings0" type="button">Ajustes</button></div>
+    <p class="err" id="start-err" role="alert"></p>
+  </div>
+</div>
+
+<div class="overlay" id="settings" hidden>
+  <div class="ov-card" role="dialog" aria-labelledby="set-title">
+    <h2 id="set-title">Ajustes del vivo</h2>
+    <label class="switch"><input type="checkbox" id="set-warnings"><span><b>Avisos de error</b> <i class="beta">BETA</i><br><small>Si te equivocas de sección o de acorde, la pantalla te dice qué viene. Todavía detecta menos de la mitad de los errores y a veces avisa sin motivo: por eso viene apagado.</small></span></label>
+    <p class="note" id="set-bass-note" hidden>Bajo: el cambio automático de escenas solo se activa con la canción calibrada («GRABAR ENSAYO»). Sin calibrar, el seguimiento de graves no es fiable.</p>
+    <div class="row"><button class="btn primary" id="set-close" type="button">Listo</button></div>
+  </div>
+</div>
+<div class="ed" id="editor" hidden>
+  <header class="ed-head card"><h2>Mapa de la canción</h2>
+    <label class="btn" style="display:flex;align-items:center">Cargar partitura<input id="ed-file" type="file" accept=".musicxml,.xml,.mxl,.mid,.midi,.gp,.gp3,.gp4,.gp5,.gpx" hidden></label>
+    <button class="btn" id="ed-export" type="button">Exportar setlist</button>
+    <label class="btn" style="display:flex;align-items:center">Importar setlist<input id="ed-import" type="file" accept=".json" hidden></label>
+    <button class="btn primary" id="ed-close" type="button">Volver al vivo</button>
+  </header>
+  <div class="ed-body">
+    <div class="card ed-col songs"><h3>Setlist</h3><div id="ed-songs"></div><p class="note">MusicXML (.musicxml, .mxl) o MIDI. Guitar Pro: expórtalo a MusicXML (punto de extensión preparado).</p></div>
+    <div class="card ed-col"><h3 id="ed-title">Compases</h3><div class="form" style="flex-direction:row;gap:10px"><label style="flex:1">Título<input id="ed-name"></label><label>Parte<select id="ed-part"></select></label></div><div class="measures" id="ed-measures"></div></div>
+    <div class="card ed-col"><h3 id="ed-sel">Compás —</h3>
+      <div class="form" id="ed-form">
+        <button class="btn" id="ed-mark" type="button">Empieza una sección aquí</button>
+        <label>Nombre de la sección<input id="f-name"></label>
+        <label>Escena completa<select id="f-scene"></select></label>
+        <div class="checks">
+          <label><input type="checkbox" id="f-repeatable">Repetible</label><label><input type="checkbox" id="f-skippable">Puede omitirse</label>
+          <label><input type="checkbox" id="f-improvised">Improvisada</label><label><input type="checkbox" id="f-manual">Manual (propone)</label>
+          <label><input type="checkbox" id="f-neverAuto">Nunca automática</label>
+        </div>
+        <label>Rampa de cambio (ms)<input id="f-ramp" type="number" min="10" max="2000" step="10" placeholder="300"></label>
+        <h3>Cambios sueltos</h3><div class="events" id="f-events"></div>
+        <div class="evadd"><select id="f-ev"><option value="delay-on">Delay ON</option><option value="delay-off">Delay OFF</option><option value="reverb">Reverb (tipo y %)</option><option value="reverb-off">Reverb OFF</option><option value="mod-on">Modulación ON</option><option value="mod-off">Modulación OFF</option><option value="drive-on">Drive ON</option><option value="drive-off">Drive OFF</option><option value="amp">Ampli</option><option value="boost">Volumen ± dB</option></select>
+          <select id="f-ev2"></select><input id="f-ev3" type="number" placeholder="%" min="0" max="100"><button class="btn" id="f-evadd" type="button">Añadir</button></div>
+        <button class="btn" id="ed-unmark" type="button">Quitar esta sección</button>
+        <p class="note" id="ed-cal-note">Calibración: toca la canción una vez en el vivo con «Grabar ensayo» y AInstein aprende tu sonido.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./vivo-app.js?v=vivo-1"></script>
+</body>
+</html>

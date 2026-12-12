@@ -75,8 +75,8 @@ export class PedalAudio {
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
       const [response] = await Promise.all([
-        fetch(new URL('./pedal-dsp-201b.wasm?v=amp-sw-1', import.meta.url)),
-        context.audioWorklet.addModule(new URL('./worklet-201.js?v=0.3.0', import.meta.url)),
+        fetch(new URL('./pedal-dsp-201bv.wasm?v=vivo-3', import.meta.url)),
+        context.audioWorklet.addModule(new URL('./worklet-201v.js?v=vivo-3', import.meta.url)),
       ]);
       if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');
       const module = await WebAssembly.compile(await response.arrayBuffer());
