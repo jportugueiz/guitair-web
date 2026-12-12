@@ -2,23 +2,23 @@ import {createLedEQ} from './led-eq.js';
 import {mountMaster31} from './master-geq31.js';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
-import { StateStore, loadCatalog } from './state.js?v=web-studio-17';
-import { PedalAudio } from './desktop-audio.js?v=mic-2';
+import { StateStore, loadCatalog } from './state.js?v=web-studio-18';
+import { PedalAudio } from './desktop-audio.js?v=mic-2-amp-sw-1';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
-import { mountPluginLab } from './plugin-lab.js?v=web-studio-17';
+import { mountPluginLab } from './plugin-lab.js?v=web-studio-18';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
 import {decoratePedal,mountLiveWorkspace} from './live-workspace.js';
-import { AInsteinPedalera } from './ainstein.js?v=web-studio-17';
+import { AInsteinPedalera } from './ainstein.js?v=web-studio-18';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
 import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=web-studio-17';
+import { mountStudio } from './studio-panel.js?v=web-studio-18';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -65,13 +65,15 @@ const SELECT_OPTIONS = {
   fx_routing:[[0,'En serie · según el orden de la cadena'],[1,'En paralelo · delay ∥ reverb']],
   delay_sync:[[0,'Milisegundos (ms)'],[1,'Figuras · sincronizar con BPM']],
   delay_beats:NOTE_VALUES.flatMap(([value,label])=>[[value,label],[value*1.5,`${label} · puntillo`],[value*2/3,`${label} · tresillo`]]),
+  twin_channel:[[0,'Normal'],[1,'Vibrato · reverb y vibrato']],
+  bassman_channel:[[0,'Ajuste anterior'],[1,'Normal'],[2,'Bright'],[3,'Puenteados · Normal + Bright']],
   metro_division:[[1,'Negras · 1 clic por pulso'],[2,'Corcheas · 2 clics por pulso'],[3,'Tresillos · 3 clics por pulso'],[4,'Semicorcheas · 4 clics por pulso']]
 };
 const GROUPS = {
   'Drive':['saturation_enabled','saturation_type','saturation_drive','saturation_tone','saturation_level_db'],
   'Wah':['wah_enabled','wah_auto','wah_position','wah_depth','wah_mix'],
   'Pitch / octavador':['pitch_enabled','pitch_semitones','pitch_mix'],
-  'Amplificador':['amp_enabled','amp_type','amp_gain','amp_tone','amp_level_db','reference_cab_enabled','svt_controls_enabled','svt_bass','svt_mid','svt_treble','svt_mid_frequency','svt_ultra_hi','orange_fac_enabled','orange_fac_position','orange_controls_enabled','orange_bass','orange_treble','orange_volume','b15_controls_enabled','b15_bass','b15_treble','b15_interstage_enabled','b15_volume','b15_ultra_hi','b15_ultra_lo','amp_eq3_enabled','amp_eq3_bass','amp_eq3_mid','amp_eq3_treble','aguilar_deep','aguilar_bright','vox_tremolo','marshall_channel','amp_input_pad','roland_space','fishman_phase'],
+  'Amplificador':['amp_enabled','amp_type','amp_gain','amp_tone','amp_level_db','reference_cab_enabled','svt_controls_enabled','svt_bass','svt_mid','svt_treble','svt_mid_frequency','svt_ultra_hi','orange_fac_enabled','orange_fac_position','orange_controls_enabled','orange_bass','orange_treble','orange_volume','b15_controls_enabled','b15_bass','b15_treble','b15_interstage_enabled','b15_volume','b15_ultra_hi','b15_ultra_lo','amp_eq3_enabled','amp_eq3_bass','amp_eq3_mid','amp_eq3_treble','aguilar_deep','aguilar_bright','vox_tremolo','marshall_channel','amp_input_pad','roland_space','fishman_phase','twin_channel','twin_bright_normal','twin_bright_vibrato','twin_reverb','twin_speed','twin_intensity','bassman_channel','bassman_normal_volume','bassman_bright_volume'],
   'Cabina':['cab_enabled','cab_type','cab_mix'],
   'Afinador':['tuner_enabled','tuner_mute','tuner_reference_hz'],
   'Puerta de ruido':['gate_enabled','gate_threshold_db','gate_attack_ms','gate_hold_ms','gate_release_ms','gate_range_db'],

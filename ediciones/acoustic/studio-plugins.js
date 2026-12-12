@@ -18,8 +18,8 @@ async function guitairSpecs() {
   return specsPromise;
 }
 async function guitairDsp(ctx, params) {
-  wasmModule ??= fetch(here('./pedal-dsp-192.wasm')).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b));
-  if (!ctx.__guitairWorklet) ctx.__guitairWorklet = ctx.audioWorklet.addModule(here('./worklet-192.js'));
+  wasmModule ??= fetch(here('./pedal-dsp-201.wasm')).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b));
+  if (!ctx.__guitairWorklet) ctx.__guitairWorklet = ctx.audioWorklet.addModule(here('./worklet-201.js'));
   const [module] = await Promise.all([wasmModule, ctx.__guitairWorklet]);
   const node = new AudioWorkletNode(ctx, 'pedalera-dsp', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit', processorOptions: { module, channel: 0, params, loopSeconds: 1 } });
   await new Promise((ok, bad) => { const t = setTimeout(() => bad(new Error('El motor GuitAIr no respondió.')), 20000); node.port.onmessage = e => { if (e.data?.type === 'ready') { clearTimeout(t); ok(); } }; node.onprocessorerror = () => { clearTimeout(t); bad(new Error('Falló el motor GuitAIr.')); }; });

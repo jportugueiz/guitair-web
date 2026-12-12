@@ -93,3 +93,29 @@
  body.guitair-live .console-navigation { height:auto !important; flex-wrap:wrap; }
  .console-navigation .console-tabs { display:flex; flex-wrap:wrap; }
 }
+
+/* Interruptores y perillas propios del ampli */
+#amp-editor .ae-switches{margin:10px 0 0;padding:10px 12px;border:1px solid #2c3a41;border-radius:8px;background:#11181c}
+#amp-editor .ae-switches h3{margin:0 0 8px;font-size:13px;font-weight:700;color:#d8e6ec;letter-spacing:.02em}
+#amp-editor .ae-sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;align-items:start}
+#amp-editor .ae-sw-grid small{display:block;font-size:11.5px;line-height:1.35;color:#9fb3bc;margin-top:3px}
+#amp-editor .ae-sw-choice{grid-column:1/-1}
+#amp-editor .ae-sw-choice>span,#amp-editor .ae-sw-switch span,#amp-editor .ae-sw-knob span{font-size:12.5px;font-weight:700;color:#e3eef2}
+#amp-editor .ae-sw-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#amp-editor .ae-sw-options button{padding:4px 10px;border-radius:14px;border:1px solid #3a4a52;background:#1a2328;color:#d4e2e8;font-weight:600}
+#amp-editor .ae-sw-options button[aria-checked=true]{background:#e0b25a;border-color:#e0b25a;color:#151515}
+#amp-editor .ae-sw-switch{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;cursor:pointer}
+#amp-editor .ae-sw-switch input{appearance:none;width:34px;height:18px;border-radius:9px;background:#2b363c;position:relative;margin:0;cursor:pointer;transition:background .15s}
+#amp-editor .ae-sw-switch input::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cfd9de;transition:left .15s}
+#amp-editor .ae-sw-switch input:checked{background:#e0b25a}#amp-editor .ae-sw-switch input:checked::after{left:18px;background:#fff}
+#amp-editor .ae-sw-switch input:focus-visible{outline:2px solid #82eafa;outline-offset:2px}
+#amp-editor .ae-sw-switch small{grid-column:1/-1}
+#amp-editor .ae-sw-knob{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center}
+#amp-editor .ae-sw-knob small{grid-column:1/-1}
+#amp-editor .ae-mini-knob{--turn:-135deg;width:34px;height:34px;border-radius:50%;border:1px solid #475861;cursor:ns-resize;touch-action:none;
+ background:radial-gradient(circle at 35% 30%,#7d8c94,#2a3338 60%,#101417);position:relative;padding:0}
+#amp-editor .ae-mini-knob::after{content:'';position:absolute;left:calc(50% - 1.5px);top:3px;width:3px;height:11px;border-radius:2px;background:#f2f7f9;transform-origin:1.5px 14px;transform:rotate(var(--turn))}
+#amp-editor .ae-mini-knob:focus-visible{outline:2px solid #82eafa;outline-offset:2px}
+#amp-editor .ae-mini-knob.ae-turning{box-shadow:0 0 0 2px #e0b25a}
+#amp-editor .ae-sw-knob output{font-variant-numeric:tabular-nums;color:#e0b25a;font-weight:700;font-size:12.5px}
+#amp-editor .ae-sw-idle{opacity:.55}

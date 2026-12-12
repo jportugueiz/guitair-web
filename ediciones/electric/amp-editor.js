@@ -1,4 +1,5 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-17';
+import {mountInputInstrument} from './instrument-input.js?v=web-studio-18';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
 import {mountToneFinder} from './tone-finder.js?v=tone-3';
 import {layouts,assets} from './amp-editor-layouts.js';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
@@ -22,6 +23,8 @@ dialog.innerHTML=`<header><label>Amplificador <select class="ae-model"></select>
 <footer><label>Preset <input class="ae-preset" maxlength="80"></label><button class="ae-cancel">Cancelar</button><button class="ae-save">Guardar y cerrar</button></footer>`;
 document.body.append(dialog);
 const q=s=>dialog.querySelector(s),canvas=q('canvas'),ctx=canvas.getContext('2d'),stage=q('.ae-stage'),status=t=>q('.ae-status').textContent=t;
+// Interruptores y perillas propios del ampli (Bright, canal, reverb y vibrato del Twin; canales del Bassman).
+const switches=mountAmpSwitches(q('.ae-bay'),{store,catalog,status,apply:(changes,label)=>{apply(changes,label);schedulePreview();},onRelayout:()=>relayoutDials()});
 for(const [id,profile] of Object.entries(profiles))q('[data-m=model]').add(new Option(profile.name,id));
 const choices=catalog.specs.amp_type,edition=bridge.bootstrap.instrument.id;
 const sourceIds=choices.choice_ids||[0,1,2,...({electric:[26,27],bass:[28],acoustic:[29]}[edition])];
@@ -50,7 +53,9 @@ window.addEventListener('benzai-meters',e=>{lastNative=e.detail;nativeTick=perfo
 const map={gain:['Ganancia','amp_gain'],master:['Volumen','amp_level_db'],character:['Tono','amp_tone'],bass:['Graves','low_db','eq_enabled'],mid:['Medios','mid_db','eq_enabled'],treble:['Agudos','high_db','eq_enabled'],lowmid:['Medios graves · 250 Hz','eq8_250_db','eq8_enabled'],highmid:['Medios altos · 2 kHz','eq8_2000_db','eq8_enabled'],presence:['Presencia · 4 kHz','eq8_4000_db','eq8_enabled'],reverb:['Reverberación','reverb_mix','reverb_enabled'],fac:['FAC','orange_fac_position','orange_fac_enabled'],b15treble:['Agudos','b15_treble','b15_controls_enabled']};
 function param(role){
  let [label,key,on]=map[role];
- if(type===7 && ['bass','treble'].includes(role)){key='orange_'+role;on='orange_controls_enabled';}
+ const switched=role==='gain'?switchedGainKey(type,store.params):null;
+ if(switched){key=switched;on=null;label=catalog.specs[switched]?.label.replace(/^Bassman · /,'')||label;}
+ else if(type===7 && ['bass','treble'].includes(role)){key='orange_'+role;on='orange_controls_enabled';}
  else if(type===7 && role==='gain'){key='orange_volume';on='orange_controls_enabled';}
  else if(type===11 && role==='gain'){key='b15_volume';on='b15_interstage_enabled';}
  // These models bypass their linked tone macro when their individual EQ is active.
@@ -228,8 +233,9 @@ async function model(id,change=true){
  }
  const g=++imageGeneration;stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());
  if(assets[id]){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
- dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);schedulePreview();
+ dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);switches.show(id);schedulePreview();
 }
+function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);}
 function rowsGeneric(){return [[78,112,16,'gain'],[180,112,16,'character'],[282,112,16,'master']];}
 function drawMeter(x,y,w,h,value,color){
  ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,Math.min(3,h/3));ctx.clip();
@@ -380,7 +386,7 @@ const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,names:Object.fr
  const params=Object.fromEntries(Object.entries(recipe).filter(([key])=>catalog.specs[key]));
  // Reset optional amp circuit switches to the same defaults used for the reference render.
  for(const key of Object.keys(catalog.specs)){
-  if(/^(orange_|amp_eq3_|svt_|b15_|marshall_|vox_|aguilar_|roland_|fishman_)/.test(key))params[key]=catalog.specs[key].default;
+  if(/^(orange_|amp_eq3_|svt_|b15_|marshall_|vox_|aguilar_|roland_|fishman_|twin_|bassman_)/.test(key))params[key]=catalog.specs[key].default;
  }
  apply(params,(probe?'Probar sonido · ':'Buscar sonido · ')+name);
  mic={...micDefaults};updateMic();await model(id,false);if(!probe)q('.ae-preset').value=(name+' · '+currentName()).slice(0,78);
