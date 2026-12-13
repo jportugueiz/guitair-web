@@ -135,8 +135,14 @@ export function scanAmp(ref,A,G,edition,W,{gains=FINE,tones=tonesFor(A),cabs=cab
    const [low,mid,high]=fitEq(resid,w,W.lambda);
    const eq={...eqBase,low_db:low,mid_db:mid,high_db:high},ec=eqCurve(eq);
    const curve=lc.map((v,i)=>v+ec[i]),cand=withCurve(base,curve);
-   const sd=satTerm(ref,A,g,t,W);
-   const d=featureDistance(ref,cand,w,W)+W.eqCost*(Math.abs(low)+Math.abs(mid)+Math.abs(high))+(W.tonePrior??0)*Math.abs(t-.5)+sd;
+   // En una mezcla la cola de la sala también prolonga las notas.
+   // Si el ataque cae pronto, reducir el peso de la saturación estimada.
+   // Desfavorecer extremos ambiguos sin excluir ningún valor del mando.
+   const mixed=edition==='electric'&&W.satW&&A.sat&&Number.isFinite(ref.sat?.drop);
+   const fall=mixed?Math.max(0,Math.min(1,(ref.sat.drop-.65)/1.2)):0;
+   const sd=satTerm(ref,A,g,t,W)*(1-.5*fall);
+   const gainCost=mixed?(Math.max(0,g-6)/6)**2:0;
+   const d=featureDistance(ref,cand,w,W)+W.eqCost*(Math.abs(low)+Math.abs(mid)+Math.abs(high))+(W.tonePrior??0)*Math.abs(t-.5)+sd+gainCost;
    if(!best||d<best.d)best={a:A.a,g,t,cab,eq,d,curve,cand,sd,spec:specDistance(rv,specVec(cand,W),w)};
   }
  }
@@ -150,7 +156,7 @@ export function scanAmp(ref,A,G,edition,W,{gains=FINE,tones=tonesFor(A),cabs=cab
 export const ISO_SECONDS=16,ISO_SEG=4;
 export const SAT_W={sat_sustain:1,sat_drop:.5,sat_odd:0,sat_dens:0,susMax:-1,susScale:4};
 // Pesos del modo mezcla (elegidos con el conjunto de desarrollo de mezclas sintéticas, no con el ciego).
-export const MIX_WEIGHTS={satW:1,mixLo:160,mixHi:8000,densityPenalty:.5};
+export const MIX_WEIGHTS={envMix:.9,satW:1,mixLo:160,mixHi:8000,densityPenalty:.5};
 export function isoPlan(edition){return bankPlan(edition).filter(j=>!j.cab);}
 export function isoEntry(segs){
  const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,ok=segs.filter(Boolean);

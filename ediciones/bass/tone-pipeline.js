@@ -2,7 +2,7 @@
 // No depende del navegador: el Worker y las pruebas de Node le pasan una función render().
 import {describe,BANDS} from './tone-analysis.js?v=tone-5';
 import {analyzeEffects,analyzeSource,analyzeStereo,spaceFeatures,analyzeDelayWindowed,delaySignature,delayColor,windowedGcc,dec2} from './tone-effects.js?v=tone-5';
-import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor,colorDb,REVERB_NAMES,DELAY_NAMES,isoView,MIX_WEIGHTS} from './tone-search.js?v=tone-5';
+import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor,colorDb,REVERB_NAMES,DELAY_NAMES,isoView,MIX_WEIGHTS} from './tone-search.js?v=tone-51';
 import {leadAnalysis,leadDelay,MIX_LO,MIX_HI} from './tone-lead.js?v=tone-5';
 import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-5';
 import {lufs} from './tone-loudness.js?v=tone-5';

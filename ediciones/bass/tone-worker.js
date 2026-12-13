@@ -1,7 +1,7 @@
 // Coordinador del buscador de sonido. Carga el catálogo, el DI y el motor publicado,
 // reparte renders entre Workers y ejecuta el flujo de análisis-síntesis.
-import {runSearch} from './tone-pipeline.js?v=tone-5';
-import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS,isoPlan,isoEntry,assembleIso,ISO_SECONDS,ISO_SEG} from './tone-search.js?v=tone-5';
+import {runSearch} from './tone-pipeline.js?v=tone-51';
+import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS,isoPlan,isoEntry,assembleIso,ISO_SECONDS,ISO_SEG} from './tone-search.js?v=tone-51';
 import {leadAnalysis} from './tone-lead.js?v=tone-5';
 import {describe} from './tone-analysis.js?v=tone-5';
 import {calibrate} from './tone-calibrate.js?v=tone-5';
@@ -27,7 +27,7 @@ export function parseWav(buf){
 class Pool{
  constructor(n,init){this.free=[];this.queue=[];this.jobs=new Map();this.id=0;this.workers=[];
   this.ready=Promise.all(Array.from({length:n},()=>new Promise((ok,fail)=>{
-   const w=new Worker(new URL('./tone-render-worker.js?v=tone-5',import.meta.url),{type:'module'});this.workers.push(w);
+   const w=new Worker(new URL('./tone-render-worker.js?v=tone-51',import.meta.url),{type:'module'});this.workers.push(w);
    w.onmessage=({data})=>{
     if(data.type==='ready'){this.free.push(w);ok();this.pump();return;}
     const job=this.jobs.get(data.id);if(!job)return;this.jobs.delete(data.id);this.free.push(w);this.pump();
@@ -50,44 +50,39 @@ async function cachedBank(hash){
 async function engineFiles(hint){
  if(hint?.wasm&&hint?.worklet)return hint;
  let wasm='./pedal-dsp.wasm',worklet='./worklet.js';
- try{const src=await get('./web-bridge.js','text');
+ try{const src=await get('./web-bridge.js?v=tone-51','text');
   const w=src.match(/['"`](\.\/pedal-dsp[\w.-]*\.wasm)/),k=src.match(/['"`](\.\/worklet[\w.-]*\.js)/);
   if(w)wasm=w[1];if(k)worklet=k[1];}catch{}
  return {wasm,worklet};
 }
-// Comprueba con dos renders que el catálogo coincide con el motor cargado (mismo DI, mismos ajustes).
-async function bankMatches(pool,bank){
- const amps=Object.values(bank.amps),pick=[amps[1]||amps[0],amps[Math.floor(amps.length/2)]];let sum=0,worst=0,n=0;
- await Promise.all(pick.map(async A=>{const g=A.gains[4],t=A.tones[Math.floor(A.tones.length/2)];
-  const y=await pool.render(ampParams(A.a,g,t,null),{segs:[0,1]}),segs=segmentFeatures(y,2),ref=A.grid[g+'|'+t];
-  for(let k=0;k<2;k++){if(!segs[k]||!ref[k])continue;const d=segs[k].L.map((v,i)=>v-ref[k].L[i]).slice(3,24),m=d.reduce((a,b)=>a+b,0)/d.length,e=d.reduce((a,b)=>a+Math.abs(b-m),0)/d.length;sum+=e;worst=Math.max(worst,e);n++;}}));
- return n>0&&sum/n<=.6&&worst<=1.5;
+// Each bank describes a specific DI recording and DSP build. A partial
+// comparison misses changes to models outside the sampled pair.
+export function matchesBank(bank,edition,hash,diHash){
+ return bank?.version===BANK_VERSION && bank.edition===edition &&
+  bank.wasm===hash && bank.di===diHash && !!bank.amps &&
+  bankPlan(edition).every(j=>j.cab?bank.amps[j.a]?.refCurve?.length:bank.amps[j.a]?.grid?.[j.g+'|'+j.t]?.length);
 }
 async function prepare(edition,hint){
  if(ctx?.edition===edition)return ctx;
  post('progress',{value:.01,text:'Cargando el motor de la pedalera…'});
  const files=await engineFiles(hint);
- const [wasm,workletText,spec,diBuf]=await Promise.all([get(files.wasm,'bin'),get(files.worklet,'text'),get('./parameters.json'),get('./assets/amp-editor/'+edition+'-di.wav','bin')]);
- const keys=parseParamKeys(workletText),module=await WebAssembly.compile(wasm),hash=await sha256(wasm),di=parseWav(diBuf);
+ const [wasm,workletText,spec,diBuf]=await Promise.all([get(files.wasm,'bin'),get(files.worklet,'text'),get('./parameters.json'),get('./assets/amp-editor/'+edition+'-di.wav?v=tone-51','bin')]);
+ const keys=parseParamKeys(workletText),module=await WebAssembly.compile(wasm),di=parseWav(diBuf);
+ const [hash,diHash]=await Promise.all([sha256(wasm),sha256(diBuf)]);
+ const cacheKey=[hash,diHash,edition,BANK_VERSION].join(':');
  const threads=Math.max(1,Math.min(3,(self.navigator?.hardwareConcurrency||2)));
  const pool=new Pool(threads>3?3:2,{module,keys,defaults:spec.defaults,di:excerpt(di)});
  let bank=null;
- // Escritorio: una interfaz para las tres ediciones (tone-bank-<edición>.json). Web: tone-bank.json por carpeta.
- for(const name of ['tone-bank-'+edition+'.json','tone-bank.json']){try{bank=await get('./assets/amp-editor/'+name);break;}catch{}}
- if(bank&&(bank.version!==BANK_VERSION||bank.edition!==edition))bank=null;
- if(bank&&bank.wasm!==hash&&!(bank.compatible||[]).includes(hash)){
-  // Otra versión del motor: si los amplis suenan igual que en el catálogo, se reutiliza.
-  post('progress',{value:.03,text:'Comprobando que el catálogo coincide con esta versión del motor…'});
-  await pool.ready;if(!(await bankMatches(pool,bank)))bank=null;
- }
+ try{bank=await get('./assets/amp-editor/tone-bank.json?v=tone-51');}catch{}
+ if(!matchesBank(bank,edition,hash,diHash))bank=null;
  if(!bank){
-  const store=await cachedBank(hash+':'+edition+':'+BANK_VERSION);
-  bank=store.value;
+  const store=await cachedBank(cacheKey);
+  bank=matchesBank(store.value,edition,hash,diHash)?store.value:null;
   if(!bank){
    await pool.ready;const jobs=bankPlan(edition);let done=0;
    const results=await Promise.all(jobs.map(j=>pool.render(ampParams(j.a,j.g,j.t,j.cab),{seconds:16}).then(y=>{done++;post('progress',{value:.02+.9*done/jobs.length,text:'Preparando el catálogo para esta versión del motor ('+done+'/'+jobs.length+'). Solo ocurre una vez.'});return bankFeatures(y);})));
-   bank=assembleBank(edition,jobs,results,{wasm:hash});bank.sigma=contentSigma(di);
-   try{store.db?.transaction('banks','readwrite').objectStore('banks').put(bank,hash+':'+edition+':'+BANK_VERSION);}catch{}
+   bank=assembleBank(edition,jobs,results,{wasm:hash,di:diHash});bank.sigma=contentSigma(di);
+   try{store.db?.transaction('banks','readwrite').objectStore('banks').put(bank,cacheKey);}catch{}
   }
  }
  await pool.ready;
@@ -97,7 +92,7 @@ async function prepare(edition,hint){
   const jobs=fxTemplatePlan(edition);let done=0;
   bank.fx=(await Promise.all(jobs.map(j=>pool.render(j.params,{segs:TPL_SEGS,stereo:true}).then(y=>{done++;post('progress',{value:.02+.08*done/jobs.length,text:'Preparando las firmas de reverb de este motor ('+done+'/'+jobs.length+')…'});return fxTemplateFeatures(j,y);})))).filter(Boolean);
  }
- ctx={edition,pool,bank,files,di:excerpt(di),hash};return ctx;
+ ctx={edition,pool,bank,files,di:excerpt(di),hash,cacheKey};return ctx;
 }
 // Catálogo aislado del modo mezcla: viene en el catálogo. Si el catálogo se regeneró aquí (otro motor),
 // se construye una vez, solo cuando hace falta (la primera mezcla), y se guarda con el catálogo.
@@ -110,7 +105,7 @@ async function ensureIso(c){
   done++;post('progress',{value:.05+.6*done/jobs.length,text:'Preparando el modo canción para esta versión del motor ('+done+'/'+jobs.length+'). Solo ocurre una vez.'});
   return isoEntry(segs);})));
  c.bank.iso=assembleIso(jobs,entries);
- try{const store=await cachedBank(c.hash+':'+c.edition+':'+BANK_VERSION);store.db?.transaction('banks','readwrite').objectStore('banks').put(c.bank,c.hash+':'+c.edition+':'+BANK_VERSION);}catch{}
+ try{const store=await cachedBank(c.cacheKey);store.db?.transaction('banks','readwrite').objectStore('banks').put(c.bank,c.cacheKey);}catch{}
  return true;
 }
 self.onmessage=async({data})=>{
