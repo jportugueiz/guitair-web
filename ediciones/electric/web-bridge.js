@@ -1,3 +1,4 @@
+import {recordedInput} from './electric-profiles.js?v=pickup-79';
 import {previewLoop} from './amp-preview-loop.js';
 // GuitAIr web · reemplaza al motor nativo de Windows por el motor C++ en WebAssembly del navegador.
 // Presets: localStorage de este navegador (una clave por edición). Loops: IndexedDB.
@@ -43,9 +44,10 @@ function temporaryUrl(blob){
 }
 
 async function renderPreview(bridge,seconds,params,asBuffer=false){
+  params=recordedInput(params);
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
-  bridge.module??=bytes(asset('./pedal-dsp-206v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
+  bridge.module??=bytes(asset('./pedal-dsp-207v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
   bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di-78.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
   const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-202-or1.js'))]);
   if(di.duration+.0001<seconds)throw Error('La pista DI está incompleta.');
@@ -115,13 +117,13 @@ export class WebBridge{
       });
       this.previewContexts.set(context,loaded);
     }
-    this.module??=bytes(asset('./pedal-dsp-206v.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
+    this.module??=bytes(asset('./pedal-dsp-207v.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
       this.module=null;throw error;
     });
     const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);
     const node=new AudioWorkletNode(context,'pedalera-dsp',{
       numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
-      processorOptions:{module,channel:0,params:{...params}}
+      processorOptions:{module,channel:0,params:recordedInput(params)}
     });
     let closed=false,timeout;
     function close(){
@@ -137,7 +139,7 @@ export class WebBridge{
     }catch(error){close();throw error;}
     finally{clearTimeout(timeout);}
     return {node,close,update(values){
-      if(!closed)node.port.postMessage({type:'params',params:{...values},transitionMs:25});
+      if(!closed)node.port.postMessage({type:'params',params:recordedInput(values),transitionMs:25});
     }};
   }
   storage(){

@@ -1,3 +1,4 @@
+import {electricBands,pickupBands} from './electric-profiles.js?v=pickup-79';
 import {centers,calibrate} from './instrument-fit.js?v=pickup-41';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
@@ -12,10 +13,7 @@ const teleBridgeToLesPaul=offsetBands(previousTeleLP,pickupResiduals[3]);
 // Voices 17–32 are the physical-circuit versions of 1–16 (pickup R, L and pots, from the
 // ProBucker 3 reference source) with the eight peaks as residual. Calibrations stay on 1–16.
 const physical={2:18,3:19,5:21};
-// Residual de las ocho bandas para las voces físicas cuyo perfil de diseño (voicings) no es el residual.
-// 18 · Gretsch 6120 de 1959: la curva medida de la Filter'Tron (4,4 kHz, Q 0,94, carga 200 kΩ y 470 pF)
-// ya está en el circuito; las ocho bandas de la voz 2 quedan para la voz simple y las tomas guardadas.
-const physicalResidual={18:[0,0,0,0,0,0,0,0]};
+const physicalResidual={18:electricBands[18],19:electricBands[19],21:electricBands[21]};
 const plain=voice=>voice>16&&voice<=32?voice-16:voice;
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
@@ -35,21 +33,16 @@ const instrumentReference={
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
- 2:'Puente · Filter’Tron con su curva medida: resonancia de 4,4 kHz y Q de 0,94 con la carga del 6120 (volúmenes de 500 kΩ, tono en posición neutra). Medidas publicadas de una Filter’Tron de puente (4,46 kHz, −1,7 dB) y de una TV Jones Classic (4,36 kHz, +0,7 dB); entre ambas, ±0,4 dB de media. El perfil anterior de ocho bandas se desviaba de esa curva 1,6 dB de media y 5,2 dB como máximo. Sin DI del original: verificado contra la pastilla medida, no contra una grabación.',
- 3:'Mástil · bobina ’57/’62 medida: +5,0 dB en 4,25 kHz con 200 kΩ y 470 pF. Modelo: 5,6 kΩ, 1,98 H, 120 pF propios y pérdidas por corrientes de Foucault. Se aplica con la carga de la Strat (volumen y tono de 250 kΩ, 1 MΩ y 470 pF) desde ProBucker 3: pico de +2,6 dB en 3,9 kHz. Contraste independiente con una SSL-1 medida y con el circuito Strat de Meiser (GITEC): 1,0 dB de media (el RLC sin pérdidas anterior, 1,9 dB). Con DI reales de IDMT (tres fuentes → Strat de mástil, notas reservadas): 2,9, 2,9 y 1,9 dB, igual que antes. Solo mástil: el puente sin tono resuena más (+5 dB en 4,25 kHz).',
- 4:"Les Paul de puente · PAF de 1959. El selector adapta el perfil a la cápsula de entrada. Con single coil tipo Strat, la desviación armónica medida en notas reservadas de IDMT bajó de 3,10 a 2,78 dB.",
- 5:'Telecaster de puente · 6,6 kΩ y 3,8 H con potenciómetros de 250 kΩ. Para humbuckers y single coil tipo Strat, el circuito incluye un ajuste medido de hasta 1,5 dB por banda. Con 45 notas de Les Paul de puente, la desviación de los armónicos bajó de 4,0 a 3,1 dB. Si tu entrada es una Telecaster de puente, se conserva su señal.',
- 6:"ES-335 · puente de 8,17 kΩ. Se conservan el perfil de la caja y el carácter de la cápsula. La compensación de entrada para single coil y Telecaster se contrastó con una Les Paul con PAF como referencia indirecta. Falta una toma directa comparable de ES-335.",
+ 2:'Puente · Filter’Tron. La curva se ajustó a una medición de puente de 4,46 kHz y −1,7 dB con 200 kΩ y 470 pF. Es una referencia de la pastilla, sin una toma directa de una 6120 de 1959.',
+ 3:'Mástil · bobina ’57/’62 con una posición distinta a la del puente. La conversión se adapta a la pastilla de entrada. Con la misma bobina de mástil no se añade coloración.',
+ 4:'Puente · referencia PAF de 1959. La simulación usa mediciones de réplicas de puente con la misma carga de referencia que las otras eléctricas.',
+ 5:'Puente · 6,6 kΩ y 3,8 H. La corrección depende de la posición y el tipo de captador. En 45 pares de notas reservadas desde una Les Paul de puente, el error armónico medio bajó de 3,06 a 1,67 dB.',
+ 6:'Puente · ’57 Classic medida en una ES-335, 7,47 kΩ y 4,51 H. El perfil reproduce la respuesta eléctrica de esa pastilla. Falta una toma directa comparable para validar la caja y el decaimiento.',
 };
 const voicings={
- 34:[-2.2, -1.9, -1.3, -0.6, 0.8, 0.8, 0.4, -0.8],
- 33:[-1.5, -0.7, 1.3, 1, 0.3, -0.4, -0.6, -1],
+ 34:electricBands[34],33:electricBands[33],
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
- // 4 · PAF de puente de 1959 frente al ProBucker 3 con la carga de referencia (200 kΩ y 470 pF): curvas cargadas de réplicas
- // medidas (57 Classic, Antiquity y Pearly Gates de puente; GuitarNutz2) sobre el pico del PB3 en 2,6 kHz. Parámetros elegidos
- // dentro de lo medido con notas de entrenamiento de tres pares DI (inst04): L 4,8 H, Q 1,2, PB3 +1,8 dB. Error frente a la curva ≤ 0,15 dB.
- 4:[0,0,0,0,0,.2,.9,.3],5:[0,0,0,0,0,0,0,0],
- 6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
+ 4:electricBands[4],5:[0,0,0,0,0,0,0,0],6:electricBands[6],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
  11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
@@ -79,13 +72,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const srcSelect=q('.ii-src');q('.ii-pickup').hidden=q('.ii-src-note').hidden=edition!=='electric';
  const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la 6120, la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
  // Solo alternar perfiles de fábrica. Las calibraciones personales conservan sus bandas.
- // Voice 21 uses a measured residual only for the three tested source circuits.
- const teleResidual=[-.6,-1.5,-1.5,-1.5,.4,1.5,1.5,-.3];
- function factoryTele(gains,source=store.params.instrument_source){
-  if(![voicings[5],teleResidual].some(v=>v.every((g,i)=>Math.abs(g-gains[i])<.01)))return gains;
-  return [0,1,2].includes(Number(source??0))?teleResidual:voicings[5];
- }
- const powerBridge=v=>offsetBands(voicings[v],[0,-1,-2,-1,3,2,-1,-1]);
+ // Dedicated source-pair profiles were measured separately from the general PAF response.
+ const previousPAF={4:[0,0,0,0,0,.2,.9,.3],6:[0,0,0,-.1,.1,-1.9,3.6,3.8]};
+ const powerBridge=v=>offsetBands(previousPAF[v],[0,-1,-2,-1,3,2,-1,-1]);
  const matchesPower=(v,gains)=>[4,6].includes(v)&&powerBridge(v).every((g,i)=>Math.abs(g-gains[i])<.01);
  function factoryPAF(voice,gains,source=store.params.instrument_source){
   if(voice!==4&&voice!==6)return null;
@@ -102,7 +91,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const source=Number(srcSelect.value),changes={instrument_source:source};
   const voice=Number(store.params.instrument_voice);
   const current=centers.map(f=>store.params['instrument_'+f+'_db']);
-  const gains=voice===21?factoryTele(current,source):factoryPAF(voice,current,source);
+  const gains=pickupBands(voice,current,source)||factoryPAF(voice,current,source);
   if(gains)centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains[i]);
   try{apply(changes,'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);show();}catch(err){status(err.message);showSource();}
  };
@@ -121,7 +110,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  function isDesignVoice(voice){
   const id=plain(voice);
   if(physical[id]&&voice!==physical[id])return false;
-  return (voice===21?factoryTele(voicings[5]):physicalResidual[voice]||factoryPAF(voice,voicings[id])||voicings[id])?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
+  return (pickupBands(voice,physicalResidual[voice]||voicings[id],store.params.instrument_source)||physicalResidual[voice]||factoryPAF(voice,voicings[id])||voicings[id])?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
  }
  function rememberActive(){
   const voice=Number(store.params.instrument_voice);
@@ -132,7 +121,18 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  gallery.append(signal,direct,resume,setup);
  const powerButton=document.createElement('button');
  powerButton.type='button';
- if(edition==='electric')gallery.append(powerButton);
+ const refreshFactory=document.createElement('button');
+ refreshFactory.type='button';refreshFactory.className='ii-update-profile';refreshFactory.hidden=true;
+ refreshFactory.textContent='Usar perfil de fábrica actualizado';
+ if(edition==='electric')gallery.append(powerButton,refreshFactory);
+ refreshFactory.onclick=()=>{
+  const current=plain(Number(store.params.instrument_voice)),id=current===1?2:current;
+  const voice=physical[id]||id;
+  if(!voicings[id])return;
+  if(commit(voice,physicalResidual[voice]||voicings[id],'Perfil de fábrica actualizado')){
+   rememberActive();syncActiveTarget();show();gallery.close();
+  }
+ };
  const usingPower=v=>matchesPower(v,centers.map(f=>store.params['instrument_'+f+'_db']));
  powerButton.onclick=()=>{
   const v=Number(store.params.instrument_voice);
@@ -187,6 +187,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(plain(previousProfile.voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(previousProfile.voice))?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
+  refreshFactory.hidden=!voice||!!isVoicing;
   signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[plain(voice)]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
   powerButton.hidden=![4,6].includes(voice);
   if(!powerButton.hidden){
@@ -238,7 +239,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  select.onchange=()=>gallery.querySelector('[data-id="'+Number(select.value)+'"]')?.click();
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
  function commit(voice,gains,label,extra){
-  if(voice===21&&gains)gains=factoryTele(gains,extra?.instrument_source);
+  if(gains)gains=pickupBands(voice,gains,extra?.instrument_source??store.params.instrument_source)||gains;
   if(gains)gains=factoryPAF(voice,gains,extra?.instrument_source)||gains;
   const changes={...extra,instrument_voice:voice};
   centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
@@ -291,6 +292,10 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  box.addEventListener('toggle',()=>{if(box.open)syncActiveTarget();});
  syncActiveTarget();
+ store.subscribe(()=>{
+  if(srcSelect.value!==String(store.params.instrument_source||0))showSource();
+  syncActiveTarget();
+ });
  function activeLabel(){
   const voice=Number(store.params.instrument_voice);
   const id=voice===1?2:voice>16&&voice<=32?voice-16:voice;
@@ -301,7 +306,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(!id)return {instrument_voice:0};
   if(!targets[edition].some(([n])=>n===id))throw Error('Guitarra no disponible.');
   const voice=physical[id]||id;
-  const gains=voice===21?factoryTele(voicings[id],0):physicalResidual[voice]||voicings[id];
+  const gains=physicalResidual[voice]||voicings[id];
   const values={instrument_voice:voice,instrument_source:0};
   centers.forEach((hz,i)=>values['instrument_'+hz+'_db']=gains[i]);
   return values;

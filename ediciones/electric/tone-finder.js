@@ -60,7 +60,7 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   if(!buffer)return;reset();const n=token;let frag;
   try{frag=takeFragment();}catch(e){msg(e.message);return;}
   refAudio=frag.x.slice();busy(true);el('.tf-bar progress').value=0;msg('Preparando el análisis…');
-  const w=new Worker(new URL('./tone-worker.js?v=tone-52',import.meta.url),{type:'module'});worker=w;
+  const w=new Worker(new URL('./tone-worker.js?v=pickup-79',import.meta.url),{type:'module'});worker=w;
   const finish=()=>{w.terminate();if(worker===w)worker=null;busy(false);};
   w.onerror=e=>{if(n===token){finish();msg('No se pudo abrir el analizador. '+(e.message||''));}};
   w.onmessage=({data})=>{if(n!==token)return;
@@ -118,7 +118,7 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   const o=results?.options[i];if(!o||!userDI)return Promise.reject(Error('Falta la opción o tu toma DI.'));
   return new Promise((ok,fail)=>{
    const n=++token;busy(true);el('.tf-bar progress').value=0;msg('Midiendo tu guitarra…');
-   const w=new Worker(new URL('./tone-worker.js?v=tone-52',import.meta.url),{type:'module'});worker=w;
+   const w=new Worker(new URL('./tone-worker.js?v=pickup-79',import.meta.url),{type:'module'});worker=w;
    const finish=()=>{w.terminate();if(worker===w)worker=null;busy(false);};
    w.onerror=e=>{finish();msg('No se pudo abrir el analizador. '+(e.message||''));fail(e);};
    w.onmessage=({data})=>{if(n!==token)return;

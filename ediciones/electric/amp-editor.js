@@ -1,15 +1,15 @@
-import {mountComparison} from './guitar-comparison.js?v=escucha-78';
+import {mountComparison} from './guitar-comparison.js?v=pickup-79';
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=escucha-78';
+import {mountInputInstrument} from './instrument-input.js?v=pickup-79';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
-import {mountToneFinder} from './tone-finder.js?v=tone-53';
+import {mountToneFinder} from './tone-finder.js?v=pickup-79';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
 import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=centro-77';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=escucha-78',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=pickup-79',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -137,7 +137,7 @@ async function refreshRenderedTake(){
  }finally{refreshing=false;}
 }
 // Compensación de monitor solamente. Nunca se almacena en el preset.
-// Center and maximum monitor trims in dB. Full 60 s DI, 206v, 48 kHz.
+// Center and maximum monitor trims in dB. Full 60 s DI, 207v, 48 kHz.
  // Targets before the audition selector are -32.5 and -25 LUFS.
  // Keep at least 6.5 dB true peak headroom on the direct reference.
  const monitorTrim={
@@ -558,7 +558,7 @@ function syncInstrumentLabel(){
 }
 store.subscribe(syncInstrumentLabel);
 syncInstrumentLabel();
-const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,names:Object.fromEntries(ids.map((id,i)=>[id,names[i]])),stopDemo:stopPlayback,playDemo:play,
+const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,engine:{wasm:'./pedal-dsp-207v.wasm',worklet:'./worklet-202-or1.js'},names:Object.fromEntries(ids.map((id,i)=>[id,names[i]])),stopDemo:stopPlayback,playDemo:play,
  // Instantánea completa para que PROBAR sea reversible (parámetros + micrófono virtual del editor).
  getParams:()=>({...store.params,__mic:{...mic}}),
  restore:async values=>{
