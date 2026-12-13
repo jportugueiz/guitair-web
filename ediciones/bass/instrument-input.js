@@ -10,6 +10,7 @@ const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 const instrumentReference={
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H. Contrastado con DI reales de una misma sesión (reamping.it: Jazz con ambas pastillas frente a Precision, Rickenbacker 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 6,1–6,6 → 4,9–5,3 dB. Segunda fuente (Squier Jazz, Karoryfer CC0): 7,4 → 6,8 dB desde un bajo con pastilla de mástil; sin cambio desde uno de puente tocado con púa. En 4–8 kHz la Jazz queda de 10 a 17 dB por encima de los otros bajos: ahí mandan las cuerdas, la pulsación y las dos pastillas en paralelo.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H. Contrastado con DI reales de una misma sesión (reamping.it: Precision frente a Jazz, Rickenbacker 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 2,6–3,6 → 1,9–2,7 dB. En 4–8 kHz el Precision queda de 1 a 13 dB por debajo según el bajo de comparación: ahí mandan las cuerdas y la pulsación más que la pastilla.",
+ 14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
  10:"D-18 · base tonal compartida con la D-28. La comparación entre dos D-18 de 1936 y una D-28 de 1935 favoreció retirar la ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
@@ -29,7 +30,7 @@ const voicings={
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
  11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
- 14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
+ 14:[0,-.1,-.2,-.1,.1,-1.5,.1,9],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
