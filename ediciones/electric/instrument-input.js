@@ -1,4 +1,4 @@
-import {centers,calibrate} from './instrument-fit.js';
+import {centers,calibrate} from './instrument-fit.js?v=pickup-41';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
@@ -223,14 +223,21 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    status('Analizando archivos en este equipo…');
    const [source,target]=await Promise.all([read(q('.ii-source').files[0]),read(q('.ii-target').files[0])]);
    if(token!==request)return;
-   const fit=await calibrate(source,target);
+   const pickup=edition==='electric'?Number(store.params.instrument_source||0):0;
+   const fit=await calibrate(source,target,edition==='acoustic',pickup);
    if(token!==request)return;
+   if(edition==='electric'&&pickup!==Number(store.params.instrument_source||0)){clearResult();status('Cambió la pastilla. Vuelve a calibrar.');return;}
+   fit.pickup=pickup;
    const improved=fit.after+.1<fit.before;
    result=improved?fit:null;q('.ii-apply').disabled=!improved;
    status('Desviación espectral en la mitad reservada: '+fit.before.toFixed(2)+' → '+fit.after.toFixed(2)+' dB. '+(improved?'Calibración lista.':'Sin mejora suficiente para aplicar.'));
   }catch(err){if(token===request)status(err.message);}
  };
- q('.ii-apply').onclick=()=>{if(result)commit(Number(select.value),result.gains,'Activo · calibración personal de '+select.selectedOptions[0].textContent);};
+ q('.ii-apply').onclick=()=>{
+  if(edition==='electric'&&result&&result.pickup!==Number(store.params.instrument_source||0)){
+   clearResult();showSource();status('Cambió la pastilla. Vuelve a calibrar.');return;
+  }
+  if(result)commit(Number(select.value),result.gains,'Activo · calibración personal de '+select.selectedOptions[0].textContent);};
  let lastVoice;
  function syncActiveTarget(){
   const voice=Number(store.params.instrument_voice);

@@ -41,13 +41,64 @@ function bandError(source,target){
  if(weights.filter(v=>v>.25).length<3)throw Error('La segunda mitad tiene poca información para el contraste.');
  return differences.reduce((s,v,i)=>s+weights[i]*Math.abs(v),0)/total;
 }
-export async function calibrate(source,target){
+// Same matched-Z transfer as InstrumentInput::matched at the analysis rate.
+// A personal profile uses plain voices 2–6, so its destination is source 0.
+function pickupPolynomial(index){
+ if(index===5)return [1,0,0];
+ const [r,l,load,eddy,coil=0]=[
+  [9000,5.4,200000],[7800,4.22,200000],[5600,1.98,111111,275400,120e-12],
+  [6600,3.8,111111],[8600,7.41,200000]
+ ][index];
+ const c=470e-12+coil,dc=1+r/load;
+ let a=(r*c+l/load)/dc,b=l*c/dc;
+ if(eddy){
+  const norm=eddy*(r+load);
+  a=(l*(r+eddy+load)+r*eddy*load*c)/norm;
+  b=l*(r+eddy)*load*c/norm;
+ }
+ const disc=a*a-4*b, k=1/(2*b*48000);
+ const radius=Math.exp(-a*k);
+ const mid=-2*radius*(disc<0?Math.cos(Math.sqrt(-disc)*k):Math.cosh(Math.sqrt(disc)*k));
+ const last=radius*radius;
+ return [1,mid,last].map(x=>x/(1+mid+last));
+}
+function convertPickup(input,index){
+ if(!index)return input;
+ const n=pickupPolynomial(index),d=pickupPolynomial(0);
+ const y=new Float32Array(input.length);
+ let y1=0,y2=0;
+ for(let i=0;i<input.length;i++){
+  const v=(n[0]*input[i]+n[1]*(input[i-1]||0)+n[2]*(input[i-2]||0)-d[1]*y1-d[2]*y2)/d[0];
+  y[i]=v;y2=y1;y1=v;
+ }
+ return y;
+}
+export async function calibrate(source,target,acoustic=false,pickup=0){
  // Match two performances of the same phrase. Hold out their second halves.
  const n=Math.min(source.length,target.length,48000*20);
  if(n<48000*4)throw Error('Cada archivo debe contener al menos 4 s de la misma frase.');
  const half=Math.floor(n/2);
- const gains=fit(shape(source.subarray(0,half)),shape(target.subarray(0,half)));
- const comparison=source.slice(half,n),expected=shape(target.subarray(half,n));
+ const direct=source.subarray(half,n);
+ const input=source.subarray(0,half);
+ source=convertPickup(source.subarray(0,n),pickup);
+ const train=source.subarray(0,half),goal=target.subarray(0,half);
+ const base=fit(shape(train),shape(goal));
+ const comparison=source.slice(half,n),expected=target.subarray(half,n);
+ const octave=shape(expected);
+ {
+  const before=bandError(shape(direct),octave);
+  async function measure(gains){
+   const y=await filtered(comparison,gains);
+   return {gains,before,after:bandError(shape(y),octave)};
+  }
+  const converted=await measure(base);
+  if(!pickup)return converted;
+  // Validate both fits through the pickup stage that will actually be heard.
+  const previous=await measure(fit(shape(input),shape(goal)));
+  return previous.after<=converted.after?previous:converted;
+ }
+}
+async function filtered(comparison,gains){
  const ctx=new OfflineAudioContext(1,comparison.length,48000);
  const buffer=ctx.createBuffer(1,comparison.length,48000);buffer.copyToChannel(comparison,0);
  const input=ctx.createBufferSource();input.buffer=buffer;let last=input;
@@ -55,5 +106,5 @@ export async function calibrate(source,target){
   filter.Q.value=q;filter.gain.value=gains[i];last.connect(filter);last=filter;});
  last.connect(ctx.destination);input.start();
  const rendered=await ctx.startRendering();
- return {gains,before:bandError(shape(comparison),expected),after:bandError(shape(rendered.getChannelData(0)),expected)};
+ return rendered.getChannelData(0);
 }
