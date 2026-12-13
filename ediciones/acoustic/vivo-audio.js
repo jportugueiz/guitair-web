@@ -6,7 +6,7 @@
 export class WebAdapter {
   constructor({ onMetrics, onStatus }) { this.onMetrics = onMetrics; this.onStatus = onStatus; this.kind = 'web'; }
   async start({ worker, params, inputId = '', channel = 0, demoUrl = null } = {}) {
-    const { PedalAudio } = await import('./audio.js?v=controls-38');
+    const { PedalAudio } = await import('./audio.js?v=controls-39');
     this.audio = new PedalAudio({ onMetrics: m => this.onMetrics?.(m), onStatus: s => this.onStatus?.(s) });
     this.audio.params = { ...params };
     await this.audio.start({ inputId, channel, demoUrl });

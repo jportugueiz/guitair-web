@@ -5,13 +5,13 @@ import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTarg
 import { buildReference } from './vivo-follower.js?v=vivo-4';
 import { ensayoValido } from './vivo-ensayo.js?v=vivo-4';
 import { createReader } from './vivo-reader.js?v=vivo-4';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-6';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-7';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
 const params = new URLSearchParams(location.search);
 let edition = html.dataset.edition || 'electric';
-const ENGINE_JSON = '204v';   // catálogo y presets del motor combinado (201 parámetros + colas)
+const ENGINE_JSON = '205v';   // catálogo y presets del motor combinado (201 parámetros + colas)
 // Ajustes del vivo (por edición). Los avisos de error son BETA y están apagados por defecto.
 const settingsKey = () => `guitair-vivo-${edition}-ajustes`;
 function loadSettings() { try { return { warnings: false, notas: false, ...JSON.parse(localStorage.getItem(settingsKey()) || '{}') }; } catch { return { warnings: false, notas: false }; } }
