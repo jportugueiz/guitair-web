@@ -1,8 +1,8 @@
 import {centers,calibrate} from './instrument-fit.js';
 const targets={
- electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'Gretsch 6120 · 1959'],[3,'Fender Stratocaster SSS'],[4,'Gibson Les Paul Standard · 1959'],[5,'Fender Telecaster · primeros años 50'],[6,'Gibson ES-335']],
- acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
- bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
+ electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
+ acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
+ bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'Höfner 500/1']]
 };
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
@@ -13,10 +13,10 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 const instrumentReference={
  36:'Arpegios nítidos, bajo contenido y resonancia abierta en los medios.',
  35:'Caja de hombros redondeados. Graves de madera y rasgueo suave para acompañar la voz.',
- 15:"4001 · perfil medido con DI reales: Rickenbacker 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
- 13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
+ 15:"4001 · perfil medido con DI reales: 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
+ 13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal, 7,5 kΩ y 3,35 H.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
- 12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
+ 12:"Pastilla Precision Pure Vintage 63 · circuito nominal, 12 kΩ y 7 H.",
  10:"D-18 · misma base tonal que la D-28. Medido: la diferencia caoba/palo de rosa por octavas cambia de una toma a otra (0,4–1,3 dB de media) y un diferencial fijo no mejora en tomas reservadas; por eso no lleva ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater (KM 184, sonido acústico; no es la salida del previo ES2). Ganancias reajustadas para que los 8 picos solapados reproduzcan ese perfil por octavas: error en tomas acústicas reales no usadas en el ajuste 0,69 → 0,26 dB.",
  9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
