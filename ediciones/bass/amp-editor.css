@@ -267,3 +267,31 @@
  #amp-editor header select.ae-model{min-width:0;flex:1}
  #amp-editor header button.ae-instruments{max-width:100%;overflow-wrap:anywhere}
 }
+
+#amp-editor .ae-capture .ae-placement{width:70%;max-width:60dvh;justify-self:center}
+#amp-editor .ae-workbench{grid-template-rows:minmax(0,1fr);overflow:hidden}
+#amp-editor .ae-strip{position:static;align-self:stretch;min-height:0;max-height:none;overflow:auto}
+#amp-editor .ae-strip>*{flex:none}
+#amp-editor .ae-bay{min-height:0;padding:10px 12px;align-items:center;gap:6px}
+#amp-editor .ae-bay .ae-mount{width:100%;display:flex;align-items:center;justify-content:flex-start;flex:none;min-height:0;padding:0;gap:0}
+#amp-editor .ae-bay .ae-stage,#amp-editor .ae-bay .ae-panel{margin:0;flex:none}
+#amp-editor .ae-bay .ae-switches{box-sizing:border-box;width:100%;margin:0;flex:none;max-height:34dvh;overflow:auto}
+@media(max-width:760px){
+ #amp-editor .ae-workbench{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ #amp-editor .ae-bay{padding:6px 8px}
+ #amp-editor .ae-bay .ae-switches{max-height:14dvh}
+}
+
+#amp-editor .ae-bay .ae-mount.ae-with-deck{align-items:center}
+#amp-editor .ae-bay .ae-switches{max-height:none;overflow:visible}
+#amp-editor .ae-bay .ae-switches .ae-sw-grid small{display:none}
+#amp-editor .ae-bay .ae-switches .ae-sw-grid .ae-sw-switch{min-height:110px;grid-template-rows:1fr;align-items:center}
+#amp-editor .ae-bay .ae-switches .ae-sw-grid .ae-sw-switch>span{align-self:center}
+#amp-editor .ae-bay .ae-switches .ae-sw-grid .ae-sw-knob{min-height:0}
+
+#amp-editor .ae-bay .ae-mount .ae-full-cabinet,#amp-editor .ae-bay .ae-mount .ae-stage{margin-inline:auto}
+@media(max-width:760px) and (max-height:740px){
+ #amp-editor header,#amp-editor footer{gap:4px;padding:5px 8px;font-size:12px}
+ #amp-editor header button.ae-instruments{padding:4px 9px;min-height:32px}
+ #amp-editor footer .ae-preset{width:94px}
+}

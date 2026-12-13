@@ -3,12 +3,12 @@ import {mountInputInstrument} from './instrument-input.js?v=voices-63';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
 import {mountToneFinder} from './tone-finder.js?v=bass-60';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
-import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=panel-65';
+import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=panel-65';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=panel-65',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=fit-71',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -74,16 +74,32 @@ function protect(fn){return async (...args)=>{try{await fn(...args);}catch(e){st
 function currentName(){return names[ids.indexOf(type)];}
 function refreshPower(){q('.ae-power').textContent=store.params.amp_enabled?'Amplificador encendido':'Amplificador apagado';q('.ae-power').setAttribute('aria-pressed',String(store.params.amp_enabled));}
 function dimension(){
- // Bloque foto + panel al 70 %, pegado a la izquierda; la columna derecha se queda con el resto del ancho.
- const bench=q('.ae-workbench'),room=(bench.clientWidth||innerWidth*.97)-Math.min(340,Math.max(240,innerWidth*.23))-2*Math.min(38,Math.max(14,innerWidth*.02))-16;
- // En vista apilada el lateral está debajo y no resta ancho al ampli.
- const mount=stage.parentElement,stacked=matchMedia('(max-width:760px)').matches;
- const width=stacked&&mount.clientWidth?mount.clientWidth:.7*Math.max(240,Math.min(room,(innerHeight*.66)*aspect*2,(bench.clientHeight||innerHeight)*.9*aspect));
- const cabinetWidth=stacked?width:Math.min(room,.7*Math.min(750,Math.max(240,innerHeight*.62))*1.5);
- dialog.style.setProperty('--ae-bay-w',Math.ceil((layout.cabinet?cabinetWidth:width)+40)+'px');
- stage.style.width=width+'px';stage.style.height=width/aspect+'px';
- canvas.width=Math.round(width*Math.min(2,devicePixelRatio));canvas.height=Math.round(width/aspect*Math.min(2,devicePixelRatio));
+ const bench=q('.ae-workbench'),bay=q('.ae-bay'),mount=stage.parentElement;
+ const stacked=matchMedia('(max-width:760px)').matches;
+ const col=stacked?bench.clientWidth:Math.min(bench.clientWidth-280,Math.round(bench.clientWidth*.49));
+ dialog.style.setProperty('--ae-bay-w',col+'px');
+ const width=Math.max(1,mount.clientWidth),geo=PANELS[type];
+ const extras=q('.ae-switches');
+ const zoom=Math.min(1,width/650,bench.clientHeight/(stacked?720:900));
+ extras.style.zoom=String(zoom);
+ const extra=extras.getBoundingClientRect().height;
+ const space=Math.max(20,bench.clientHeight-(stacked?Math.min(90,bench.clientHeight*.21):0)-extra-36);
+ const rack=type===13||type===25;
+ const controlRatio=geo?geo.h/geo.w:0;
+ const photoRatio=rack?0:layout.cabinet?2/3:1/aspect;
+ const panelWidth=Math.min(width,space/(controlRatio+photoRatio*.60||1));
+ const fit=photoRatio?Math.min(width,(space-panelWidth*controlRatio)/photoRatio):panelWidth;
+ const deck=q('.ae-panel');
+ if(deck)deck.style.width=panelWidth+'px';
+ const cabinet=mount.querySelector('.ae-full-cabinet');
+ if(cabinet){cabinet.style.width=fit+'px';cabinet.style.height=(fit*photoRatio)+'px';}
+ stage.style.width=fit+'px';stage.style.height=fit/aspect+'px';
+ const scale=Math.min(2,devicePixelRatio);
+ canvas.width=Math.max(1,Math.round(fit*scale));canvas.height=Math.max(1,Math.round(fit/aspect*scale));
 }
+const fitObserver=new ResizeObserver(()=>{if(dialog.open&&pic)dimension();});
+fitObserver.observe(q('.ae-workbench'));
+fitObserver.observe(q('.ae-switches'));
 let livePreview=null;
 let previewBus=null,activeVoice=null,previewEpoch=0,previewLength=0;
 function fadeOutVoice(voice,when){
@@ -295,7 +311,7 @@ async function model(id,change=true,center=change){
  }
  const g=++imageGeneration;stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());
  if(assets[id]){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
- dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);panel.show(id,import.meta.url);panel.follow(mount.querySelector('.ae-full-cabinet')||stage);switches.show(id);if(!change)schedulePreview();
+ dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);panel.show(id,import.meta.url);panel.follow(null);switches.show(id);dimension();if(!change)schedulePreview();
 }
 function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);panel.show(type,import.meta.url);}
 function rowsGeneric(){return [[78,112,16,'gain'],[180,112,16,'character'],[282,112,16,'master']];}
