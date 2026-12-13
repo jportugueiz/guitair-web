@@ -55,11 +55,11 @@ export function mountStudio({ store, audio, notify }) {
   let studioWindow;
   function show() {
     if (studioWindow && !studioWindow.closed) { studioWindow.focus(); return; }
-    studioWindow = window.open(new URL('./studio.html?v=ain-50', import.meta.url), '_blank', 'popup,width=1500,height=920');
+    studioWindow = window.open(new URL('./studio.html?v=eq81', import.meta.url), '_blank', 'popup,width=1500,height=920');
     if (studioWindow) studioWindow.focus();
     else notify?.('Permite ventanas emergentes para abrir Estudio.', 'error');
   }
-  const openStudio = id => id ? window.open(new URL('./studio.html?v=ain-50&take='+encodeURIComponent(id),import.meta.url),'_blank','popup,width=1500,height=920') : show();
+  const openStudio = id => id ? window.open(new URL('./studio.html?v=eq81&take='+encodeURIComponent(id),import.meta.url),'_blank','popup,width=1500,height=920') : show();
 
   const quick = document.createElement('button'); quick.type = 'button'; quick.id = 'studio-quick'; quick.className = 'studio-quick'; quick.title = 'Grabar show completo · G';
   quick.innerHTML = '<span class="studio-rec-dot"></span><span id="studio-quick-text">GRABAR</span>';

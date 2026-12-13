@@ -1,3 +1,4 @@
+@import url('./led-eq.css?v=eq81');
 /* Original BENZAI hardware skin. Real raster materials; controls remain native and accessible. */
 .effect-chain{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:16px!important;padding:14px;background:linear-gradient(145deg,#1b1c1f,#07090b);border:2px solid #65666a;border-radius:18px;box-shadow:inset 0 2px 6px #000,0 4px 12px #0008}
 .effect-card{position:relative!important;display:flex!important;flex-direction:column;min-width:0!important;min-height:270px;padding:15px 13px 10px!important;border:0!important;border-radius:16px!important;background:#45454a url('./assets/hardware2030/chassis.png') center/100% 100% no-repeat!important;box-shadow:0 7px 9px #0009!important;isolation:isolate;overflow:hidden!important}
@@ -201,22 +202,6 @@ body{background:radial-gradient(ellipse at 30% 0,#142832 0,transparent 55%),#050
 #live-dock .performance-controls>button[aria-pressed=true]{border-color:#ffcc6e!important;box-shadow:inset 0 0 24px #e7ac2c26,0 0 10px #ffcf5722!important}
 #live-dock .performance-controls>button:before{display:none!important}.transport-button[data-loop=Record]{color:#ffb1aa!important}.transport-button.is-active,.transport-button[aria-pressed=true]{border-color:#6befd5!important;color:#b9fff0!important}
 /* Interactive LED equalizers */
-.led-eq{background:radial-gradient(ellipse at 50% -30%,#15455788,transparent 75%),#02080e;border:1px solid #386575;border-radius:10px;box-shadow:inset 0 0 30px #000,0 0 18px #36d0ef09;overflow:hidden;isolation:isolate;position:relative}
-.led-eq:after{content:'';pointer-events:none;position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(0deg,transparent 0 3px,#00000020 3px 4px);opacity:.42}
-.led-eq-hud{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 5px;gap:10px;font:10px Consolas,monospace;letter-spacing:.08em;color:#77a2b5}
-.led-eq-badge{color:#bcf9ff;white-space:nowrap}.led-eq-badge i,.master31-bottom i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#69f5db;box-shadow:0 0 8px #4ffff0;margin-left:8px}
-.led-eq-hud output{font:600 16px Consolas,monospace;color:#c4fbff;text-shadow:0 0 10px #52dce866;white-space:nowrap}
-.led-eq-screen{display:block;width:100%;height:auto;touch-action:none;user-select:none;overflow:visible}
-.led-eq-grid line{stroke:#42677a;stroke-width:.65;opacity:.25}.led-eq-grid line.zero{stroke:#7cb2c4;opacity:.65;stroke-width:1}
-.led-eq-labels text{font:10px Consolas,monospace;fill:#6991a5}.led-eq-labels .freq{font-size:10px;fill:#8fb5c8}
-.led-eq-line{fill:none;stroke-width:2.7;stroke-linecap:round;pointer-events:none;filter:drop-shadow(0 0 3px #53ecff88)}
-.led-eq-aura{fill:none;stroke:#4ee5fa;stroke-width:11;opacity:.13;filter:blur(5px);pointer-events:none}
-.led-eq-column{stroke:#48def6;stroke-width:6;stroke-dasharray:2.5 4;opacity:.5;pointer-events:none}
-.led-eq-node{cursor:ns-resize;outline:none;touch-action:none}.led-eq-hit{fill:transparent;stroke:none}.led-eq-halo{fill:#52eaff;opacity:.1}.led-eq-dot{fill:#9ffaff;stroke:#d8ffff;stroke-width:1;filter:drop-shadow(0 0 4px #43e6ff)}
-.led-eq-node.selected .led-eq-halo,.led-eq-node:focus-visible .led-eq-halo{opacity:.24;stroke:#baffff;stroke-width:1}.led-eq-node.selected .led-eq-dot{fill:#fff;stroke:#6af3ff;stroke-width:2}
-.led-eq-node.unavailable{opacity:.3;cursor:not-allowed}.led-eq.is-locked .led-eq-line{opacity:.5}
-.led-eq-cursor{pointer-events:none}.led-eq-cursor line{stroke:#5de5ee;stroke-width:.8;stroke-dasharray:3 5;opacity:.35}.led-eq-cursor rect{fill:#102c38;stroke:#4d99ae;stroke-width:.7}.led-eq-cursor text{fill:#c4fbff;font:10px Consolas,monospace}
-.led-eq-footer{display:flex;justify-content:space-between;padding:0 18px 12px;color:#517d91;font:9px Consolas,monospace;letter-spacing:.15em}
 .master-eq31{padding:24px!important;border-color:#497985!important;background:radial-gradient(ellipse at 100% 0,#193a4966,transparent 65%),linear-gradient(145deg,#101e2a,#060d15)!important;scroll-margin-top:14px}
 .master31-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.tech-eyebrow{font:10px Consolas,monospace;letter-spacing:.19em;color:#6da7bb}.master31-heading h2{font:600 clamp(24px,2.4vw,36px) Arial,sans-serif;letter-spacing:-.025em;color:#e6faff;margin:9px 0 0}.master31-heading h2 span{font:20px Consolas,monospace;color:#6ee9f0;margin-left:14px;border-left:1px solid #406672;padding-left:14px}.master31-chip{font:9px Consolas,monospace;letter-spacing:.11em;color:#96b5c8;border:1px solid #355562;padding:10px;border-radius:5px}
 .master31-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:20px 0 16px}.master31-power{position:relative;display:flex;align-items:center;gap:11px;min-height:50px;padding:0 16px;border:1px solid #506675;border-radius:7px;background:#14232f;font:700 11px Arial,sans-serif;letter-spacing:.07em;cursor:pointer;box-sizing:border-box}

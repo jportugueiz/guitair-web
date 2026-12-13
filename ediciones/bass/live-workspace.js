@@ -1,4 +1,4 @@
-import {createLedEQ} from './led-eq.js';
+import {createLedEQ} from './led-eq.js?v=eq81';
 // Live layout is presentation only: the existing StateStore and DSP stay authoritative.
 export const PEDAL_NAMES=['ECUALIZADOR','COMPRESOR','CORUS','DELAY','REVERB'];
 export function decoratePedal(card,id,params,catalog,commit){

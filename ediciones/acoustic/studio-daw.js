@@ -1,3 +1,4 @@
+import {createStudioEQ} from './studio-eq.js?v=eq81';
 // GuitAIr Studio PRO · estación de grabación multipista en el navegador.
 // Sesión con tempo y cuadrícula; pistas de audio, buses auxiliares y VCA; grabación (micro/interfaz o pedalera GuitAIr)
 // con cuenta previa, metrónomo, punch, grabación en ciclo con tomas y comping por barrido; edición no destructiva con
@@ -842,8 +843,7 @@ function row(label, v, min, max, step, unit, set, key, t) {
 }
 function sel(label, options, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><select style="grid-column:2/4">${options.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>`; const s = l.querySelector('select'); s.value = value; s.onchange = () => set(s.value); return l; }
 function chk(label, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="checkbox" style="justify-self:start" ${value ? 'checked' : ''}>`; l.querySelector('input').onchange = e => set(e.target.checked); return l; }
-const specBuf = new Float32Array(1024);
-function eqWindow(panel,cv,eq,redraw,onChange) {
+function eqWindow(panel,eq,redraw,onChange) {
   const rows = [...panel.querySelectorAll('.row')];
   const bank = document.createElement('div');
   bank.className = 'eq-bank';
@@ -875,88 +875,30 @@ function eqWindow(panel,cv,eq,redraw,onChange) {
     dlg.append(panel);
     document.body.append(dlg);
     dlg.onkeydown = e => e.stopPropagation();
-    const resize = new ResizeObserver(redraw);
     dlg.onclose = () => {
-      resize.disconnect(); close.remove(); power.onclick = original;
+      close.remove(); power.onclick = original;
       anchor.replaceWith(panel); dlg.remove(); redraw(); open.focus({preventScroll:true});
     };
-    dlg.showModal(); resize.observe(cv); redraw();
+    dlg.showModal(); redraw();
   };
-}
-function bindEqPoints(cv,eq,box) {
-  const inputs = box.querySelectorAll('input[type=range]');
-  const bands = [['low',1],['mid',3],['hmid',6],['high',9]];
-  cv.style.touchAction = 'none';
-  cv.style.cursor = 'crosshair';
-  cv.title = 'Arrastra los puntos para ajustar frecuencia y ganancia. Mayús para precisión. Doble clic para 0 dB.';
-  let drag;
-  function nearest(e) {
-    const rect = cv.getBoundingClientRect();
-    return bands.map(([key,index]) => {
-      const x = rect.width * Math.log10(eq[key+'f']/20)/3;
-      const y = rect.height/2 - eq[key]/18*(rect.height/2-6/DPR());
-      return { index, distance: Math.hypot(e.clientX-rect.left-x,e.clientY-rect.top-y) };
-    }).sort((a,b)=>a.distance-b.distance)[0];
-  }
-  function update(input,value) {
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-  }
-  cv.onpointerdown = e => {
-    const hit = nearest(e);
-    if (e.button || drag || hit.distance > 16) return;
-    e.preventDefault();
-    commit();
-    const gain = inputs[hit.index], freq = inputs[hit.index+1];
-    drag = { id:e.pointerId, x:e.clientX, y:e.clientY, gain, freq, db:+gain.value, hz:+freq.value };
-    cv.setPointerCapture(e.pointerId);
-  };
-  cv.onpointermove = e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const scale = e.shiftKey ? .15 : 1;
-    const rect = cv.getBoundingClientRect();
-    update(drag.freq,drag.hz * 1000 ** ((e.clientX-drag.x)*scale/rect.width));
-    update(drag.gain,drag.db + (drag.y-e.clientY)*scale*18/(rect.height/2-6/DPR()));
-    cv.title = drag.freq.value+' Hz · '+drag.gain.value+' dB';
-  };
-  cv.onlostpointercapture = e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    drag.gain.onchange(); drag.freq.onchange(); drag = null;
-  };
-  cv.ondblclick = e => {
-    const hit=nearest(e);
-    if(hit.distance<=16){update(inputs[hit.index],0);inputs[hit.index].onchange();}
-  };
-}
-function drawEq(cv, eq, color, an) {
-  clearTimeout(cv.eqTimer);
-  if (!cv.isConnected) return; const d = DPR(), W = cv.width = cv.clientWidth * d, H = cv.height = cv.clientHeight * d, g = cv.getContext('2d'), fs = ac.sampleRate;
-  g.fillStyle = '#06090b'; g.fillRect(0, 0, W, H); const X = f => Math.log10(f / 20) / 3 * W, Y = db => H / 2 - clamp(db, -18, 18) / 18 * (H / 2 - 6);
-  g.strokeStyle = '#18222b'; g.lineWidth = 1; for (const fr of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = X(fr); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (const db of [-12, -6, 0, 6, 12]) { g.beginPath(); g.moveTo(0, Y(db)); g.lineTo(W, Y(db)); g.stroke(); }
-  if (an && UI.playing) { an.getFloatFrequencyData(specBuf); const bin = fs / an.fftSize; g.beginPath(); g.moveTo(0, H); for (let x = 0; x < W; x += 2 * d) { const f = 20 * Math.pow(1000, x / W), i = Math.min(specBuf.length - 1, Math.round(f / bin)); g.lineTo(x, H - clamp((specBuf[i] + 100) / 90, 0, 1) * H); } g.lineTo(W, H); g.fillStyle = '#ffffff12'; g.fill(); }
-  g.strokeStyle = eq.on ? color : '#4a5866'; g.lineWidth = 2 * d; g.beginPath(); for (let i = 0; i <= 240; i++) { const f = 20 * Math.pow(1000, i / 240), x = X(f), y = Y(eqResponseDb(eq, f, fs)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-  g.fillStyle = '#4a5c6a'; g.font = `${9 * d}px Inter,system-ui`; for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, X(f) + 2, H - 3 * d);
-  for (const key of ['low','mid','hmid','high']) {
-    g.beginPath(); g.arc(X(eq[key+'f']),Y(eq[key]),6*d,0,2*Math.PI);
-    g.fillStyle = '#09141c'; g.fill();
-    g.strokeStyle = eq.on ? '#38e1ff' : '#98adba'; g.lineWidth = 2*d; g.stroke();
-  }
-  if (an && UI.playing) cv.eqTimer = setTimeout(() => drawEq(cv, eq, color, an), 120);
 }
 function stripEditor(box, owner, eq, comp, color, onChange, t, an) {
   const fx = (title, obj, build) => { const d = document.createElement('div'); d.className = 'fx bz'; d.innerHTML = `<header><span>${title}</span><button class="${obj.on ? 'on' : ''}">${obj.on ? 'ACTIVO' : 'APAGADO'}</button></header>`; d.querySelector('button').onclick = () => { commit(); obj.on = !obj.on; onChange(); inspector(); strips(); }; build(d); box.append(d); };
   fx('EQ · BENZAI SVF', eq, d => {
-    const cv = document.createElement('canvas'); cv.className = 'eq'; d.append(cv); const upd = () => { onChange(); drawEq(cv, eq, color, an); };
-
+    const upd = () => { onChange(); graph.draw(); };
     d.append(chk('Paso alto', eq.hpOn ?? eq.hp > 20.5, v => { eq.hpOn = v; upd(); }), row('Frec. PA', eq.hp, 20, 600, 1, ' Hz', v => { eq.hp = v; upd(); }), sel('Pendiente', [[0, '12 dB/oct'], [1, '18 dB/oct'], [2, '24 dB/oct']], eq.hpSlope, v => { eq.hpSlope = +v; upd(); }),
       row('Graves', eq.low, -15, 15, .5, ' dB', v => { eq.low = v; upd(); }, 'eq.low', t), row('Frec. graves', eq.lowf, 40, 500, 1, ' Hz', v => { eq.lowf = v; upd(); }),
       row('Medios graves', eq.mid, -15, 15, .5, ' dB', v => { eq.mid = v; upd(); }, 'eq.mid', t), row('Frec.', eq.midf, 100, 3000, 10, ' Hz', v => { eq.midf = v; upd(); }), row('Q', eq.midq, .3, 8, .1, '', v => { eq.midq = v; upd(); }),
       row('Medios agudos', eq.hmid, -15, 15, .5, ' dB', v => { eq.hmid = v; upd(); }, 'eq.hmid', t), row('Frec.', eq.hmidf, 800, 12000, 10, ' Hz', v => { eq.hmidf = v; upd(); }), row('Q', eq.hmidq, .3, 8, .1, '', v => { eq.hmidq = v; upd(); }),
       row('Agudos', eq.high, -15, 15, .5, ' dB', v => { eq.high = v; upd(); }, 'eq.high', t), row('Frec. agudos', eq.highf, 2000, 16000, 10, ' Hz', v => { eq.highf = v; upd(); }),
       chk('Paso bajo', eq.lpOn, v => { eq.lpOn = v; upd(); }), row('Frec. PB', eq.lp, 1000, 20000, 10, ' Hz', v => { eq.lp = v; upd(); }));
-    bindEqPoints(cv,eq,d);
-    eqWindow(d,cv,eq,() => drawEq(cv,eq,color,an),onChange);
-    setTimeout(() => drawEq(cv, eq, color, an), 30);
+    const graph = createStudioEQ({
+      panel:d, eq, response:eqResponseDb, sampleRate:ac.sampleRate, analyser:an,
+      isPlaying:()=>UI.playing, commit
+    });
+    d.querySelector('header').after(graph.element);
+    eqWindow(d,eq,graph.draw,onChange);
+    requestAnimationFrame(graph.draw);
   });
   fx('Compresor · BENZAI', comp, d => {
     d.append(row('Umbral', comp.thr, -50, 0, .5, ' dB', v => { comp.thr = v; onChange(); }, 'comp.thr', t), row('Relación', comp.ratio, 1, 20, .1, ':1', v => { comp.ratio = v; onChange(); }), row('Ataque', comp.att, .1, 100, .1, ' ms', v => { comp.att = v; onChange(); }), row('Liberación', comp.rel, 10, 2000, 5, ' ms', v => { comp.rel = v; onChange(); }), row('Rodilla', comp.knee, 0, 24, .5, ' dB', v => { comp.knee = v; onChange(); }), row('Ganancia', comp.makeup, 0, 24, .5, ' dB', v => { comp.makeup = v; onChange(); }),

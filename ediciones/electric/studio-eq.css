@@ -1,0 +1,62 @@
+/* The LED faceplate is shared with the pedalboard. Size the SVF independently. */
+.studio-led{margin:0 0 8px;min-width:0}
+.studio-led .led-eq-screen{height:112px;cursor:default}
+.studio-led .led-eq-node{cursor:move}
+.studio-led .led-eq-hud{padding:8px 8px 0;gap:4px}
+.studio-led .led-eq-hud output{font-size:11px;line-height:1.2}
+.studio-led .led-eq-badge{font-size:9px;letter-spacing:.02em}
+.studio-led.preview .led-eq-badge{color:#ffd19b}
+.studio-led.preview .led-eq-badge i{background:#ffb15e;box-shadow:0 0 7px #ffaf56}
+.studio-led .led-eq-hint,.studio-led .led-eq-footer{display:none}
+.studio-led .led-eq-labels text{font-size:10px;fill:#8fb6c7}
+.studio-led .led-eq-line{stroke-width:2}
+.studio-led .led-eq-cursor text{font-size:12px}
+.studio-led.is-dragging .led-eq-node{cursor:grabbing}
+.eq-console .studio-led .led-eq-screen{height:clamp(172px,calc(90dvh - 428px),430px)}
+.eq-console .studio-led .led-eq-line{stroke-width:3}
+.eq-console .studio-led .led-eq-labels text{font-size:12px}
+.eq-console .studio-led .led-eq-hud{padding:12px 18px 3px}
+.eq-console .studio-led .led-eq-hud output{font-size:17px}
+.eq-console .studio-led .led-eq-badge{font-size:11px;letter-spacing:.08em}
+.eq-console .studio-led .led-eq-hint{display:block;color:#92c8db}
+.eq-console .studio-led .led-eq-footer{display:flex;color:#89b4c8;padding:2px 18px 10px}
+dialog.eq-console{width:min(1260px,96vw);max-height:96dvh;overflow:auto;scrollbar-color:#37515f #060d13}
+.eq-console .fx.bz{padding:clamp(12px,1.4vw,21px);background:radial-gradient(ellipse at 20% 0,#122531,#080e15 65%)}
+.eq-console .fx.bz header span{font-size:15px;color:#d5f1fa;line-height:1.2}
+.eq-console .eq-bank{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.eq-console .eq-bank section{min-width:0;padding:9px 14px}
+.eq-console .eq-bank .row{min-width:0;min-height:33px}
+.eq-console .eq-bank .row :is(input[type=range],select){min-width:0;width:100%}
+.eq-console .eq-bank .row input[type=range]{height:25px;margin:0 0 4px}
+@media(min-width:861px) and (max-height:850px){
+ .eq-console .fx.bz{padding:10px 14px}
+ .eq-console .fx.bz header{margin-bottom:8px}
+ .eq-console .eq-bank{gap:7px}
+ .eq-console .eq-bank section{padding:7px 11px}
+ .eq-console .eq-bank .row input[type=range]{margin-bottom:1px;height:23px}
+ .eq-console .studio-led .led-eq-screen{height:clamp(155px,calc(93dvh - 403px),355px)}
+ .eq-console .studio-led .led-eq-hud{padding-top:7px}
+ .eq-console .studio-led .led-eq-footer{padding-bottom:6px}
+}
+@media(max-width:860px){
+ .eq-console .eq-bank{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .eq-console .studio-led .led-eq-screen{height:clamp(156px,29dvh,310px)}
+ .eq-console .studio-led .led-eq-hint{display:none}
+}
+@media(max-width:600px){
+ .eq-console .eq-bank{grid-template-columns:minmax(0,1fr)}
+ .eq-console .fx.bz{padding:8px}
+ .eq-console .fx.bz header{gap:5px}
+ .eq-console .fx.bz header span{font-size:11px}
+ .eq-console .fx.bz header button{padding:5px 10px}
+ .eq-console .studio-led .led-eq-footer{display:none}
+ .eq-console .studio-led .led-eq-hud{padding:10px}
+ .eq-console .studio-led .led-eq-hud output{font-size:14px}
+ .eq-console .studio-led .led-eq-labels text{font-size:10px}
+}
+@media(pointer:coarse){.eq-console .eq-bank .row input[type=range]{height:44px}}
+@media(max-width:860px) and (min-height:510px) {
+ .eq-console .fx.bz header{height:42px;position:sticky;top:0;z-index:4;margin-bottom:0;background:#10202b;box-shadow:0 -12px 0 12px #10202b}
+ .eq-console .studio-led{position:sticky;top:42px;z-index:3;box-shadow:0 0 0 6px #10202b,0 10px 14px #03090ea8}
+ .eq-console .eq-bank .row{scroll-margin-top:calc(29dvh + 120px)}
+}

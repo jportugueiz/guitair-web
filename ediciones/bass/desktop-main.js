@@ -1,5 +1,5 @@
-import {createLedEQ} from './led-eq.js';
-import {mountMaster31} from './master-geq31.js';
+import {createLedEQ} from './led-eq.js?v=eq81';
+import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
@@ -10,7 +10,7 @@ import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
-import {decoratePedal,mountLiveWorkspace} from './live-workspace.js';
+import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=eq81';
 import { AInsteinPedalera } from './ainstein.js?v=web-studio-24';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
@@ -18,7 +18,7 @@ import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=studio-70';
+import { mountStudio } from './studio-panel.js?v=eq81';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];

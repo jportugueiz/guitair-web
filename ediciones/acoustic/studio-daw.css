@@ -67,7 +67,6 @@ select,input[type=number]{background:#0d1115;border:1px solid var(--line2);borde
 .row{display:grid;grid-template-columns:84px 1fr 56px;align-items:center;gap:6px;margin:5px 0;font-size:12px;color:#aebbc6}
 .row output{text-align:right;font:11px var(--mono);color:var(--text)}
 input[type=range]{accent-color:var(--acc);width:100%}
-canvas.eq{width:100%;height:90px;background:#06090b;border-radius:6px;display:block;margin-bottom:6px}
 .console{position:fixed;left:0;right:0;bottom:26px;height:var(--console,330px);background:linear-gradient(#151a20,#0e1216);border-top:1px solid #000;display:flex;flex-direction:column}
 .console-head{display:flex;justify-content:space-between;align-items:center;padding:3px 10px;font-size:10px;letter-spacing:.25em;color:var(--mute);border-bottom:1px solid #000}
 .console-head button{padding:0 8px;border:0;background:transparent}
@@ -181,7 +180,6 @@ button.addfx{border-style:dashed;color:#9fe8ff}
 .drop.small{padding:8px;margin:6px 0}
 .hint.gr b{color:#ffb3b3;font-family:var(--mono)}
 .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
-canvas.eq{height:110px}
 @media(max-width:1500px){.analysis{width:380px}}
 .strip{gap:3px!important}.fadebox{min-height:80px}
 .strip .msr{align-items:center;flex-wrap:wrap;justify-content:center}
@@ -350,7 +348,6 @@ select,input[type=number]{min-height:34px;background:#0D1016;border:1px solid va
 .fx header button{min-height:28px;border-radius:999px}
 .row{color:var(--soft)}.row output{color:var(--lime)}
 input[type=range]{accent-color:var(--lime)}
-canvas.eq{background:#06070A;border-radius:10px}
 
 /* mezclador */
 .console{background:#06070A;border-top:1px solid var(--line)}
@@ -494,7 +491,6 @@ dialog.eq-console{width:min(1120px,96vw);max-height:94vh;overflow:auto;border:1p
 .eq-console header span{margin-right:auto;letter-spacing:.14em}
 .eq-console header button{padding:6px 20px;font-size:12px}
 .eq-console .eq-expand{display:none}
-.eq-console canvas.eq{height:clamp(190px,35vh,390px);box-shadow:0 1px #46515c,0 -2px 5px #000}
 .eq-console .eq-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px;margin-top:16px}
 .eq-bank section{padding:10px 14px;background:#10151b;border:1px solid #28303a;border-radius:10px;box-shadow:inset 0 1px #ffffff0c}
 .eq-bank .row{grid-template-columns:minmax(0,1fr) auto;margin:0;gap:3px;min-height:40px;color:#b7c6d3}
