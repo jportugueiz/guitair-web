@@ -296,5 +296,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const id=voice===1?2:voice>16&&voice<=32?voice-16:voice;
   return targets[edition].find(([key])=>key===id)?.[1]||'Original';
  }
- return {openGallery,activeLabel,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
+ // Audition the exact factory controls without writing to the user's rig.
+ function comparisonVoice(id){
+  if(!id)return {instrument_voice:0};
+  if(!targets[edition].some(([n])=>n===id))throw Error('Guitarra no disponible.');
+  const voice=physical[id]||id;
+  const gains=voice===21?factoryTele(voicings[id],0):physicalResidual[voice]||voicings[id];
+  const values={instrument_voice:voice,instrument_source:0};
+  centers.forEach((hz,i)=>values['instrument_'+hz+'_db']=gains[i]);
+  return values;
+ }
+ return {comparisonVoice,choices:targets[edition],openGallery,activeLabel,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
 }

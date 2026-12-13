@@ -1,5 +1,6 @@
+import {mountComparison} from './guitar-comparison.js?v=escucha-78';
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=voices-63';
+import {mountInputInstrument} from './instrument-input.js?v=escucha-78';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
 import {mountToneFinder} from './tone-finder.js?v=tone-53';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
@@ -8,7 +9,7 @@ import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.j
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=fit-74',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=escucha-78',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -109,7 +110,7 @@ function dimension(){
 const fitObserver=new ResizeObserver(()=>{if(dialog.open&&pic)dimension();});
 fitObserver.observe(q('.ae-workbench'));
 fitObserver.observe(q('.ae-switches'));
-let livePreview=null;
+let livePreview=null,comparison=null;
 let previewBus=null,activeVoice=null,previewEpoch=0,previewLength=0;
 function fadeOutVoice(voice,when){
  if(!voice)return;
@@ -118,6 +119,7 @@ function fadeOutVoice(voice,when){
  voice.node.stop(when+.07);
 }
 function stopPlayback(){
+ comparison?.stop();
  clearTimeout(replayTimer);request++;playing=false;
  if(activeVoice)fadeOutVoice(activeVoice,audio.currentTime);
  if(drySource){try{drySource.stop();}catch{}drySource.disconnect();drySource=null;}
@@ -139,7 +141,7 @@ async function refreshRenderedTake(){
  // Targets before the audition selector are -32.5 and -25 LUFS.
  // Keep at least 6.5 dB true peak headroom on the direct reference.
  const monitorTrim={
- electric:{0:[-1.1,-4.6],3:[-10.3,-6.8],4:[1.2,-2.3],5:[4.2,-3.3],6:[1.5,-4.0],7:[-4.5,-4.5],16:[-1.3,-4.8],17:[-6.9,-9.4],18:[-9.6,-8.1],26:[-1.4,-2.9],27:[-7.3,-6.8]},
+ electric:{0:[-2.3,-5.8],3:[-10,-6.5],4:[-3.3,-6.8],5:[2.3,-5.2],6:[2.5,-3],7:[-6.3,-6.3],16:[-.9,-4.4],17:[-8.2,-10.7],18:[-10.6,-9.1],26:[-1.6,-3.1],27:[-8.5,-8]},
  acoustic:{0:[-1.0,-2.5],8:[-4.1,-1.6],9:[-3.2,0.1],10:[-4.2,-1.7],14:[-4.2,-1.7],19:[-1.3,-0.8],20:[-2.7,-2.2],21:[-2.7,-1.2],29:[2.0,0.4]},
  bass:{0:[-7.2,-8.7],11:[-5.9,-9.4],12:[-10.5,-10.0],13:[-10.0,-7.3],15:[-8.1,-9.6],22:[-5.8,-5.3],23:[-7.7,-4.2],24:[-8.8,-5.4],25:[-10.4,-7.6],28:[4.4,-0.1]}
  };
@@ -170,15 +172,16 @@ function listenGain(){
  return 10**((Number(q('.ae-level').value)+trim)/20);
 }
 function schedulePreview(){
+ comparison?.stop();
  if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);
  if(bridge.makeAmpPreview){livePreview?.update(previewParams(store.params,edition));return;}
  if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(protect(refreshRenderedTake),160);}
 }
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds,audition_level:previewParams(store.params,edition).amp_level_db});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
-async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
+async function play(){comparison?.stop();await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value);
- try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav?v=clean1')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
+ try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di-78.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
   const preview=await bridge.makeAmpPreview(audio,previewParams(store.params,edition));
   if(request!==generation||!dialog.open){preview.close();return;}
@@ -202,7 +205,7 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
   if(livePreview)previewBus.connect(livePreview.node);
   monitor=micChain(audio,livePreview?.node||previewBus,analyser,mic);analyser.connect(stream).connect(limiter);
  }
- const loopDI=previewLength===seconds&&drySource?drySource.buffer:previewLoop(audio,di,seconds);
+ const loopDI=previewLength===seconds&&drySource?drySource.buffer:previewLoop(audio,di,seconds,0);
  const heard=livePreview?loopDI:previewLoop(audio,buf,seconds,0);
  const start=audio.currentTime+.025;
  if(previewLength!==seconds){
@@ -223,6 +226,7 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
 }
 let originalMic={...micDefaults},loadedMicPreset;
 function updateMic(){
+ comparison?.stop();
  api.audio.setAmpMic?.(mic);
  for(const el of dialog.querySelectorAll('[data-m]')){const key=el.dataset.m;el.value=mic[key];if(key!=='model'){el.disabled=mic.model==='direct';el.nextElementSibling.textContent=mic[key]+({position:' %',distance:' cm',angle:'°'}[key]);}}
  const position=q('.ae-placement');position.hidden=mic.model==='direct';
@@ -401,6 +405,10 @@ function paint(now){
  if(playing&&source){analyser.getFloatTimeDomainData(samples);let sum=0;for(const v of samples)sum+=v*v;output=Math.sqrt(sum/samples.length);
  // Only one measured bus is available from the rendered WAV.
  if(dryMeter){dryMeter.getFloatTimeDomainData(samples);let energy=0;for(const v of samples)energy+=v*v;input=Math.sqrt(energy/samples.length);}
+ }else if(comparison?.meter()){
+  comparison.meter().getFloatTimeDomainData(samples);
+  let sum=0;for(const v of samples)sum+=v*v;
+  output=Math.sqrt(sum/samples.length);
  }else if(now-nativeTick<700){input=lastNative.input_rms||0;output=lastNative.output_rms||0;}
  const smooth=(v,t,attack,release)=>v+(t-v)*(1-Math.exp(-dt/(t>v?attack:release)));
  needleIn=smooth(needleIn,input,.075,.22);needleOut=smooth(needleOut,output,.075,.22);
@@ -506,7 +514,7 @@ q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina l
 });
 q('.ae-model').onchange=protect(e=>model(Number(e.target.value)));
 q('.ae-power').onclick=protect(()=>{setRaw({amp_enabled:!store.params.amp_enabled},'Encendido del amplificador');});
-q('.ae-level').onchange=()=>{if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.03);};
+q('.ae-level').onchange=()=>{comparison?.updateVolume();if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.03);};
 q('.ae-duration').onchange=()=>{if(playing)protect(play)();};
 q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.dispatchEvent(new MouseEvent("click",{bubbles:true}));a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
@@ -522,14 +530,31 @@ q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
  const buf=await audio.decodeAudioData(await (await fetch(file.url)).arrayBuffer());download(file.micApplied?wavBlob(buf):await printMic(buf,mic),currentName()+'-toma.wav');status('Toma preparada.');
 });
 const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
- edition,store,apply:(changes,label)=>{apply(changes,label);schedulePreview();}
+ edition,store,apply
+});
+comparison=mountComparison(q('.ae-listen'),{
+ inputInstrument,bridge,stopPlayback,status,context:async()=>{await ensureAudio();return audio;},
+ getParams:()=>previewParams(store.params,edition),getMic:()=>({...mic}),level:()=>Number(q('.ae-level').value)
 });
 const instrumentButton=q('.ae-instruments');
 instrumentButton.textContent=edition==='bass'?'Elegir bajo':'Elegir guitarra';
 guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery();
+// The preview has its own worklet. A preset or an external control can
+// replace the voice or its calibration without clicking a gallery card.
+const voiceKeys=['instrument_voice','instrument_source',...[63,125,250,500,1000,2000,4000,8000].map(f=>'instrument_'+f+'_db')];
+let heardInstrument;
 function syncInstrumentLabel(){
  const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+inputInstrument.activeLabel();
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
+ const id=store.params.amp_type;
+ if(dialog.open&&type!==id&&ids.includes(id))queueMicrotask(()=>{
+  if(dialog.open&&type!==id&&store.params.amp_type===id)protect(()=>model(id,false))();
+ });
+ const signature=voiceKeys.map(key=>store.params[key]).join('|');
+ if(signature===heardInstrument)return;
+ heardInstrument=signature;
+ schedulePreview();
+ if(playing&&livePreview)status('Toma real · '+inputInstrument.activeLabel());
 }
 store.subscribe(syncInstrumentLabel);
 syncInstrumentLabel();
@@ -565,7 +590,18 @@ document.addEventListener('click',e=>{
  const face=e.target.closest('#r04-amp-face');
  if(face){e.preventDefault();protect(()=>open(face.dataset.ampId===undefined?undefined:Number(face.dataset.ampId)))();}
 });
-function deepLink(){if(location.hash==='#instrumento'){inputInstrument.openGallery();return;}if(location.hash==='#microfonos'){protect(async()=>{
+function deepLink(){
+ const pair=location.hash.match(/^#comparar-(tele-6120|strat-lp)-e2-sm57$/);
+ if(pair){
+  protect(async()=>{
+   await open(26);
+   if(!dialog.open)return;
+   setRaw({amp_enabled:true},'Comparar con E2');
+   mic={...micDefaults,model:'shure-sm57'};updateMic();
+   comparison.reveal(pair[1]==='tele-6120'?[5,2]:[3,4]);
+  })();return;
+ }
+ if(location.hash==='#comparar-guitarras'){protect(async()=>{await open();comparison.reveal();})();return;}if(location.hash==='#instrumento'){inputInstrument.openGallery();return;}if(location.hash==='#microfonos'){protect(async()=>{
  await open();const box=q('.ae-capture');box.open=true;
  if(mic.model==='direct'){mic.model='shure-sm57';updateMic();}
  q('.ae-placement').scrollIntoView({block:'center'});

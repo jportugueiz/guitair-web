@@ -355,3 +355,14 @@
 #amp-editor .ae-bay [data-model="6"] .ae-mini-knob{width:64px;height:64px;margin:5px 0 7px}
 #amp-editor .ae-bay [data-model="6"] .ae-sw-knob span{font-size:10px;letter-spacing:0}
 #amp-editor .ae-bay [data-model="6"] .ae-sw-knob output{padding:2px;min-width:25px;font-size:11px}
+#amp-editor .ae-compare{margin:.55rem 0;border:1px solid #325260;border-radius:8px;background:#101a21;color:#d7f6fa;padding:0 12px}
+#amp-editor .ae-compare summary{cursor:pointer;color:#8feaff;font-weight:650}
+#amp-editor .ae-compare .ab-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(182px,100%),1fr));gap:10px}
+#amp-editor .ab-pair label{display:flex;align-items:center;gap:7px;min-width:0;font-weight:700}
+#amp-editor .ab-pair select{min-width:0;width:100%}
+#amp-editor .ab-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;font-size:13px}
+#amp-editor .ab-line input{accent-color:#55dcff}
+#amp-editor .ae-compare p{font-size:13px;margin:9px 0;color:#b7d4dc}
+#amp-editor .ae-compare[data-side="A"] .ab-pair label:first-child select,#amp-editor .ae-compare[data-side="B"] .ab-pair label:last-child select{border-color:#61edff;box-shadow:0 0 9px #00c3ff66;color:#adf6ff}
+#amp-editor .ae-compare small{display:block;color:#aac0ca;font-size:12px;padding-bottom:10px}
+#amp-editor .ae-compare a{color:#b4dee9}

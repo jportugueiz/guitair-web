@@ -42,15 +42,14 @@ function temporaryUrl(blob){
   return {url};
 }
 
-async function renderPreview(bridge,seconds,params){
+async function renderPreview(bridge,seconds,params,asBuffer=false){
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
   bridge.module??=bytes(asset('./pedal-dsp-206v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
-  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di.wav?v=clean1')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
+  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di-78.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
   const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-202-or1.js'))]);
-  const offset=seconds===8?12:0;
-  if(di.duration+.0001<seconds+offset)throw Error('La pista DI está incompleta.');
-  const src=ctx.createBufferSource();src.buffer=previewLoop(ctx,di,seconds,offset);
+  if(di.duration+.0001<seconds)throw Error('La pista DI está incompleta.');
+  const src=ctx.createBufferSource();src.buffer=previewLoop(ctx,di,seconds,0);
   const dsp=new AudioWorkletNode(ctx,'pedalera-dsp',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,channel:0,params,loopSeconds:1}});
   let timer;
   try{
@@ -61,6 +60,7 @@ async function renderPreview(bridge,seconds,params){
     });
     src.connect(dsp).connect(ctx.destination);src.start(0,0,seconds);
     const [result]=await Promise.all([ctx.startRendering(),ready]);
+    if(asBuffer)return result;
     return wave([[result.getChannelData(0),result.getChannelData(1)]],rate);
   }finally{clearTimeout(timer);src.disconnect();dsp.disconnect();dsp.port.close();}
 }
@@ -104,6 +104,7 @@ function stopRecording(bridge){
 export class WebBridge{
   constructor(bootstrap,edition){this.bootstrap=bootstrap;this.edition=edition;this.transition=0;this.web=true;this.renderQueue=Promise.resolve();this.mics=new Map();
     window.addEventListener('guitair-web-metrics',({detail})=>window.dispatchEvent(new CustomEvent('benzai-meters',{detail:{...detail,running:Boolean(window.guitairDesktop?.audio?.running)}})));}
+  comparePhrase(params){return renderPreview(this,4,params,true);}
   async makeAmpPreview(context,params){
     if(!context.audioWorklet)throw Error('La escucha en vivo necesita AudioWorklet.');
     this.previewContexts??=new WeakMap();

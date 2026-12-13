@@ -1,0 +1,115 @@
+{
+  "credit": "Guitar-TECHS, P3_music, directinput_03, 04 y 05. Hegel Pedroza, Wallace Abreu, Ryan M. Corey e Iran R. Roman, ICASSP 2025. https://zenodo.org/records/14963133 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · Selección, montaje con fundidos, reducción de fondo y ajuste de nivel de tres tomas reales de guitarra eléctrica.",
+  "source_url": "https://zenodo.org/records/14963133",
+  "source_md5": "071ba80aecf00f4a31fbd167b3f22198",
+  "setup": "Guitar-TECHS Player 03 Sire T7 bridge + neck direct input via UMC202HD",
+  "setup_url": "https://guitar-techs.github.io/",
+  "files": [
+    {
+      "source": "P3_music/audio/directinput/directinput_03.wav",
+      "sha256": "84980b5468f3315171e4e546a1d38d54e4c368ccb5fee72c759e0915f346fad0",
+      "source_seconds": [
+        10.77,
+        24.15
+      ],
+      "destination_seconds": 0.0,
+      "level_change_dB": -4.557414713532022,
+      "fade_in_ms": 15.0,
+      "fade_out_ms": 65.0
+    },
+    {
+      "source": "P3_music/audio/directinput/directinput_04.wav",
+      "sha256": "2d1337a6249757f2081bc9aa3eca003e7ff0a4c3f56c72e436aec366bbee3043",
+      "source_seconds": [
+        0,
+        23.94
+      ],
+      "destination_seconds": 13.315,
+      "level_change_dB": -4.6908644295945265,
+      "fade_in_ms": 65.0,
+      "fade_out_ms": 65.0
+    },
+    {
+      "source": "P3_music/audio/directinput/directinput_05.wav",
+      "sha256": "71a6831d1c6280b305ad78f5cbeae58673191b7ac05a164b33ac9b5e4e8ace1e",
+      "source_seconds": [
+        31.35,
+        54.16
+      ],
+      "destination_seconds": 37.19,
+      "level_change_dB": -2.158143479329688,
+      "fade_in_ms": 65.0,
+      "fade_out_ms": 150.0
+    }
+  ],
+  "output_sha256": "e7ec44254b8d96ea466271526f6d01abd454c0a033f1d89a286f3daea17fd4ef",
+  "processing": "48 kHz mono PCM24, gain, half-cosine fades; per-take STFT background reduction using 2048 bins, overlap 75%, gain floor 0.14 above 3.4 kHz, retained low frequencies below 1.2 kHz. No generated signal",
+  "baseline": {
+    "seconds": 60.0,
+    "peak": -11.397699936255599,
+    "rms": -27.466770544125648,
+    "active": 0.9816666666666667,
+    "hi": 0.0016033707258176141,
+    "h4": 7.895511563225475e-05,
+    "mid": 0.005554129737814085,
+    "noise": 4.2306205979001427e-07,
+    "nDistinct": 21
+  },
+  "new": {
+    "seconds": 60.0,
+    "peak": -11.739473364160038,
+    "rms": -27.46677054681655,
+    "active": 0.9733333333333334,
+    "hi": 0.0037681645208383825,
+    "h4": 0.000740197632197858,
+    "mid": 0.021626255831913816,
+    "noise": 2.6963117240497675e-06,
+    "nDistinct": 35
+  },
+  "baseline_noise": {
+    "8k-16k dBFS": [
+      -98.59,
+      -96.71,
+      -89.72
+    ],
+    "3–6 dBFS": [
+      -104.28,
+      -78.48,
+      -64.76
+    ]
+  },
+  "new_noise": {
+    "8k-16k dBFS": [
+      -99.37,
+      -96.45,
+      -82.27
+    ],
+    "3–6 dBFS": [
+      -101.26,
+      -72.64,
+      -56.75
+    ]
+  },
+  "loop4": {
+    "seconds": 4.0,
+    "peak": -11.739473364160038,
+    "rms": -26.030690942309406,
+    "active": 1.0,
+    "hi": 0.007634828573569945,
+    "h4": 0.0031823830161655693,
+    "mid": 0.03572041311661925,
+    "noise": 6.022404953194473e-06,
+    "nDistinct": 13
+  },
+  "loop8": {
+    "seconds": 8.0,
+    "peak": -11.739473364160038,
+    "rms": -26.087068629487135,
+    "active": 0.9875,
+    "hi": 0.005062290327352616,
+    "h4": 0.001824816999079626,
+    "mid": 0.03397866022856263,
+    "noise": 4.065043294853392e-06,
+    "nDistinct": 15
+  }
+}
