@@ -1,5 +1,5 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=acoustic-56';
+import {mountInputInstrument} from './instrument-input.js?v=body-57';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
 import {mountToneFinder} from './tone-finder.js?v=acoustic-56';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
