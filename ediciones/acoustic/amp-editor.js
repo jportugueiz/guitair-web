@@ -2,12 +2,12 @@ import {mountInputInstrument} from './instrument-input.js?v=web-studio-24';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js';
-import {mountAmpPanel} from './amp-editor-panel.js?v=web-studio-26';
+import {mountAmpPanel} from './amp-editor-panel.js?v=web-studio-26b';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-26',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-26b',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -293,7 +293,7 @@ function paint(now){
   const halo=ctx.createRadialGradient(0,0,0,0,0,1.4);halo.addColorStop(0,kind==='heat'?'#ffaf4d':'#82eafa');halo.addColorStop(1,'transparent');
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=strength*(kind==='heat'?.18:.1)+Math.min(.12,needleOut*.22)*strength;ctx.fillStyle=halo;ctx.fillRect(-1.4,-1.4,2.8,2.8);ctx.restore();
  }
- for(const [x,y,w,h,bus] of layout.meters||[])drawMeter(x,y,w,h,powered?(bus==='in'?needleIn:needleOut):0,type===28?'#7b4998':'#62aebe');
+ if(false)for(const [x,y,w,h,bus] of layout.meters||[])drawMeter(x,y,w,h,powered?(bus==='in'?needleIn:needleOut):0,type===28?'#7b4998':'#62aebe');
  for(const [x,y,w,h] of layout.bars||[]){
   const v=powered?Math.max(0,(20*Math.log10(Math.max(needleOut,1e-6))+54)/54):0;
   ctx.fillStyle='#151918';ctx.fillRect(x-w/2,y-h/2,w,h);
