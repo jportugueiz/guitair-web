@@ -515,31 +515,66 @@ function updateAudioStatus(status){
   if(!running&&status.state!=='starting')clearMetrics();
   if(error){$('#device-message').textContent=status.message;$('#device-message').hidden=false;}
 }
+const deviceDialog=$('#device-dialog'), deviceMessage=$('#device-message');
+let discovery=0;
+function deviceNotice(text,loading=false){
+  deviceMessage.textContent=text;
+  deviceMessage.toggleAttribute('data-loading',loading);
+  deviceMessage.hidden=!text;
+}
 async function refreshDevices(){
+  const ticket=++discovery;
+  if(!navigator.mediaDevices?.getUserMedia){
+    deviceNotice('Este navegador no ofrece entrada de audio. Abre el enlace HTTPS directamente en Chrome, Edge o Safari y permite el micrófono.');
+    return;
+  }
+  if(!navigator.mediaDevices.enumerateDevices){
+    deviceNotice('El navegador solo permite usar el dispositivo predeterminado.');
+    return;
+  }
+  deviceNotice('Buscando dispositivos… Si el navegador pide acceso al micrófono, permite la entrada para ver tu interfaz.',true);
   try{
     const devices=await audio.devices();
+    if(ticket!==discovery)return;
+    deviceNotice(devices.inputs.length?'':'No se detectó ninguna entrada. Conecta tu interfaz y pulsa «Actualizar dispositivos».');
     for(const [selector,kind,label] of [['#input-device','inputs','Entrada'],['#output-device','outputs','Salida']]){
       const select=$(selector), previous=select.value;select.replaceChildren(new Option('Dispositivo predeterminado',''));
       devices[kind].filter(d=>d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').forEach((d,index)=>select.add(new Option(d.label||`${label} ${index+1} · nombre disponible con permiso`,d.deviceId)));
       if([...select.options].some(o=>o.value===previous))select.value=previous;
     }
-  }catch(error){notify(error.message,'error');}
+  }catch(error){
+    if(ticket===discovery)deviceNotice(error.message+' Después pulsa «Actualizar dispositivos».');
+  }
 }
-$('#device-button').addEventListener('click',()=>{showDialog('device-dialog');refreshDevices();updateLatency();});
+function openDevices(){
+  showDialog('device-dialog');
+  deviceDialog.scrollTop=0;
+  updateLatency();
+  refreshDevices();
+}
+// An early click already opened the dialog. Never reopen one the user closed.
+window.addEventListener('guitair-console-ready',()=>{
+  $('#device-start').disabled=false;
+  $('#refresh-devices').disabled=false;
+  deviceNotice('');
+  if(deviceDialog.open)openDevices();
+},{once:true});
+deviceDialog.addEventListener('close',()=>{++discovery;});
+$('#device-button').addEventListener('click',openDevices);
 $('#refresh-devices').addEventListener('click',refreshDevices);
 async function startAudio(){
-  if(busyAudio)return;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;$('#device-message').hidden=true;
+  if(busyAudio)return;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;++discovery;deviceNotice('');
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
     await audio.start({inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value),latencyHint:$('#audio-latency').value});
-    await refreshDevices();updateLatency();$('#device-dialog').close();notify('Audio activo. Los medidores muestran la señal real.','success');
-  }catch(error){$('#device-message').textContent=error.message;$('#device-message').hidden=false;notify(error.message,'error');showDialog('device-dialog');}
+    updateLatency();deviceDialog.close();notify('Audio activo. Los medidores muestran la señal real.','success');
+  }catch(error){deviceNotice(error.message);showDialog('device-dialog');deviceDialog.scrollTop=0;}
   finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;}
 }
 $('#device-start').addEventListener('click',startAudio);
-$('#audio-button').addEventListener('click',async()=>{if(busyAudio)return;if(audio.running){await audio.stop();notify('Audio detenido. Tu sonido sigue guardado.');}else{showDialog('device-dialog');await refreshDevices();}});
-navigator.mediaDevices?.addEventListener('devicechange',()=>{if($('#device-dialog').open)refreshDevices();});
+$('#audio-button').addEventListener('click',async()=>{if(busyAudio)return;if(audio.running){await audio.stop();notify('Audio detenido. Tu sonido sigue guardado.');}else openDevices();});
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(deviceDialog.open&&!busyAudio&&window.guitairDesktop)refreshDevices();});
 
 $('#save-preset').addEventListener('click',()=>{
   const form=$('#save-form'), current=store.currentPreset, select=form.elements.presetId;select.replaceChildren(new Option('Crear un nuevo preset',''));
