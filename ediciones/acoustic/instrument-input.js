@@ -39,6 +39,13 @@ const voicings={
 // idénticas salvo fondo y aros (Carcagno et al., JASA 2018: diferencias marginales, indistinguibles a ciegas).
 // La voz 10 sigue a la 7 aunque se recalibre la D-28; su calibración de usuario sigue siendo propia.
 voicings[10]=voicings[7];
+// Edición acústica: no hay selector de pastilla (no hay conversión de pastilla eléctrica).
+// Un preset con instrument_source>0 (por ejemplo, importado de la eléctrica) se devuelve a 0 al
+// cargarse, para que no aplique una conversión que el usuario no ve. El motor 202v tampoco la
+// aplica en las voces acústicas 7–11.
+export function acousticSourceFix(edition,params){
+ return edition==='acoustic'&&Number(params?.instrument_source||0)!==0?{instrument_source:0}:null;
+}
 export function mountInputInstrument(anchor,{edition,store,apply}){
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
@@ -54,6 +61,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   '<button class="ii-bypass">'+originalLabel+'</button><span class="ii-status" role="status"></span></div>';
  anchor.before(box);
  const q=s=>box.querySelector(s),select=q('select'),status=s=>q('.ii-status').textContent=s;
+ let fixingSource=false;
+ const enforceAcousticSource=()=>{
+  const fix=acousticSourceFix(edition,store.params);
+  if(!fix||fixingSource)return;
+  fixingSource=true;
+  queueMicrotask(()=>{try{apply(fix,'Acústica · entrada de captador (sin conversión de pastilla)');}catch(err){status(err.message);}finally{fixingSource=false;}});
+ };
+ enforceAcousticSource();
+ if(edition==='acoustic')store.subscribe?.(enforceAcousticSource);
  for(const [id,label] of targets[edition])select.add(new Option(label,id));
  const portrait=q('.ii-portrait'),thumb=portrait.querySelector('img');
  const gallery=document.createElement('dialog');
