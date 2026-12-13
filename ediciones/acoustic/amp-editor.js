@@ -1,13 +1,14 @@
-import {mountInputInstrument} from './instrument-input.js?v=web-studio-28';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp-sw-1';
+import {previewLoop} from './amp-preview-loop.js';
+import {mountInputInstrument} from './instrument-input.js?v=controls-33';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-33';
 import {mountToneFinder} from './tone-finder.js';
-import {layouts,assets} from './amp-editor-layouts.js?v=web-studio-27c';
-import {mountAmpPanel} from './amp-editor-panel.js?v=web-studio-27c';
+import {layouts,assets} from './amp-editor-layouts.js?v=controls-33';
+import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-33';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=web-studio-27c',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-33',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -16,7 +17,7 @@ guitars.classList.add('console-tab','instrument-gallery-button');
 document.querySelector('.console-tabs').append(opener,guitars);
 const dialog=document.createElement('dialog');dialog.id='amp-editor';dialog.setAttribute('aria-label','Editor de amplificador Benzai');
 dialog.innerHTML=`<header><label>Amplificador <select class="ae-model"></select></label><button type="button" class="ae-instruments">Guitarras</button><button class="ae-play">Escuchar toma real</button><button class="ae-power"></button></header>
-<div class="ae-workbench"><section class="ae-bay"><h2 class="ae-title"></h2><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><label>Duración <select class="ae-duration"><option value="60">1 minuto</option><option value="8">8 segundos</option></select></label><label>Volumen de escucha <select class="ae-level"><option value="-6">−6 dB</option><option value="0">0 dB</option><option value="6">+6 dB</option><option value="12" selected>+12 dB</option><option value="18">+18 dB</option><option value="24">+24 dB</option></select></label><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
+<div class="ae-workbench"><section class="ae-bay"><div class="ae-mount"><div class="ae-stage"><canvas></canvas></div></div></section><aside class="ae-strip"><div class="ae-tools ae-listen"><label>Duración <select class="ae-duration"><option value="60">1 minuto</option><option value="8">8 segundos</option></select></label><label>Volumen de escucha <select class="ae-level"><option value="-6">−6 dB</option><option value="0">0 dB</option><option value="6" selected>+6 dB</option><option value="12">+12 dB</option><option value="18">+18 dB</option><option value="24">+24 dB</option></select></label><output aria-live="polite"></output><span class="ae-status" role="status"></span></div>
 <details class="ae-capture"><summary>Micrófono y toma</summary><div class="ae-mic-body"><label>Micrófono virtual <select data-m="model"><option value="direct">Directo</option><option value="dynamic">Dinámico cardioide</option><option value="ribbon">Cinta bidireccional</option><option value="condenser">Condensador cardioide</option></select></label>
 <div class="ae-placement" title="Arrastra horizontalmente para distancia y verticalmente para centro o borde"><span class="ae-capsule"></span><span class="ae-axis">↑ Arriba · ↓ Abajo<br>← Acercar · Alejar →</span></div>
 <label>Altura en el cono <input type="range" min="-100" max="100" data-m="position"><span></span></label><label>Distancia <input type="range" min="2" max="100" data-m="distance"><span></span></label><label>Ángulo <input type="range" min="0" max="75" data-m="angle"><span></span></label>
@@ -35,18 +36,6 @@ const sourceNames=choices.choices||['Clean','Crunch','Lead',...({electric:['Dyna
 const ids=sourceIds.filter(id=>id!==1&&id!==2);
 const names=ids.map(id=>sourceNames[sourceIds.indexOf(id)]);
 ids.forEach((id,i)=>q('.ae-model').add(new Option(names[i],id)));
-const ampChoices=document.createElement('details');ampChoices.className='ae-model-library';
-const libraryTitle=document.createElement('summary');libraryTitle.textContent='Elegir amplificador';
-const cards=document.createElement('div');cards.className='ae-model-cards';
-for(const [i,id] of ids.entries()){
- const card=document.createElement('button');card.type='button';card.dataset.ampId=String(id);
- const picture=document.createElement('img');picture.alt='';picture.loading='lazy';
- picture.src=new URL(layouts[assets[id]]?.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);
- const label=document.createElement('span');label.textContent=names[i];
- card.append(picture,label);card.onclick=protect(async()=>{await model(id);ampChoices.open=false;});
- cards.append(card);
-}
-ampChoices.append(libraryTitle,cards);q('.ae-bay').prepend(ampChoices);
 let type=0,layout={},pic=null,aspect=2,imageGeneration=0,frame=0,heat=0,needleIn=0,needleOut=0,lastTime=0;
 let original={},touched=new Set(),mic={...micDefaults},initialPreset=null,micGeneration=0;
 let audio=null,playing=false,stream=null,source=null,analyser=null,monitor=null,request=0,replayTimer=0,rec=false,exporting=false,hasPreview=false;
@@ -118,15 +107,49 @@ async function refreshRenderedTake(){
   do{refreshAgain=false;if(playing)await play();}while(refreshAgain&&playing);
  }finally{refreshing=false;}
 }
+// Compensación de monitor solamente. Nunca se almacena en el preset.
+const monitorTrim={
+ "acoustic": {
+  "10": -0.4,
+  "14": -0.6,
+  "8": -0.3
+ },
+ "bass": {
+  "0": -2.8,
+  "11": -6.1,
+  "12": -2.0,
+  "13": -4.0,
+  "15": -1.0,
+  "22": -5.6,
+  "23": -5.4,
+  "24": -11.8,
+  "25": -5.3
+ },
+ "electric": {
+  "16": -0.4,
+  "17": -8.9,
+  "18": -11.6,
+  "26": -8.6,
+  "27": -8.6,
+  "3": -5.2,
+  "6": -0.7,
+  "7": -3.3
+ }
+};
+function listenGain(){
+ const trim=monitorTrim[edition]?.[store.params.amp_type]??0;
+ return 10**((Number(q('.ae-level').value)+(store.params.amp_enabled?trim:0))/20);
+}
 function schedulePreview(){
+ if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);
  if(bridge.makeAmpPreview){livePreview?.update(store.params);return;}
  if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(protect(refreshRenderedTake),160);}
 }
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
 async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
- const seconds=Number(q('.ae-duration').value),offset=seconds===8?12:0;
- try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
+ const seconds=Number(q('.ae-duration').value);
+ try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav?v=clean1')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
   const preview=await bridge.makeAmpPreview(audio,store.params);
   if(request!==generation||!dialog.open){preview.close();return;}
@@ -134,7 +157,7 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
  }
  if(!previewBus){
   previewBus=audio.createGain();analyser=audio.createAnalyser();analyser.fftSize=2048;
-  stream=audio.createGain();stream.gain.value=10**(Number(q('.ae-level').value)/20);
+  stream=audio.createGain();stream.gain.value=listenGain();
   const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-4;limiter.knee.value=3;limiter.ratio.value=20;limiter.attack.value=.002;limiter.release.value=.1;
   // Web Audio compressors can overshoot and add makeup gain. Reserve headroom;
   // the final smooth knee catches only peaks, leaving ordinary samples linear.
@@ -150,16 +173,18 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
   if(livePreview)previewBus.connect(livePreview.node);
   monitor=micChain(audio,livePreview?.node||previewBus,analyser,mic);analyser.connect(stream).connect(limiter);
  }
+ const loopDI=previewLength===seconds&&drySource?drySource.buffer:previewLoop(audio,di,seconds);
+ const heard=livePreview?loopDI:previewLoop(audio,buf,seconds,0);
  const start=audio.currentTime+.025;
  if(previewLength!==seconds){
   previewEpoch=start;previewLength=seconds;
   if(drySource){drySource.stop(start);drySource.onended=()=>{};drySource.disconnect();}
-  drySource=audio.createBufferSource();drySource.buffer=di;drySource.loop=true;
-  drySource.loopStart=offset;drySource.loopEnd=offset+seconds;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;
-  const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);drySource.start(start,offset);
+  drySource=audio.createBufferSource();drySource.buffer=loopDI;drySource.loop=true;
+  drySource.loopStart=0;drySource.loopEnd=seconds;dryMeter=audio.createAnalyser();dryMeter.fftSize=2048;
+  const muted=audio.createGain();muted.gain.value=0;drySource.connect(dryMeter).connect(muted).connect(stream);drySource.start(start);
  }
  const next=audio.createBufferSource(),level=audio.createGain();
- next.buffer=livePreview?di:buf;next.loop=true;next.loopStart=livePreview?offset:0;next.loopEnd=next.loopStart+seconds;next.connect(level).connect(previewBus);
+ next.buffer=heard;next.loop=true;next.loopStart=0;next.loopEnd=next.loopStart+seconds;next.connect(level).connect(previewBus);
  level.gain.setValueAtTime(0,start);level.gain.linearRampToValueAtTime(1,start+.065);
  next.onended=()=>{next.disconnect();level.disconnect();};
  next.start(start,next.loopStart+(start-previewEpoch)%seconds);
@@ -235,13 +260,23 @@ const auditionLevels={
  electric:{0:[3,-3],3:[2,-7],4:[2,-7],7:[2,-7],16:[3,-3],17:[3.5,-4],18:[4,-6]},
  bass:{0:[2,-5],11:[2,-3],12:[2,-7],13:[2,-7],15:[2,-6],22:[2,-4],23:[2,-6],24:[2.5,-6],25:[2,-6]}
 };
-async function model(id,change=true){
+function centeredLevels(id){
+ const keys=['amp_level_db',...({3:['bassman_normal_volume','bassman_bright_volume'],7:['orange_volume'],11:['b15_volume']}[id]||[])];
+ return Object.fromEntries(keys.filter(k=>catalog.specs[k]).map(k=>{
+  const {min,max}=catalog.specs[k];return [k,(min+max)/2];
+ }));
+}
+async function model(id,change=true,center=change){
  if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
  if(change&&id!==store.params.amp_type){
-  const [gain,level]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
-  apply({amp_type:id,amp_enabled:true,amp_gain:gain,amp_level_db:level,...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
+  const [gain]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
+  apply({amp_type:id,amp_enabled:true,amp_gain:gain,...centeredLevels(id),...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
  }
- type=id;for(const button of cards.children)button.setAttribute('aria-pressed',String(Number(button.dataset.ampId)===id));q('.ae-title').textContent=currentName().replace(/^Benzai /i,'');q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
+ if(center&&id===store.params.amp_type){
+  const levels=centeredLevels(id);
+  if(Object.keys(levels).some(k=>store.params[k]!==levels[k]))apply(levels,'Centrar volumen del amplificador');
+ }
+ type=id;if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
  pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
  const mount=stage.parentElement;
  mount.querySelector('.ae-full-cabinet')?.remove();
@@ -256,14 +291,6 @@ async function model(id,change=true){
 }
 function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);panel.show(type,import.meta.url);}
 function rowsGeneric(){return [[78,112,16,'gain'],[180,112,16,'character'],[282,112,16,'master']];}
-function drawMeter(x,y,w,h,value,color){
- ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,Math.min(3,h/3));ctx.clip();
- const glass=ctx.createLinearGradient(0,y-h/2,0,y+h/2);glass.addColorStop(0,'#10191c');glass.addColorStop(.6,color);glass.addColorStop(1,'#122026');ctx.fillStyle=glass;ctx.fillRect(x-w/2,y-h/2,w,h);
- for(let j=0;j<11;j++){const nx=x+w*(j/12-.42);const ny=y-h*.25+Math.abs(j-5)*h*.022;ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(nx+(5-j)*.12,ny+h*.14);ctx.strokeStyle=j>8?'#bb532d':'#08242e';ctx.lineWidth=.45;ctx.stroke();}
- const t=Math.max(0,Math.min(1,(20*Math.log10(Math.max(value,1e-6))+54)/54));
- ctx.beginPath();ctx.moveTo(x,y+h*.6);ctx.lineTo(x+(t-.5)*w*.85,y-h*.28+Math.abs(t-.5)*h*.2);ctx.strokeStyle='#fff3c4';ctx.lineWidth=.75;ctx.stroke();
- ctx.restore();
-}
 function paint(now){
  if(!dialog.open)return;
  const dt=Math.min(.1,(now-lastTime)/1000||.016);lastTime=now;
@@ -273,7 +300,7 @@ function paint(now){
  if(dryMeter){dryMeter.getFloatTimeDomainData(samples);let energy=0;for(const v of samples)energy+=v*v;input=Math.sqrt(energy/samples.length);}
  }else if(now-nativeTick<700){input=lastNative.input_rms||0;output=lastNative.output_rms||0;}
  const smooth=(v,t,attack,release)=>v+(t-v)*(1-Math.exp(-dt/(t>v?attack:release)));
- needleIn=smooth(needleIn,input,.18,.32);needleOut=smooth(needleOut,output,.18,.32);
+ needleIn=smooth(needleIn,input,.075,.22);needleOut=smooth(needleOut,output,.075,.22);
  const params=store.params,powered=!!params.amp_enabled;
  heat=smooth(heat,powered?1:0,1.05,1.7);
  ctx.setTransform(canvas.width/360,0,0,canvas.height/180,0,0);
@@ -294,7 +321,7 @@ function paint(now){
   // The two-tone inlay remains legible on polished brass and dark bakelite.
   const marker=Math.max(.42,r*.087);
   ctx.fillStyle='#102028';ctx.fillRect(-marker*.8,-r*.83,marker*1.6,r*.46);
-  ctx.fillStyle='#e5f5ff';ctx.fillRect(-marker*.39,-r*.82,marker*.78,r*.41);ctx.restore();
+  ctx.shadowColor='#00dfff';ctx.shadowBlur=3;ctx.fillStyle='#a3fbff';ctx.fillRect(-marker*.5,-r*.82,marker,r*.41);ctx.restore();
   if(!pic){ctx.fillStyle='#d4e0e5';ctx.textAlign='center';ctx.font='5px system-ui';ctx.fillText(label,x,150);ctx.textAlign='left';}
  }
  for(const [x,y,hw,hh,key,on] of layout.toggles||[]){
@@ -311,7 +338,7 @@ function paint(now){
   const halo=ctx.createRadialGradient(0,0,0,0,0,1.4);halo.addColorStop(0,kind==='heat'?'#ffaf4d':'#82eafa');halo.addColorStop(1,'transparent');
   ctx.globalCompositeOperation='screen';ctx.globalAlpha=strength*(kind==='heat'?.18:.1)+Math.min(.12,needleOut*.22)*strength;ctx.fillStyle=halo;ctx.fillRect(-1.4,-1.4,2.8,2.8);ctx.restore();
  }
- if(false)for(const [x,y,w,h,bus] of layout.meters||[])drawMeter(x,y,w,h,powered?(bus==='in'?needleIn:needleOut):0,type===28?'#7b4998':'#62aebe');
+ if(pic)drawAmpMeters(ctx,pic,type,360,180,{in:needleIn,out:needleOut},powered);
  for(const [x,y,w,h] of layout.bars||[]){
   const v=powered?Math.max(0,(20*Math.log10(Math.max(needleOut,1e-6))+54)/54):0;
   ctx.fillStyle='#151918';ctx.fillRect(x-w/2,y-h/2,w,h);
@@ -339,7 +366,7 @@ async function open(wanted){
  originalMic={...(api.audio.ampMic||micDefaults)};mic={...originalMic};updateMic();status('Arrastra verticalmente · Shift para ajuste fino · Flechas para un paso');q('output').textContent='';
  q('.ae-preset').value=initialPreset?.name||'';dialog.showModal();
  const selected=ids.includes(wanted)?wanted:store.params.amp_type;
- await model(selected,selected!==store.params.amp_type);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
+ await model(selected,selected!==store.params.amp_type,true);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
  const gen=++micGeneration;
  if(initialPreset)try{const data=await bridge.call('amp_preset_mic',{id:initialPreset.id,version:initialPreset.version});if(data&&gen===micGeneration&&dialog.open){mic=data;updateMic();}}catch(e){status(e.message);}
 }
@@ -372,7 +399,7 @@ q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina l
 });
 q('.ae-model').onchange=protect(e=>model(Number(e.target.value)));
 q('.ae-power').onclick=protect(()=>{apply({amp_enabled:!store.params.amp_enabled},'Encendido del amplificador');refreshPower();schedulePreview();});
-q('.ae-level').onchange=()=>{if(stream)stream.gain.setTargetAtTime(10**(Number(q('.ae-level').value)/20),audio.currentTime,.03);};
+q('.ae-level').onchange=()=>{if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.03);};
 q('.ae-duration').onchange=()=>{if(playing)protect(play)();};
 q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.dispatchEvent(new MouseEvent("click",{bubbles:true}));a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
@@ -391,7 +418,7 @@ const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
  edition,store,apply:(changes,label)=>{apply(changes,label);schedulePreview();}
 });
 const instrumentButton=q('.ae-instruments');
-instrumentButton.textContent=edition==='bass'?'Bajos':'Guitarras';
+instrumentButton.textContent=edition==='bass'?'Elegir bajo':'Elegir guitarra';
 guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery();
 dialog.addEventListener('benzai-instrument-selected',e=>{
  guitars.textContent=instrumentButton.textContent=(edition==='bass'?'Bajos':'Guitarras')+' · '+e.detail.label;
@@ -406,7 +433,7 @@ const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPl
  apply(params,'Buscar sonido · '+name);
  mic={...micDefaults};updateMic();await model(id,false);q('.ae-preset').value=(name+' · '+currentName()).slice(0,78);
 }});
-opener.onclick=protect(async()=>{ampChoices.open=true;await open();});window.addEventListener('resize',()=>{if(dialog.open)dimension();});
+opener.onclick=protect(async()=>{await open();});window.addEventListener('resize',()=>{if(dialog.open)dimension();});
 window.addEventListener('benzai-open-amplifier',e=>protect(()=>open(e.detail.id))());
 document.addEventListener('click',e=>{
  const face=e.target.closest('#r04-amp-face');

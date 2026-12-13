@@ -1,8 +1,8 @@
 import {centers,calibrate} from './instrument-fit.js';
 const targets={
- electric:[[2,'Gretsch 6120 · 1959'],[3,'Fender Stratocaster SSS'],[4,'Gibson Les Paul Standard · 1959'],[5,'Fender Telecaster · primeros años 50'],[6,'Gibson ES-335']],
- acoustic:[[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
- bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
+ electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'Gretsch 6120 · 1959'],[3,'Fender Stratocaster SSS'],[4,'Gibson Les Paul Standard · 1959'],[5,'Fender Telecaster · primeros años 50'],[6,'Gibson ES-335']],
+ acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
+ bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
 // Les Paul desde Telecaster de puente, medido con DI (FlameStudios, 45 notas reservadas): vale solo con el selector
 // de pastilla en «Telecaster de puente» (3,98 → 1,67 dB; sin él, 3,40). El botón y la tarjeta lo aplican con ese selector.
@@ -14,7 +14,7 @@ const physical={2:18,3:19,5:21};
 // 18 · Gretsch 6120 de 1959: la curva medida de la Filter'Tron (4,4 kHz, Q 0,94, carga 200 kΩ y 470 pF)
 // ya está en el circuito; las ocho bandas de la voz 2 quedan para la voz simple y las tomas guardadas.
 const physicalResidual={18:[0,0,0,0,0,0,0,0]};
-const plain=voice=>voice>16?voice-16:voice;
+const plain=voice=>voice>16&&voice<=32?voice-16:voice;
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
 // Validación cruzada por alturas 4,8/3,7 → 3,4/2,9 dB; tomas no usadas (otras dinámicas): 4,2 → 2,6 dB. Antes [8,7.7,6.5,-5.9,-1.1,-.2,0,0].
@@ -22,6 +22,8 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
+ 34:'Graves tensos, ataque articulado y separación en acordes abiertos.',
+ 33:'Medios con cuerpo y ataque redondo. Doble bobina de salida moderada.',
  15:"4001 · perfil medido con DI reales: Rickenbacker 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
@@ -38,6 +40,8 @@ const instrumentReference={
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Comprobado con DI reales de la misma pastilla PAF de puente en una Les Paul (IDMT, humbucker → Les Paul, 41 notas reservadas): 2,3 → 1,6 dB (oráculo de 8 bandas 1,4; ningún reajuste lo mejora de forma estable). Caja: el bloque central de arce deja el puente casi inmóvil, como en una maciza, salvo una flexión hacia 1,5–2 kHz (Zollner, medida de conductancia del puente); ese efecto no está cuantificado y no se aplica."
 };
 const voicings={
+ 34:[-2.2, -1.9, -1.3, -0.6, 0.8, 0.8, 0.4, -0.8],
+ 33:[-1.5, -0.7, 1.3, 1, 0.3, -0.4, -0.6, -1],
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
  // 4 · PAF de puente de 1959 frente al ProBucker 3 con la carga de referencia (200 kΩ y 470 pF): curvas cargadas de réplicas
  // medidas (57 Classic, Antiquity y Pearly Gates de puente; GuitarNutz2) sobre el pico del PB3 en 2,6 kHz. Parámetros elegidos
@@ -52,7 +56,7 @@ const voicings={
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=203v',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -72,7 +76,18 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const sourceNotes=['Referencia de las emulaciones (ProBucker 3, datos del fabricante).','Humbucker de mástil tipo PAF · calculado con datos publicados (Seymour Duncan Antiquity: 7,8 kΩ, 4,22 H).','Single coil tipo Strat · bobina Fender ’57/’62 medida (5,6 kΩ, 1,98 H, 120 pF y pérdidas; +5,0 dB en 4,25 kHz con 200 kΩ y 470 pF), con potes de 250 kΩ.','Telecaster de puente · calculado con datos publicados (Fender Pure Vintage 52: 6,6 kΩ, 3,8 H).','P-90 · calculado con datos publicados (Seymour Duncan Antiquity: 8,6 kΩ, 7,41 H).','Activa · salida con preamplificador, sin resonancia de pastilla.'];
  const srcSelect=q('.ii-src');q('.ii-pickup').hidden=q('.ii-src-note').hidden=edition!=='electric';
  const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Gretsch, la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
- srcSelect.onchange=()=>{try{apply({instrument_source:Number(srcSelect.value)},'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);}catch(err){status(err.message);}showSource();};
+ // Solo alternar perfiles de fábrica. Las calibraciones personales conservan sus bandas.
+ function factoryLP(gains,source=store.params.instrument_source){
+  const matches=profile=>profile.every((g,i)=>Math.abs(g-gains[i])<.01);
+  if(!matches(voicings[4])&&!matches(teleBridgeToLesPaul))return null;
+  return Number(source)===3?teleBridgeToLesPaul:voicings[4];
+ }
+ srcSelect.onchange=()=>{
+  const source=Number(srcSelect.value),changes={instrument_source:source};
+  const gains=Number(store.params.instrument_voice)===4&&factoryLP(centers.map(f=>store.params['instrument_'+f+'_db']),source);
+  if(gains)centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains[i]);
+  try{apply(changes,'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);show();}catch(err){status(err.message);showSource();}
+ };
  showSource();
  for(const [id,label] of targets[edition])select.add(new Option(label,id));
  const portrait=q('.ii-portrait'),thumb=portrait.querySelector('img');
@@ -119,8 +134,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  choose.onclick=openGallery;
  for(const [id,label] of targets[edition]){
   const card=document.createElement('button');card.type='button';card.dataset.id=id;
-  const image=new Image();image.src=new URL('./assets/instruments/'+id+'.webp',import.meta.url);image.alt='';
+  const image=new Image();image.src=new URL('./assets/instruments/'+id+(id>=33?'.png':'.webp'),import.meta.url);image.alt='';
   const caption=document.createElement('span');caption.textContent=label;
+  if(id>=33)card.dataset.character=id%2?'Vintage':'Tech';
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
@@ -134,8 +150,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  function openGallery(){
   syncActiveTarget();
-  for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===select.value));
   const voice=Number(store.params.instrument_voice);
+  direct.setAttribute('aria-pressed',String(!voice));
+  for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(!!voice&&card.dataset.id===select.value));
   const active=plain(voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(voice))?.[1];
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(plain(previousProfile.voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(previousProfile.voice))?.[1]||'emulación');
@@ -165,14 +182,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  function clearResult(){request++;result=null;q('.ii-apply').disabled=true;}
  function show(){
   clearResult();
+  for(const c of box.querySelectorAll('label:has(input[type=file]),.ii-fit,.ii-apply'))c.hidden=Number(select.value)>=33;
   const target=select.selectedOptions[0];choose.textContent=target.textContent;
-  const next=new URL('./assets/instruments/'+target.value+'.webp',import.meta.url).href;
+  const next=new URL('./assets/instruments/'+target.value+(Number(target.value)>=33?'.png':'.webp'),import.meta.url).href;
   if(thumb.src!==next){portrait.hidden=true;thumb.src=next;}
   portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
   q('.ii-tele-lp').hidden=q('.ii-tele-note').hidden=Number(select.value)!==4;
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
-  q('.ii-description').textContent=(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  q('.ii-description').textContent=Number(select.value)>=33?instrumentReference[select.value]:(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   showSource();
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===plain(active));
@@ -183,6 +201,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
  function commit(voice,gains,label,extra){
+  if(voice===4&&gains)gains=factoryLP(gains,extra?.instrument_source)||gains;
   const changes={...extra,instrument_voice:voice};
   centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
   try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}

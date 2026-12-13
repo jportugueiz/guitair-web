@@ -1,3 +1,4 @@
+import {previewLoop} from './amp-preview-loop.js';
 // GuitAIr web · reemplaza al motor nativo de Windows por el motor C++ en WebAssembly del navegador.
 // Presets: localStorage de este navegador (una clave por edición). Loops: IndexedDB.
 import {decodeLoopWav} from './vendor/bap/wav.js';
@@ -44,12 +45,12 @@ function temporaryUrl(blob){
 async function renderPreview(bridge,seconds,params){
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
-  bridge.module??=bytes(asset('./pedal-dsp-202v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
-  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
+  bridge.module??=bytes(asset('./pedal-dsp-203v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
+  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di.wav?v=clean1')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
   const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-201v.js'))]);
   const offset=seconds===8?12:0;
   if(di.duration+.0001<seconds+offset)throw Error('La pista DI está incompleta.');
-  const src=ctx.createBufferSource();src.buffer=di;
+  const src=ctx.createBufferSource();src.buffer=previewLoop(ctx,di,seconds,offset);
   const dsp=new AudioWorkletNode(ctx,'pedalera-dsp',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,channel:0,params,loopSeconds:1}});
   let timer;
   try{
@@ -58,7 +59,7 @@ async function renderPreview(bridge,seconds,params){
       dsp.port.onmessage=e=>{if(e.data.type==='ready')resolve();};
       dsp.onprocessorerror=()=>reject(Error('Falló el motor DSP del navegador.'));
     });
-    src.connect(dsp).connect(ctx.destination);src.start(0,offset,seconds);
+    src.connect(dsp).connect(ctx.destination);src.start(0,0,seconds);
     const [result]=await Promise.all([ctx.startRendering(),ready]);
     return wave([[result.getChannelData(0),result.getChannelData(1)]],rate);
   }finally{clearTimeout(timer);src.disconnect();dsp.disconnect();dsp.port.close();}
@@ -113,7 +114,7 @@ export class WebBridge{
       });
       this.previewContexts.set(context,loaded);
     }
-    this.module??=bytes(asset('./pedal-dsp-202v.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
+    this.module??=bytes(asset('./pedal-dsp-203v.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
       this.module=null;throw error;
     });
     const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);

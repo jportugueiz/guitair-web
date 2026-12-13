@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GuitAIr Studio PRO</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./studio-daw.css?v=studio-pro-7">
+<link rel="stylesheet" href="./studio-daw.css?v=controls-33">
 </head>
 <body>
 <header class="bar">
@@ -39,7 +39,7 @@
     <select id="grid" title="Valor de cuadrícula" aria-label="Valor de cuadrícula"><option value="1">1 compás</option><option value="0.25" selected>1/4</option><option value="0.125">1/8</option><option value="0.0625">1/16</option></select>
   </div>
   <div class="recopts" role="toolbar" aria-label="Grabación"><button id="t-punch" class="tog" title="Punch: graba solo dentro del ciclo">PUNCH</button><button id="t-count" class="tog on" title="Cuenta previa de 1 compás">PRE 1</button></div>
-  <div class="view" role="toolbar" aria-label="Vista"><button id="z-fit" title="Ver todo · Z" aria-label="Ver todo">⤢</button><button id="z-out" title="Alejar · −" aria-label="Alejar">−</button><button id="z-in" title="Acercar · +" aria-label="Acercar">+</button><button id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button><button id="help" title="Atajos · ?" aria-label="Atajos de teclado">?</button></div>
+  <div class="view" role="toolbar" aria-label="Vista"><button id="z-fit" title="Ver todo · Z" aria-label="Ver todo">⤢</button><select id="wave-scale" aria-label="Altura de onda" title="Altura visual de la onda"><option value="1">Onda ×1</option><option value="2">Onda ×2</option><option value="4">Onda ×4</option><option value="8">Onda ×8</option><option value="16">Onda ×16</option></select><button id="z-out" title="Alejar · −" aria-label="Alejar">−</button><button id="z-in" title="Acercar · +" aria-label="Acercar">+</button><button id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button><button id="help" title="Atajos · ?" aria-label="Atajos de teclado">?</button></div>
 </nav>
 <div class="work">
   <aside class="browser">
@@ -79,6 +79,6 @@
 <dialog id="dlg-help"><form method="dialog" class="dlg wide"><h2>Atajos de teclado</h2>
   <div class="keys"><span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>R</kbd> grabar</span><span><kbd>Enter</kbd> al inicio</span><span><kbd>L</kbd> ciclo</span><span><kbd>C</kbd> metrónomo</span><span><kbd>S</kbd> dividir</span><span><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicar</span><span><kbd>Supr</kbd> borrar</span><span><kbd>F</kbd> / <kbd>Mayús</kbd>+<kbd>F</kbd> fundidos</span><span><kbd>N</kbd> normalizar</span><span><kbd>M</kbd> marcador</span><span><kbd>G</kbd> cuadrícula</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Ctrl</kbd>+<kbd>T</kbd> pista nueva</span><span><kbd>X</kbd> mezclador</span><span><kbd>Z</kbd> ver todo</span><span><kbd>+</kbd>/<kbd>−</kbd> zoom</span><span><kbd>Alt</kbd>+arrastrar: sin cuadrícula</span><span><kbd>Mayús</kbd>+arrastrar en la regla: ciclo</span><span><kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>B</kbd> separar (Pro Tools)</span><span><kbd>A</kbd> carriles de automatización</span><span><kbd>Q</kbd> mezcla / referencia A/B</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> guardar</span><span><kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>T</kbd> bus nuevo</span><span><kbd>Ctrl</kbd>+<kbd>←/→</kbd> compás</span><span>Toma: arrastra para comping</span><span>Automatización: clic = punto, doble clic = borrar, <kbd>Alt</kbd>+arrastrar = curva</span></div>
   <menu><button value="ok" class="primary">Entendido</button></menu></form></dialog>
-<script type="module" src="./studio-daw.js?v=studio-pro-8"></script>
+<script type="module" src="./studio-daw.js?v=controls-33"></script>
 </body>
 </html>

@@ -82,7 +82,8 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   const name=document.createElement('span');name.textContent=def.label;
   const help=document.createElement('small');help.textContent=def.help;
   input.onchange=()=>{try{set(def,input.checked);}catch(e){status(e.message);input.checked=Boolean(store.params[def.key]);}};
-  wrap.append(input,name,help);
+  const pivot=document.createElement('i');pivot.className='ae-pivot';pivot.innerHTML='<b><i></i></b>';pivot.setAttribute('aria-hidden','true');
+  wrap.append(input,pivot,name,help);
   refreshers.push(()=>{input.checked=Boolean(store.params[def.key]);
    if(def.key.startsWith('twin_bright_'))wrap.classList.toggle('ae-sw-idle',store.params.twin_channel!==(def.key==='twin_bright_vibrato'?1:0));});
   return wrap;

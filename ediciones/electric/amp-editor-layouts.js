@@ -4,7 +4,7 @@ const rows=(xs,y,r,keys=tone)=>xs.map((x,i)=>[x,y,r,keys[i]]);
 // Cada perilla controla lo que dice su rótulo pintado (BLEND del Vector no tiene parámetro: queda como imagen).
 export const layouts={
  'dynamic-drive':{k:rows([102,139,174,210,248,287],135,9),meters:[[147,70,44,15,'in'],[213,70,44,15,'out']],lights:[[86,70,7,21,'heat'],[106,71,6,17,'heat'],[254,71,6,17,'heat'],[273,70,7,21,'heat'],[70,134,5,5],[320,128,7,2]]},
- 'natural-body':{k:rows([81,122,162,203,244,285],49,10,['gain','bass','mid','treble','presence','reverb']),lights:[[320,53,6,6],[179,111,35,34,'ring'],[53,53,3,3]]},
+ 'natural-body':{k:rows([81,122,162,203,244,285],49,10,['master','bass','mid','treble','presence','reverb']),lights:[[320,53,6,6],[179,111,35,34,'ring'],[53,53,3,3]]},
  'solid-core':{k:[...rows([50,71,89,109,129,230,252],107,8,['gain','bass','lowmid','highmid','treble','character','presence']),[292,106,20,'master']],meters:[[180,105,60,27,'out']],lights:[[323,99,3,3],[323,108,3,3],[323,115,3,3]]},
 };
 export const assets=['clean','','','5f6a','1959','ac30','ab763','or120','compact60','mini-bt','ac60','b15n','svtcl','db751','compact60','svtcl','selene','perihelio','pulsar','alba','prisma','orbita','marea','vector','quasar','db751','dynamic-drive','dynamic-drive','solid-core','natural-body'];
@@ -27,9 +27,9 @@ const fronts={
  or120:{k:rows([59,108,156,206,254,302],122,12,['gain','bass','treble','presence','fac','master']),lights:[[61,91,6,8,'heat'],[86,88,7,11,'heat'],[119,86,9,13,'heat'],[163,86,10,13,'heat'],[207,85,6,9,'heat'],[251,89,4,4]],bars:[[295,86,46,4]]},
  orbita:{k:rows([91,122,154,185,216,246,278],143,7,['gain','bass','mid','treble','presence','reverb','master']),meters:[[142,32,27,15,'in'],[217,32,27,15,'out']],lights:[[180,32,8,4],[310,140,3,3]]},
  perihelio:{k:rows([104,147,186,226,264,301],131,10),lights:[[90,78,7,13,'heat'],[123,74,8,14,'heat'],[159,72,9,15,'heat'],[203,72,9,15,'heat'],[238,75,8,13,'heat'],[270,78,8,13,'heat'],[69,132,6,4]]},
- pulsar:{k:rows([80,107,135,162,190,215,239,265],132,8,['gain','bass','lowmid','mid','highmid','treble','presence','master']),lights:[[126,77,9,17,'heat'],[163,77,9,17,'heat'],[202,77,9,17,'heat'],[238,78,9,15,'heat'],[324,132,7,7]]},
+ pulsar:{k:rows([80,107,135,162,190,215,239,265],132,8,['gain','bass','lowmid','mid','highmid','treble','presence','master']),lights:[[126,77,9,17,'heat'],[163,77,9,17,'heat'],[202,77,9,17,'heat'],[238,78,9,15,'heat'],[328,131,11,9,'cab']],toggles:[[74,134,7,6,'amp_enabled',false],[309,132,7,6,'cab_enabled',false]]},
  quasar:{k:rows([89,126,162,198,236,272],131,9,['gain','bass','lowmid','highmid','treble','master']),lights:[[63,77,6,12,'heat'],[88,68,10,18,'heat'],[112,77,6,12,'heat'],[248,77,6,12,'heat'],[273,68,10,18,'heat'],[298,77,6,12,'heat'],[180,67,8,7]]},
- selene:{k:rows([81,107,132,156,227,251],51,5,['gain','treble','mid','bass','presence','reverb']),meters:[[179,37,39,21,'out']],lights:[[280,52,5,4]]},
+ selene:{k:rows([81,107,132,156,227,251],51,5,['master','treble','mid','bass','presence','reverb']),meters:[[179,37,39,21,'out']],lights:[[280,52,5,4]]},
  svtcl:{k:rows([136,180,223,268,312],74,13,['gain','bass','mid','treble','master']),lights:[[104,65,3,3],[104,74,3,3],[104,82,3,3],...[71,137,201,248,292].map(x=>[x,116,5,11,'heat'])]},
  vector:{k:rows([77,119,149,178,210,249,290],107,10,['gain','bass','lowmid','highmid','treble','blend','master']),bars:[[101,74,122,5]],lights:[[320,96,5,4]]}
 };

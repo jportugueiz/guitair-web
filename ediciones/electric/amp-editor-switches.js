@@ -2,10 +2,10 @@
 // Cada control lleva una explicación corta. Las perillas se giran arrastrando en vertical
 // (Shift: ajuste fino) o con las flechas; se muestran en la escala 0–10 del panel original.
 export const AMP_SWITCHES={
- 6:{title:'Twin Reverb AB763 · controles del ampli',controls:[
-  {kind:'choice',key:'twin_channel',label:'Canal',options:[[0,'Normal'],[1,'Vibrato']],help:'Vibrato: el canal con reverb y vibrato; un poco más fuerte y brillante.'},
-  {kind:'switch',key:'twin_bright_normal',label:'Bright · Normal',help:'Bright: más brillo, sobre todo con el volumen bajo.'},
-  {kind:'switch',key:'twin_bright_vibrato',label:'Bright · Vibrato',help:'Bright: más brillo, sobre todo con el volumen bajo.'},
+ 6:{title:'Twin Reverb · AB763',controls:[
+  {kind:'choice',key:'twin_channel',label:'Canal',options:[[0,'Normal'],[1,'Vibrato']],help:'Vibrato activa la reverb y el vibrato.'},
+  {kind:'switch',key:'twin_bright_normal',label:'Bright · Normal',help:'Realza los agudos a bajo volumen.'},
+  {kind:'switch',key:'twin_bright_vibrato',label:'Bright · Vibrato',help:'Realza los agudos a bajo volumen.'},
   {kind:'knob',key:'twin_reverb',label:'Reverb',channel:['twin_channel',1],help:'Muelle Accutronics del propio Twin (canal Vibrato).'},
   {kind:'knob',key:'twin_speed',label:'Speed',channel:['twin_channel',1],help:'Velocidad del vibrato, de 3 a 11 Hz.'},
   {kind:'knob',key:'twin_intensity',label:'Intensity',channel:['twin_channel',1],help:'Profundidad del vibrato óptico; en 0 está apagado.'}
@@ -72,7 +72,8 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   const name=document.createElement('span');name.textContent=def.label;
   const help=document.createElement('small');help.textContent=def.help;
   input.onchange=()=>{try{set(def,input.checked);}catch(e){status(e.message);input.checked=Boolean(store.params[def.key]);}};
-  wrap.append(input,name,help);
+  const pivot=document.createElement('i');pivot.className='ae-pivot';pivot.innerHTML='<b><i></i></b>';pivot.setAttribute('aria-hidden','true');
+  wrap.append(input,pivot,name,help);
   refreshers.push(()=>{input.checked=Boolean(store.params[def.key]);
    if(def.key.startsWith('twin_bright_'))wrap.classList.toggle('ae-sw-idle',store.params.twin_channel!==(def.key==='twin_bright_vibrato'?1:0));});
   return wrap;
@@ -88,7 +89,7 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   return wrap;
  }
  function show(nextType){
-  type=nextType;refreshers=[];box.replaceChildren();
+  type=nextType;box.dataset.model=String(type);refreshers=[];box.replaceChildren();
   const table=AMP_SWITCHES[type];
   controls=(table?.controls||[]).filter(def=>catalog.specs[def.key]);
   box.hidden=!controls.length;if(!controls.length)return;

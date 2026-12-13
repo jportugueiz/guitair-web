@@ -6,7 +6,7 @@
 // con limitador de pico verdadero BENZAI, medición EBU R128 completa, espectro, goniómetro, correlación y referencia A/B
 // con volumen igualado; exportación WAV/BWF, FLAC y MP3 de mezcla, stems y regiones. La sesión se guarda sola.
 import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio, channel } from './studio-store.js?v=studio-pro-7';
-import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=studio-pro-8';
+import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=controls-33';
 import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-7';
 import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-7';
 import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-7';
@@ -278,11 +278,52 @@ function now() {
 const mbuf = new Float32Array(2048);
 function peakOf(an) { an.getFloatTimeDomainData(mbuf); let p = 0; for (let i = 0; i < an.fftSize && i < mbuf.length; i++) { const a = Math.abs(mbuf[i]); if (a > p) p = a; } return p; }
 const meterW = p => clamp((g2db(p) + 60) / 66 * 100, 0, 100);
+let waveScale = 1;
+function drawRecording(t, g, w, h, vs) {
+  const rec = UI.rec;
+  const take = rec?.takes.find(k => k.t.id === t.id);
+  if (!take) return;
+  const buf = take.buf;
+  // Retain only peak summaries for drawing. The journal still gets the original PCM.
+  const peaks = take.peaks || (take.peaks = []);
+  for (let i = peaks.length; i < buf.l.length; i++) {
+    const l = buf.l[i], r = buf.r[i];
+    let peak = 0;
+    for (let k = 0; k < l.length; k++) peak = Math.max(peak, Math.abs(l[k]), Math.abs(r[k]));
+    peaks.push(peak);
+  }
+  if (!peaks.length) return;
+  const offset = rec.pre + rec.lat + rec.lead;
+  const elapsed = buf.n / rec.rate - offset;
+  if (elapsed <= 0) return;
+  const period = rec.loop ? rec.loop.b - rec.loop.a : Infinity;
+  const duration = rec.cycle ? elapsed % period : Math.min(elapsed, period);
+  const x = (rec.start - vs) * UI.pps;
+  const end = Math.min(w, x + duration * UI.pps);
+  const blocksPerSecond = rec.rate / buf.l[0].length;
+  const base = offset + elapsed - duration;
+  if (end <= Math.max(x,0)) return;
+  g.fillStyle = '#ff5a4e24';
+  g.fillRect(x, 3, end-x, h-6);
+  g.fillStyle = '#ff887e';
+  for (let px = Math.max(0,Math.floor(x)); px < end; px++) {
+    const a = (base + (px-x)/UI.pps) * blocksPerSecond;
+    const b = Math.min(peaks.length, Math.ceil(a + blocksPerSecond/UI.pps));
+    let level = 0;
+    for (let i = Math.max(0,Math.floor(a)); i < b; i++) level = Math.max(level,peaks[i]);
+    const height = Math.max(1,Math.min(1,level*waveScale)*(h-10));
+    g.fillRect(px,(h-height)/2,1,height);
+  }
+}
 function tick() {
   if (UI.playing) {
     pump(); UI.pos = now();
     if (!play?.loop && !UI.rec && UI.pos > projectEnd() + 2 && !P.click) { stopPlay(); UI.pos = projectEnd(); }
     latchWrite(); follow(); autoFaders();
+    if (UI.rec && performance.now() >= (UI.rec.nextDraw || 0)) {
+      UI.rec.nextDraw = performance.now() + 40;
+      for (const take of UI.rec.takes) take.canvas?.__draw();
+    }
   }
   meters(); drawCursor(); AN?.draw(UI.loud); if (UI.playing || UI.monitors.size) requestAnimationFrame(tick);
 }
@@ -353,7 +394,7 @@ async function startRecord() {
       rn.port.postMessage('start');
       stop = () => { rn.port.postMessage('stop'); setTimeout(() => { try { routed.disconnect(); } catch { } if (owned) stream.getTracks().forEach(x => x.stop()); }, 120); };
     }
-    takes.push({ t, buf, stop });
+    takes.push({ t, buf, stop, canvas: tCanvas.get(t) });
   }
   const t0 = ac.currentTime;
   UI.rec = { id: recId, takes, start, pre, rate: ac.sampleRate, t0, lead: 0, cycle, loop: P.loop ? { ...P.loop } : null, lat: latencySec() };
@@ -467,9 +508,11 @@ function drawClip(g, t, c, x, h, vs, sel, aud, X, dim) {
   const top = dim ? y0 : y0 + 15;
   if (!dim) { g.fillStyle = sel ? '#ffffff' : aud ? t.color : '#8A94A6'; g.font = '600 10px "JetBrains Mono",ui-monospace,monospace'; g.fillText((c.name || t.name).toUpperCase() + (c.gain ? `  ${c.gain > 0 ? '+' : ''}${c.gain.toFixed(1)} dB` : ''), Math.max(x, 0) + 7, y0 + 11); }
   const px0 = Math.max(0, Math.floor(-x)), px1 = Math.min(Math.ceil(cw), Math.ceil(w - x) + 1), mid = top + (h - y0 - top) / 2, amp = (h - y0 - top - 4) / 2;
+  g.save(); g.beginPath(); g.rect(0,top,w,h-y0-top); g.clip();
   // Halo suave (una pasada más ancha y translúcida) y forma de onda nítida encima.
-  if (on) drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp: amp * 1.12, env: clipEnv(c, X?.get(c)), color: t.color + '38' });
-  drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp, env: clipEnv(c, X?.get(c)), color: dim ? t.color + '88' : aud ? t.color : '#3a4752' });
+  if (on) drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp: amp * waveScale * 1.12, env: clipEnv(c, X?.get(c)), color: t.color + '38' });
+  drawWave(g, c.buf, { x0: x, px0, px1, pps: UI.pps, off: c.offset, mid, amp: amp * waveScale, env: clipEnv(c, X?.get(c)), color: dim ? t.color + '88' : aud ? t.color : '#3a4752' });
+  g.restore();
   const xv = X?.get(c);
   if (xv?.xin) { const xw = xv.xin * UI.pps; g.strokeStyle = '#ffe9a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, h - y0); g.lineTo(x + xw, top); g.moveTo(x, top); g.lineTo(x + xw, h - y0); g.stroke(); g.fillStyle = '#ffe9a822'; g.fillRect(x, top, xw, h - top - y0); }
   if (!dim) {
@@ -480,7 +523,11 @@ function drawClip(g, t, c, x, h, vs, sel, aud, X, dim) {
   }
   g.restore();
 }
+const tCanvas = new WeakMap();
 function drawLane(t, cv) {
+  tCanvas.set(t,cv);
+  const take = UI.rec?.takes.find(k => k.t.id === t.id);
+  if (take) take.canvas = cv;
   const h = UI.lh - 1, [g, w] = prep(cv, h), vs = v0();
   g.fillStyle = UI.sel.track === t ? '#0C1016' : isBus(t) ? '#0A0C11' : '#090B0F'; g.fillRect(0, 0, w, h);
   if (P.loop) { g.fillStyle = '#0B1C22'; g.fillRect((P.loop.a - vs) * UI.pps, 0, (P.loop.b - P.loop.a) * UI.pps, h); }
@@ -488,6 +535,7 @@ function drawLane(t, cv) {
   if (!isAudio(t)) { g.fillStyle = '#8A94A6'; g.font = '12px "Space Grotesk",system-ui'; g.fillText(isBus(t) ? 'Bus auxiliar · recibe de: ' + (P.tracks.filter(x => x.out === t.id || x.sends?.[t.id]?.lvl > 0).map(x => x.name).join(', ') || '—') : 'VCA · controla: ' + (P.tracks.filter(x => x.vca === t.id).map(x => x.name).join(', ') || '—'), 10, h / 2); return; }
   const aud = audible(t), X = xfades(t);
   for (const c of t.clips) drawClip(g, t, c, (c.start - vs) * UI.pps, h, vs, UI.sel.clip === c, aud, X);
+  if (UI.rec) drawRecording(t,g,w,h,vs);
 }
 // carril de toma: el material usado en el comp se resalta
 function drawTake(t, take, cv) {
@@ -636,7 +684,7 @@ function hwFader(db, set, onEnd, max = 10) {
   const f = document.createElement('div'); f.className = 'bzfader'; f.tabIndex = 0; f.title = 'Arrastra · doble clic: 0 dB · Mayús: ajuste fino · rueda';
   f.innerHTML = '<div class="slot"></div><div class="scale">' + [10, 5, 0, -5, -10, -20, -30, -40, -60].filter(x => x <= max).map(x => `<span style="bottom:${dbToPos(x) * 100}%">${x > 0 ? '+' + x : x}</span>`).join('') + '<span style="bottom:0">∞</span></div><div class="cap"></div>';
   const cap = f.querySelector('.cap'); let v = db;
-  const show = x => { v = x; cap.style.bottom = `calc(${dbToPos(x)} * (100% - 40px))`; };
+  const show = x => { v = x; f.style.setProperty('--led-pos', dbToPos(x) * 100 + '%'); cap.style.bottom = `calc(${dbToPos(x)} * (100% - 40px))`; };
   const H = () => f.clientHeight - 40;
   f.onpointerdown = e => { f.setPointerCapture(e.pointerId); const y0 = e.clientY, p0 = dbToPos(v); const r = cap.getBoundingClientRect(); if (e.target !== cap && (e.clientY < r.top || e.clientY > r.bottom)) { const fr = f.getBoundingClientRect(); const p = clamp((fr.bottom - 20 - e.clientY) / H(), 0, 1); show(Math.min(max, posToDb(p))); set(v); }
     const p1 = dbToPos(v); f.onpointermove = ev => { const p = clamp(p1 + (y0 - ev.clientY) / H() * (ev.shiftKey ? .15 : 1), 0, 1); show(Math.min(max, posToDb(p))); set(v); }; f.onpointerup = () => { f.onpointermove = null; onEnd?.(); dirty(); }; void p0; };
@@ -728,33 +776,128 @@ async function matchReference() {
 function row(label, v, min, max, step, unit, set, key, t) {
   const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><output>${v}${unit}</output>`;
   const i = l.querySelector('input'), o = l.querySelector('output');
-  i.oninput = () => { o.textContent = (+i.value) + unit; if (key && t) touchValue(t, key, +i.value); set(+i.value); }; i.onchange = () => { if (key && t) touchRelease(t, key); dirty(); };
+  const light = () => i.style.setProperty('--led-pos', (+i.value - min) / (max - min || 1));
+  light();
+  i.oninput = () => { light(); o.textContent = (+i.value) + unit; if (key && t) touchValue(t, key, +i.value); set(+i.value); }; i.onchange = () => { if (key && t) touchRelease(t, key); dirty(); };
   if (key && t && A.has(t.auto[key])) l.classList.add('automated');
   return l;
 }
 function sel(label, options, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><select style="grid-column:2/4">${options.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>`; const s = l.querySelector('select'); s.value = value; s.onchange = () => set(s.value); return l; }
 function chk(label, value, set) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<span>${label}</span><input type="checkbox" style="justify-self:start" ${value ? 'checked' : ''}>`; l.querySelector('input').onchange = e => set(e.target.checked); return l; }
 const specBuf = new Float32Array(1024);
+function eqWindow(panel,cv,eq,redraw,onChange) {
+  const rows = [...panel.querySelectorAll('.row')];
+  const bank = document.createElement('div');
+  bank.className = 'eq-bank';
+  for (const [start,end] of [[0,3],[3,5],[5,8],[8,11],[11,13],[13,15]]) {
+    const strip = document.createElement('section');
+    strip.append(...rows.slice(start,end));
+    bank.append(strip);
+  }
+  const open = document.createElement('button');
+  open.className = 'eq-expand';
+  open.textContent = 'Ampliar EQ ↗';
+  panel.append(bank,open);
+  open.onclick = () => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'eq-console';
+    dlg.setAttribute('aria-label','Ecualizador Benzai SVF');
+    const anchor = document.createComment('EQ');
+    panel.replaceWith(anchor);
+    const close = document.createElement('button');
+    close.textContent = 'Listo';
+    close.onclick = () => dlg.close();
+    const power = panel.querySelector('header button'), original = power.onclick;
+    power.onclick = () => {
+      commit(); eq.on = !eq.on; power.classList.toggle('on',eq.on);
+      power.textContent = eq.on ? 'ACTIVO' : 'APAGADO';
+      onChange(); dirty(); redraw(); strips();
+    };
+    panel.querySelector('header').append(close);
+    dlg.append(panel);
+    document.body.append(dlg);
+    dlg.onkeydown = e => e.stopPropagation();
+    const resize = new ResizeObserver(redraw);
+    dlg.onclose = () => {
+      resize.disconnect(); close.remove(); power.onclick = original;
+      anchor.replaceWith(panel); dlg.remove(); redraw(); open.focus({preventScroll:true});
+    };
+    dlg.showModal(); resize.observe(cv); redraw();
+  };
+}
+function bindEqPoints(cv,eq,box) {
+  const inputs = box.querySelectorAll('input[type=range]');
+  const bands = [['low',1],['mid',3],['hmid',6],['high',9]];
+  cv.style.touchAction = 'none';
+  cv.style.cursor = 'crosshair';
+  cv.title = 'Arrastra los puntos para ajustar frecuencia y ganancia. Mayús para precisión. Doble clic para 0 dB.';
+  let drag;
+  function nearest(e) {
+    const rect = cv.getBoundingClientRect();
+    return bands.map(([key,index]) => {
+      const x = rect.width * Math.log10(eq[key+'f']/20)/3;
+      const y = rect.height/2 - eq[key]/18*(rect.height/2-6/DPR());
+      return { index, distance: Math.hypot(e.clientX-rect.left-x,e.clientY-rect.top-y) };
+    }).sort((a,b)=>a.distance-b.distance)[0];
+  }
+  function update(input,value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+  cv.onpointerdown = e => {
+    const hit = nearest(e);
+    if (e.button || drag || hit.distance > 16) return;
+    e.preventDefault();
+    commit();
+    const gain = inputs[hit.index], freq = inputs[hit.index+1];
+    drag = { id:e.pointerId, x:e.clientX, y:e.clientY, gain, freq, db:+gain.value, hz:+freq.value };
+    cv.setPointerCapture(e.pointerId);
+  };
+  cv.onpointermove = e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const scale = e.shiftKey ? .15 : 1;
+    const rect = cv.getBoundingClientRect();
+    update(drag.freq,drag.hz * 1000 ** ((e.clientX-drag.x)*scale/rect.width));
+    update(drag.gain,drag.db + (drag.y-e.clientY)*scale*18/(rect.height/2-6/DPR()));
+    cv.title = drag.freq.value+' Hz · '+drag.gain.value+' dB';
+  };
+  cv.onlostpointercapture = e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    drag.gain.onchange(); drag.freq.onchange(); drag = null;
+  };
+  cv.ondblclick = e => {
+    const hit=nearest(e);
+    if(hit.distance<=16){update(inputs[hit.index],0);inputs[hit.index].onchange();}
+  };
+}
 function drawEq(cv, eq, color, an) {
-  if (!cv.isConnected) return; const d = DPR(), W = cv.width = cv.clientWidth * d, H = cv.height = 110 * d, g = cv.getContext('2d'), fs = ac.sampleRate;
+  clearTimeout(cv.eqTimer);
+  if (!cv.isConnected) return; const d = DPR(), W = cv.width = cv.clientWidth * d, H = cv.height = cv.clientHeight * d, g = cv.getContext('2d'), fs = ac.sampleRate;
   g.fillStyle = '#06090b'; g.fillRect(0, 0, W, H); const X = f => Math.log10(f / 20) / 3 * W, Y = db => H / 2 - clamp(db, -18, 18) / 18 * (H / 2 - 6);
   g.strokeStyle = '#18222b'; g.lineWidth = 1; for (const fr of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = X(fr); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (const db of [-12, -6, 0, 6, 12]) { g.beginPath(); g.moveTo(0, Y(db)); g.lineTo(W, Y(db)); g.stroke(); }
   if (an && UI.playing) { an.getFloatFrequencyData(specBuf); const bin = fs / an.fftSize; g.beginPath(); g.moveTo(0, H); for (let x = 0; x < W; x += 2 * d) { const f = 20 * Math.pow(1000, x / W), i = Math.min(specBuf.length - 1, Math.round(f / bin)); g.lineTo(x, H - clamp((specBuf[i] + 100) / 90, 0, 1) * H); } g.lineTo(W, H); g.fillStyle = '#ffffff12'; g.fill(); }
   g.strokeStyle = eq.on ? color : '#4a5866'; g.lineWidth = 2 * d; g.beginPath(); for (let i = 0; i <= 240; i++) { const f = 20 * Math.pow(1000, i / 240), x = X(f), y = Y(eqResponseDb(eq, f, fs)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
   g.fillStyle = '#4a5c6a'; g.font = `${9 * d}px Inter,system-ui`; for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, X(f) + 2, H - 3 * d);
-  if (an && UI.playing) setTimeout(() => drawEq(cv, eq, color, an), 120);
+  for (const key of ['low','mid','hmid','high']) {
+    g.beginPath(); g.arc(X(eq[key+'f']),Y(eq[key]),6*d,0,2*Math.PI);
+    g.fillStyle = '#09141c'; g.fill();
+    g.strokeStyle = eq.on ? '#38e1ff' : '#98adba'; g.lineWidth = 2*d; g.stroke();
+  }
+  if (an && UI.playing) cv.eqTimer = setTimeout(() => drawEq(cv, eq, color, an), 120);
 }
 function stripEditor(box, owner, eq, comp, color, onChange, t, an) {
   const fx = (title, obj, build) => { const d = document.createElement('div'); d.className = 'fx bz'; d.innerHTML = `<header><span>${title}</span><button class="${obj.on ? 'on' : ''}">${obj.on ? 'ACTIVO' : 'APAGADO'}</button></header>`; d.querySelector('button').onclick = () => { commit(); obj.on = !obj.on; onChange(); inspector(); strips(); }; build(d); box.append(d); };
   fx('EQ · BENZAI SVF', eq, d => {
     const cv = document.createElement('canvas'); cv.className = 'eq'; d.append(cv); const upd = () => { onChange(); drawEq(cv, eq, color, an); };
-    const hp = document.createElement('div'); hp.className = 'inl';
+
     d.append(chk('Paso alto', eq.hpOn ?? eq.hp > 20.5, v => { eq.hpOn = v; upd(); }), row('Frec. PA', eq.hp, 20, 600, 1, ' Hz', v => { eq.hp = v; upd(); }), sel('Pendiente', [[0, '12 dB/oct'], [1, '18 dB/oct'], [2, '24 dB/oct']], eq.hpSlope, v => { eq.hpSlope = +v; upd(); }),
       row('Graves', eq.low, -15, 15, .5, ' dB', v => { eq.low = v; upd(); }, 'eq.low', t), row('Frec. graves', eq.lowf, 40, 500, 1, ' Hz', v => { eq.lowf = v; upd(); }),
       row('Medios graves', eq.mid, -15, 15, .5, ' dB', v => { eq.mid = v; upd(); }, 'eq.mid', t), row('Frec.', eq.midf, 100, 3000, 10, ' Hz', v => { eq.midf = v; upd(); }), row('Q', eq.midq, .3, 8, .1, '', v => { eq.midq = v; upd(); }),
       row('Medios agudos', eq.hmid, -15, 15, .5, ' dB', v => { eq.hmid = v; upd(); }, 'eq.hmid', t), row('Frec.', eq.hmidf, 800, 12000, 10, ' Hz', v => { eq.hmidf = v; upd(); }), row('Q', eq.hmidq, .3, 8, .1, '', v => { eq.hmidq = v; upd(); }),
       row('Agudos', eq.high, -15, 15, .5, ' dB', v => { eq.high = v; upd(); }, 'eq.high', t), row('Frec. agudos', eq.highf, 2000, 16000, 10, ' Hz', v => { eq.highf = v; upd(); }),
       chk('Paso bajo', eq.lpOn, v => { eq.lpOn = v; upd(); }), row('Frec. PB', eq.lp, 1000, 20000, 10, ' Hz', v => { eq.lp = v; upd(); }));
+    bindEqPoints(cv,eq,d);
+    eqWindow(d,cv,eq,() => drawEq(cv,eq,color,an),onChange);
     setTimeout(() => drawEq(cv, eq, color, an), 30);
   });
   fx('Compresor · BENZAI', comp, d => {
@@ -803,6 +946,39 @@ async function inspector() {
   if (isAudio(t)) {
     box.insertAdjacentHTML('beforeend', '<div class="sub">ENTRADA</div>');
     box.append(sel('Fuente', [['mic', 'Micrófono / interfaz'], ['pedal', 'Pedalera GuitAIr (sonido procesado)']], t.source, v => { t.source = v; if (t.mon) startMonitor(t); render(); }));
+    if (t.source === 'pedal') {
+      const info = document.createElement('div');
+      const settings = document.createElement('button');
+      settings.textContent = 'Elegir guitarra o bajo';
+      const ampSettings = document.createElement('button');
+      ampSettings.textContent = 'Configurar amplificador';
+      ampSettings.onclick = () => {
+        if (!opener || opener.closed) return;
+        opener.focus();
+        opener.document.querySelector('.amp-open-editor')?.click();
+      };
+      settings.onclick = () => {
+        if (!opener || opener.closed) { status('Abre Estudio desde la pedalera con el audio iniciado.'); return; }
+        opener.focus();
+        opener.document.querySelector('.ae-instruments')?.click();
+      };
+      function refresh() {
+        if (!info.isConnected) return;
+        const state = opener && !opener.closed && opener.guitairDesktop?.store.params;
+        if (!state) info.textContent = 'Abre Estudio desde tu pedalera para conectarla.';
+        else {
+          const doc = opener.document, voice = state.instrument_voice;
+          const id = voice > 16 && voice <= 32 ? voice-16 : voice===1 ? 2 : voice;
+          const instrument = doc.querySelector('.ii-gallery-grid [data-id="'+id+'"] span')?.textContent;
+          const amp = doc.querySelector('.ae-model option[value="'+state.amp_type+'"]')?.textContent;
+          info.textContent = (instrument || (voice ? 'Perfil '+voice : 'Instrumento original')) + ' · ' +
+            (state.amp_enabled ? amp || 'Ampli activo' : 'Ampli apagado') + ' · Arma R y pulsa Grabar';
+        }
+        setTimeout(refresh,700);
+      }
+      settings.hidden = ampSettings.hidden = !opener || opener.closed;
+      box.append(info,settings,ampSettings); refresh();
+    }
     if (t.source === 'mic') {
       const dv = sel('Dispositivo', [['', 'Predeterminado']], t.device, v => { t.device = v; if (t.mon) startMonitor(t); }); box.append(dv);
       try { const ins = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'audioinput'); ins.forEach((x, i) => dv.querySelector('select').append(new Option(x.label || 'Entrada ' + (i + 1), x.deviceId))); dv.querySelector('select').value = t.device; } catch { }
@@ -841,7 +1017,7 @@ function stripSilence(thrDb = -48, minSil = .25, pad = .04) {
   UI.sel.clip = null; render(); status(`Silencios cortados: ${parts.length} fragmento(s) por encima de ${thrDb} dBFS`);
 }
 function addMarker() { commit(); P.markers.push({ t: UI.pos, label: 'Marca ' + (P.markers.length + 1), kind: 'marca' }); P.markers.sort((a, b) => a.t - b.t); render(); }
-function addTrack(kind = 'audio') { commit(); const n = P.tracks.filter(x => (x.kind || 'audio') === kind).length + 1, t = newTrack(kind === 'bus' ? 'Bus ' + n : kind === 'vca' ? 'VCA ' + n : 'Pista ' + (P.tracks.length + 1), { kind, arm: kind === 'audio' }); if (kind === 'audio') P.tracks.forEach(x => x.arm = false); if (kind === 'vca') t.color = '#c9d3dc'; if (kind === 'bus') t.color = '#e0a040'; P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); status(kind === 'bus' ? 'Bus creado: elige «Salida → ' + t.name + '» en las pistas o usa sus envíos.' : kind === 'vca' ? 'VCA creado: asígnalo a pistas en su inspector (VCA).' : 'Pista creada y armada.'); }
+function addTrack(kind = 'audio') { commit(); const n = P.tracks.filter(x => (x.kind || 'audio') === kind).length + 1, t = newTrack(kind === 'bus' ? 'Bus ' + n : kind === 'vca' ? 'VCA ' + n : 'Pista ' + (P.tracks.length + 1), { kind, arm: kind === 'audio', source: kind === 'audio' && opener?.guitairDesktop?.audio?.running ? 'pedal' : 'mic' }); if (kind === 'audio') P.tracks.forEach(x => x.arm = false); if (kind === 'vca') t.color = '#c9d3dc'; if (kind === 'bus') t.color = '#e0a040'; P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); status(kind === 'bus' ? 'Bus creado: elige «Salida → ' + t.name + '» en las pistas o usa sus envíos.' : kind === 'vca' ? 'VCA creado: asígnalo a pistas en su inspector (VCA).' : 'Pista creada y armada.'); }
 
 // ---------- exportación ----------
 function lufs(buf) {
@@ -1108,6 +1284,7 @@ function wire() {
   $('bpm').onchange = e => { P.bpm = clamp(+e.target.value || 120, 30, 300); setMaster(G, ac); render(); dirty(); };
   $('sig').onchange = e => { P.sig = e.target.value.split('/').map(Number); render(); dirty(); };
   on('e-split', split); on('e-del', del); on('e-dup', dup); on('e-fin', () => fade('fin')); on('e-fout', () => fade('fout')); on('e-norm', normalize); on('e-undo', undo); on('e-redo', redo); on('e-silence', () => stripSilence());
+  $('wave-scale').onchange = e => { waveScale = Number(e.target.value); drawAll(); };
   on('z-in', () => zoom(1.5)); on('z-out', () => zoom(1 / 1.5)); on('z-fit', () => { const e = projectEnd() || 30; UI.pps = clamp(($('arrange').clientWidth - HEAD - 40) / e, .5, 4000); render(); });
   on('add-track', () => addTrack('audio')); on('add-bus', () => addTrack('bus')); on('add-vca', () => addTrack('vca')); on('help', () => $('dlg-help').showModal());
   on('fullscreen', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }));
@@ -1118,7 +1295,7 @@ function wire() {
   $('proj-name').onblur = () => { P.name = $('proj-name').textContent.trim() || 'Proyecto sin título'; dirty(); };
   document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.btabs button').forEach(x => x.classList.toggle('on', x === b)); for (const k of ['takes', 'markers', 'files', 'practice', 'ainstein']) $('b-' + k).hidden = k !== b.dataset.b; });
   $('import').onchange = e => importFiles([...e.target.files]);
-  $('demo-session')?.addEventListener('click', async () => { try { status('Cargando la sesión de demostración…'); const names = ['guitarra-ritmica', 'bajo', 'bateria', 'guitarra-melodia']; const files = await Promise.all(names.map(async n => { const r = await fetch(new URL('./assets/studio-demo/' + n + '.mp3', import.meta.url)); if (!r.ok) throw Error(n); return new File([await r.blob()], n + '.mp3', { type: 'audio/mpeg' }); })); UI.pos = 0; await importFiles(files); status('Sesión de demostración cargada: 4 pistas. Prueba AInstein para mezclar y masterizar.'); } catch (err) { status('No se pudo cargar la demo: ' + err.message); } });
+  $('demo-session')?.addEventListener('click', async () => { try { status('Cargando la sesión de demostración…'); const names = ['guitarra-ritmica', 'bajo', 'bateria', 'guitarra-melodia']; const files = await Promise.all(names.map(async n => { const r = await fetch(new URL('./assets/studio-demo/' + n + '.mp3', import.meta.url)); if (!r.ok) throw Error(n); return new File([await r.blob()], n + '.mp3', { type: 'audio/mpeg' }); })); const fresh = !P.tracks.length; UI.pos = 0; await importFiles(files); if (fresh && P.tracks.length === 4) { P.bpm = 96; $('bpm').value = 96; if (G) setMaster(G, ac); render(); dirty(); } status('Sesión de demostración cargada: 4 pistas. Prueba AInstein para mezclar y masterizar.'); } catch (err) { status('No se pudo cargar la demo: ' + err.message); } });
   for (const el of [$('arrange'), $('b-files')]) { el.ondragover = e => e.preventDefault(); el.ondrop = e => { e.preventDefault(); importFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('audio') || /\.(wav|aif|aiff|mp3|flac|ogg|m4a)$/i.test(f.name))); }; }
   $('arrange').addEventListener('scroll', drawAll);
   $('arrange').addEventListener('mousedown', e => { if (e.target.id === 'lanes' || e.target.id === 'arrange' || e.target.id === 'empty') select(null, null); });
