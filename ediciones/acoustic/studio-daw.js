@@ -294,13 +294,13 @@ function drawRecording(t, g, w, h, vs) {
   }
   if (!peaks.length) return;
   const offset = rec.pre + rec.lat + rec.lead;
-  const elapsed = buf.n / rec.rate - offset;
+  const elapsed = buf.n / buf.rate - offset;
   if (elapsed <= 0) return;
   const period = rec.loop ? rec.loop.b - rec.loop.a : Infinity;
   const duration = rec.cycle ? elapsed % period : Math.min(elapsed, period);
   const x = (rec.start - vs) * UI.pps;
   const end = Math.min(w, x + duration * UI.pps);
-  const blocksPerSecond = rec.rate / buf.l[0].length;
+  const blocksPerSecond = buf.rate / buf.l[0].length;
   const base = offset + elapsed - duration;
   if (end <= Math.max(x,0)) return;
   g.fillStyle = '#ff5a4e24';
@@ -380,9 +380,10 @@ async function startRecord() {
   const cycle = !!P.loop && !P.punch, pre = P.count ? barLen() : 0, start = (P.loop && (P.punch || cycle) ? P.loop.a : UI.pos);
   const takes = [], recId = 'r' + Date.now().toString(36);
   for (const t of armed) {
-    const buf = { l: [], r: [], n: 0, flushed: 0, parts: 0 }; let stop;
+    const buf = { l: [], r: [], n: 0, rate: ac.sampleRate, flushed: 0, parts: 0 }; let stop;
     if (t.source === 'pedal') {
       if (!opener) { status('Abre el estudio desde la pedalera (ABRIR ESTUDIO) con el audio iniciado para grabar su sonido.'); return; }
+      buf.rate = opener.guitairStudioRate?.() || ac.sampleRate;
       stop = await opener.guitairStudioTap((l, r) => { buf.l.push(l); buf.r.push(r); buf.n += l.length; });
       if (!stop) { status('Inicia el audio en la pedalera para grabar su sonido.'); return; }
     } else {
@@ -408,7 +409,7 @@ async function journal() {
   const r = UI.rec; if (!r) return;
   try {
     for (const [i, k] of r.takes.entries()) { const b = k.buf, nl = b.l.length; if (nl <= b.flushed) continue; const L = concat(b.l.slice(b.flushed, nl)), R = concat(b.r.slice(b.flushed, nl)); b.flushed = nl; await saveAudio(`rec:${r.id}:${i}:${b.parts++}`, [L, R]); }
-    await saveProject({ id: 'recjournal', rec: r.id, start: r.start, pre: r.pre, lead: r.lead, lat: r.lat, rate: r.rate, tracks: r.takes.map((k, i) => ({ id: k.t.id, name: k.t.name, parts: k.buf.parts, i })), t: Date.now() });
+    await saveProject({ id: 'recjournal', rec: r.id, start: r.start, pre: r.pre, lead: r.lead, lat: r.lat, rate: r.rate, tracks: r.takes.map((k, i) => ({ id: k.t.id, name: k.t.name, parts: k.buf.parts, rate: k.buf.rate, i })), t: Date.now() });
   } catch (e) { console.warn('diario', e); }
   if (UI.rec === r) setTimeout(journal, 4000);
 }
@@ -419,7 +420,7 @@ async function recoverJournal() {
   for (const tr of j.tracks) {
     const parts = []; for (let p = 0; p < tr.parts; p++) { const a = await loadAudio(`rec:${j.rec}:${tr.i}:${p}`).catch(() => null); if (a) parts.push(a); }
     if (!parts.length) continue;
-    const L = concat(parts.map(p => p[0])), R = concat(parts.map(p => p[1])), b = ac.createBuffer(2, L.length, j.rate); b.copyToChannel(L, 0); b.copyToChannel(R, 1);
+    const L = concat(parts.map(p => p[0])), R = concat(parts.map(p => p[1])), b = ac.createBuffer(2, L.length, tr.rate || j.rate); b.copyToChannel(L, 0); b.copyToChannel(R, 1);
     const off = j.pre + j.lat + (j.lead || 0); if (off >= b.duration) continue;
     let t = byId(tr.id); if (!t) { t = newTrack(tr.name + ' (recuperada)'); P.tracks.push(t); }
     const c = clip(b, j.start, { offset: off, dur: b.duration - off, name: 'Recuperada' }); t.clips.push(c); t.takes.push({ id: uid(), name: 'Recuperada', clip: { ...c } });
@@ -436,7 +437,7 @@ function stopRecord() {
     commit(); let added = 0, takesN = 0;
     for (const { t, buf } of r.takes) {
       if (!buf.n) continue;
-      const b = ac.createBuffer(2, buf.n, r.rate), L = b.getChannelData(0), R = b.getChannelData(1); let o = 0;
+      const b = ac.createBuffer(2, buf.n, buf.rate), L = b.getChannelData(0), R = b.getChannelData(1); let o = 0;
       buf.l.forEach((c, i) => { L.set(c, o); R.set(buf.r[i], o); o += c.length; });
       const offset = r.pre + r.lat + (r.lead || 0); if (offset >= b.duration) continue;
       const num = () => t.takes.length + 1;
@@ -1017,7 +1018,7 @@ function stripSilence(thrDb = -48, minSil = .25, pad = .04) {
   UI.sel.clip = null; render(); status(`Silencios cortados: ${parts.length} fragmento(s) por encima de ${thrDb} dBFS`);
 }
 function addMarker() { commit(); P.markers.push({ t: UI.pos, label: 'Marca ' + (P.markers.length + 1), kind: 'marca' }); P.markers.sort((a, b) => a.t - b.t); render(); }
-function addTrack(kind = 'audio') { commit(); const n = P.tracks.filter(x => (x.kind || 'audio') === kind).length + 1, t = newTrack(kind === 'bus' ? 'Bus ' + n : kind === 'vca' ? 'VCA ' + n : 'Pista ' + (P.tracks.length + 1), { kind, arm: kind === 'audio', source: kind === 'audio' && opener?.guitairDesktop?.audio?.running ? 'pedal' : 'mic' }); if (kind === 'audio') P.tracks.forEach(x => x.arm = false); if (kind === 'vca') t.color = '#c9d3dc'; if (kind === 'bus') t.color = '#e0a040'; P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); status(kind === 'bus' ? 'Bus creado: elige «Salida → ' + t.name + '» en las pistas o usa sus envíos.' : kind === 'vca' ? 'VCA creado: asígnalo a pistas en su inspector (VCA).' : 'Pista creada y armada.'); }
+function addTrack(kind = 'audio') { commit(); const n = P.tracks.filter(x => (x.kind || 'audio') === kind).length + 1, t = newTrack(kind === 'bus' ? 'Bus ' + n : kind === 'vca' ? 'VCA ' + n : 'Pista ' + (P.tracks.length + 1), { kind, arm: kind === 'audio', source: kind === 'audio' && (opener?.guitairDesktop?.audio?.running || opener?.guitairDesktop?.audio?.starting) ? 'pedal' : 'mic' }); if (kind === 'audio') P.tracks.forEach(x => x.arm = false); if (kind === 'vca') t.color = '#c9d3dc'; if (kind === 'bus') t.color = '#e0a040'; P.tracks.push(t); UI.sel = { track: t, clip: null }; rebuild(); status(kind === 'bus' ? 'Bus creado: elige «Salida → ' + t.name + '» en las pistas o usa sus envíos.' : kind === 'vca' ? 'VCA creado: asígnalo a pistas en su inspector (VCA).' : 'Pista creada y armada.'); }
 
 // ---------- exportación ----------
 function lufs(buf) {
@@ -1329,7 +1330,7 @@ function wire() {
 function zoom(f) { const a = $('arrange'), center = (a.scrollLeft + a.clientWidth / 2 - HEAD) / UI.pps; UI.pps = clamp(UI.pps * f, .5, 4000); render(); a.scrollLeft = Math.max(0, center * UI.pps - a.clientWidth / 2 + HEAD); drawAll(); }
 
 (async () => {
-  wire();
+
   try { await loadBenzai(ac); } catch (e) { status('No se pudo cargar el motor BENZAI: ' + e.message); throw e; }
   navigator.storage?.persist?.().catch(() => { });
   const restored = await restoreProject();
@@ -1338,6 +1339,8 @@ function zoom(f) { const a = $('arrange'), center = (a.scrollLeft + a.clientWidt
   const list = await browserTakes();
   const want = new URLSearchParams(location.search).get('take'), t = list.find(x => x.id === want);
   if (t && !P.tracks.some(x => x.clips.some(c => c.buf?.__id?.startsWith('take:' + t.id)))) await addTake(t); else render();
+  wire();
+  document.querySelectorAll('[data-session-start]').forEach(button => { button.disabled = false; });
   $('rate').textContent = `${ac.sampleRate / 1000} kHz · motor BENZAI · ${opener ? 'conectado a la pedalera' : 'sin pedalera'}`;
   status(recovered ? `Se recuperó ${recovered} grabación(es) interrumpida(s).` : restored ? 'Sesión recuperada' : 'Listo. Pulsa ? para ver los atajos.');
   if (recovered) dirty(true);
