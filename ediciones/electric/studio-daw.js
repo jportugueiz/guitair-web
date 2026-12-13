@@ -373,13 +373,33 @@ async function startMonitor(t) {
 function stopMonitor(t) { const m = UI.monitors.get(t.id); if (!m) return; try { m.src.disconnect(); } catch { } m.stream.getTracks().forEach(x => x.stop()); UI.monitors.delete(t.id); }
 async function recNode() { if (!ac.__rec) { await ac.audioWorklet.addModule(new URL('./studio-recorder.js?v=web-studio-3', import.meta.url)); ac.__rec = true; } return new AudioWorkletNode(ac, 'guitair-studio-recorder', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' }); }
 const latencySec = () => (P.latencyMs ?? Math.round(((ac.outputLatency || 0) + (ac.baseLatency || 0)) * 1000)) / 1000 + (G?.lim?.latency || 0) / ac.sampleRate;
+let preparing, closing = false;
+async function releaseInputs(takes) {
+  const results = await Promise.allSettled(takes.splice(0).map(async k => k.stop()));
+  return results.every(x => x.status === 'fulfilled' && x.value !== false);
+}
+function cancelStart() {
+  const job = preparing;
+  if (!job || job.cancelled) return;
+  job.cancelled = true;
+  job.cleanup = releaseInputs(job.takes);
+  status('Inicio de grabación cancelado.');
+}
+addEventListener('pagehide', () => {
+  cancelStart();
+  if (UI.rec) releaseInputs([...UI.rec.takes]);
+});
 async function startRecord() {
+  if (closing || preparing || UI.rec) return;
   const armed = P.tracks.filter(t => t.arm && isAudio(t));
   if (!armed.length) { status('Arma una pista (botón R) o crea una con «+ Pista».'); return; }
+  const takes = [], job = preparing = { takes };
+  try {
   await ac.resume();
   const cycle = !!P.loop && !P.punch, pre = P.count ? barLen() : 0, start = (P.loop && (P.punch || cycle) ? P.loop.a : UI.pos);
-  const takes = [], recId = 'r' + Date.now().toString(36);
+  const recId = 'r' + Date.now().toString(36);
   for (const t of armed) {
+    if (job.cancelled) return;
     const buf = { l: [], r: [], n: 0, rate: ac.sampleRate, flushed: 0, parts: 0 }; let stop;
     if (t.source === 'pedal') {
       if (!opener) { status('Abre el estudio desde la pedalera (ABRIR ESTUDIO) con el audio iniciado para grabar su sonido.'); return; }
@@ -389,20 +409,51 @@ async function startRecord() {
     } else {
       const m = UI.monitors.get(t.id); let stream = m?.stream, owned = false;
       if (!stream) { stream = await micStream(t); owned = true; }
-      const src = ac.createMediaStreamSource(stream), routed = routeInput(src, t), rn = await recNode();
-      routed.connect(rn, 0, 0);
-      rn.port.onmessage = e => { if (e.data.l) { buf.l.push(e.data.l); buf.r.push(e.data.r); buf.n += e.data.l.length; } };
-      rn.port.postMessage('start');
-      stop = () => { rn.port.postMessage('stop'); setTimeout(() => { try { routed.disconnect(); } catch { } if (owned) stream.getTracks().forEach(x => x.stop()); }, 120); };
+      let src, routed, rn;
+      const cleanup = () => {
+        if (rn) { rn.port.onmessage = null; rn.port.close(); }
+        routed?.disconnect(); src?.disconnect();
+        if (owned) stream.getTracks().forEach(x => x.stop());
+      };
+      try {
+        if (job.cancelled) { cleanup(); return; }
+        rn = await recNode();
+        if (job.cancelled) { cleanup(); return; }
+        src = ac.createMediaStreamSource(stream);
+        routed = routeInput(src, t);
+        routed.connect(rn, 0, 0);
+        let finish;
+        rn.port.onmessage = e => {
+          if (e.data.done) finish?.(true);
+          if (e.data.l) { buf.l.push(e.data.l); buf.r.push(e.data.r); buf.n += e.data.l.length; }
+        };
+        rn.port.postMessage('start');
+        stop = () => new Promise(resolve => {
+          const timer = setTimeout(() => finish(false), 2000);
+          finish = ok => { clearTimeout(timer); cleanup(); resolve(ok); };
+          try { rn.port.postMessage('stop'); } catch { finish(false); }
+        });
+      } catch (err) { cleanup(); throw err; }
     }
     takes.push({ t, buf, stop, canvas: tCanvas.get(t) });
   }
+  if (job.cancelled) return;
   const t0 = ac.currentTime;
   UI.rec = { id: recId, takes, start, pre, rate: ac.sampleRate, t0, lead: 0, cycle, loop: P.loop ? { ...P.loop } : null, lat: latencySec() };
   $('t-rec').classList.add('on'); status(`● Grabando en ${armed.map(t => t.name).join(', ')}${cycle ? ' · ciclo: cada pasada es una toma' : ''}${pre ? ' · cuenta previa' : ''}`);
   await startPlay(start - pre, pre);
-  if (UI.rec && play) UI.rec.lead = Math.max(0, play.when - t0);
-  journal();
+  if (!UI.rec) { job.started = true; stopPlay(); return; }
+  if (play) UI.rec.lead = Math.max(0, play.when - t0);
+  UI.rec.writing = journal();
+  job.started = true;
+  } finally {
+    try {
+      if (!job.started) {
+        if (UI.rec?.takes === takes) { UI.rec = null; stopPlay(); }
+        await Promise.all([job.cleanup, releaseInputs(takes)]);
+      }
+    } finally { preparing = null; }
+  }
 }
 // Diario de grabación: cada 4 s se guarda el audio nuevo en IndexedDB; si el navegador se cierra, se recupera al abrir.
 async function journal() {
@@ -411,7 +462,7 @@ async function journal() {
     for (const [i, k] of r.takes.entries()) { const b = k.buf, nl = b.l.length; if (nl <= b.flushed) continue; const L = concat(b.l.slice(b.flushed, nl)), R = concat(b.r.slice(b.flushed, nl)); b.flushed = nl; await saveAudio(`rec:${r.id}:${i}:${b.parts++}`, [L, R]); }
     await saveProject({ id: 'recjournal', rec: r.id, start: r.start, pre: r.pre, lead: r.lead, lat: r.lat, rate: r.rate, tracks: r.takes.map((k, i) => ({ id: k.t.id, name: k.t.name, parts: k.buf.parts, rate: k.buf.rate, i })), t: Date.now() });
   } catch (e) { console.warn('diario', e); }
-  if (UI.rec === r) setTimeout(journal, 4000);
+  if (UI.rec === r) setTimeout(() => { if (UI.rec === r) r.writing = journal(); }, 4000);
 }
 const concat = list => { const n = list.reduce((a, b) => a + b.length, 0), o = new Float32Array(n); let k = 0; for (const c of list) { o.set(c, k); k += c.length; } return o; };
 async function recoverJournal() {
@@ -430,10 +481,15 @@ async function recoverJournal() {
   return n;
 }
 async function closeJournal(id, tracks) { try { const keys = []; for (const tr of tracks) for (let p = 0; p < (tr.parts ?? 999); p++) keys.push(`rec:${id}:${tr.i}:${p}`); await deleteAudio(keys.slice(0, 5000)); await saveProject({ id: 'recjournal', done: true }); } catch { } }
-function stopRecord() {
+async function stopRecord() {
+  if (preparing && !UI.rec) return cancelStart();
   const r = UI.rec; if (!r) return; UI.rec = null; $('t-rec').classList.remove('on');
-  r.takes.forEach(k => k.stop()); stopPlay();
-  setTimeout(() => {
+  closing = true;
+  try {
+    const drained = releaseInputs([...r.takes]);
+    stopPlay();
+    const ok = await drained;
+    await r.writing;
     commit(); let added = 0, takesN = 0;
     for (const { t, buf } of r.takes) {
       if (!buf.n) continue;
@@ -452,9 +508,10 @@ function stopRecord() {
       }
       saveAudio('b:' + bufId(b), [L, R]).catch(() => { });
     }
-    closeJournal(r.id, r.takes.map((k, i) => ({ i, parts: k.buf.parts })));
+    await closeJournal(r.id, r.takes.map((k, i) => ({ i, parts: k.buf.parts })));
     status(added ? `Grabación agregada${takesN > 1 ? ` · ${takesN} tomas: arrastra sobre un carril de toma para elegir fragmentos (comping)` : ''} · latencia compensada ${Math.round(r.lat * 1000)} ms` : 'No llegó audio de la entrada.'); UI.pos = r.start; rebuild(); dirty(true);
-  }, 160);
+    if (!ok) status('La entrada no confirmó el cierre. Revisa el final de la toma.');
+  } finally { closing = false; }
 }
 // Sustituye el material de la pista entre s y e por el clip nuevo (sin pérdida: los clips existentes se recortan).
 // Deja un solape de P.xfadeMs a cada lado para que el fundido cruzado automático evite clics.
@@ -1273,9 +1330,9 @@ async function restoreProject() {
 function wire() {
   const on = (id, f) => $(id).onclick = f;
   on('t-play', () => UI.playing ? (UI.rec ? stopRecord() : (UI.pos = now(), stopPlay(), render())) : startPlay(UI.pos));
-  on('t-stop', () => { if (UI.rec) return stopRecord(); if (!UI.playing) UI.pos = 0; else UI.pos = now(); stopPlay(); render(); });
+  on('t-stop', () => { if (preparing && !UI.rec) return cancelStart(); if (UI.rec) return stopRecord(); if (!UI.playing) UI.pos = 0; else UI.pos = now(); stopPlay(); render(); });
   on('t-home', () => { UI.pos = P.loop ? P.loop.a : 0; if (UI.playing && !UI.rec) startPlay(UI.pos); render(); $('arrange').scrollLeft = 0; });
-  on('t-rec', () => UI.rec ? stopRecord() : startRecord().catch(e => { UI.rec = null; $('t-rec').classList.remove('on'); status('No se pudo grabar: ' + e.message); }));
+  on('t-rec', () => UI.rec || preparing ? stopRecord() : startRecord().catch(e => { UI.rec = null; $('t-rec').classList.remove('on'); status('No se pudo grabar: ' + e.message); }));
   on('t-loop', () => { if (P.loop) P.loop = null; else { const c = UI.sel.clip; P.loop = c ? { a: c.start, b: c.start + c.dur } : { a: snapT(UI.pos), b: snapT(UI.pos) + barLen() * 4 }; } $('t-loop').classList.toggle('on', !!P.loop); if (UI.playing && !UI.rec) startPlay(now()); render(); dirty(); });
   on('t-punch', () => { P.punch = !P.punch; if (P.punch && !P.loop) { P.loop = { a: snapT(UI.pos), b: snapT(UI.pos) + barLen() * 2 }; $('t-loop').classList.add('on'); } $('t-punch').classList.toggle('on', P.punch); render(); });
   on('t-click', () => { P.click = !P.click; $('t-click').classList.toggle('on', P.click); if (UI.playing && !UI.rec) startPlay(now()); });
