@@ -17,7 +17,7 @@ const instrumentReference={
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal, 7,5 kΩ y 3,35 H.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal, 12 kΩ y 7 H.",
- 10:"D-18 · misma base tonal que la D-28. Medido: la diferencia caoba/palo de rosa por octavas cambia de una toma a otra (0,4–1,3 dB de media) y un diferencial fijo no mejora en tomas reservadas; por eso el perfil general conserva esa base. Con una D-28 microfoneada puedes probar el ajuste de cuerpo D-18V (2007) en Entrada específica. Se midió con impactos, sin validar en cuerdas pulsadas.",
+ 10:"D-18 · el perfil general comparte la base de la D-28. Si tu entrada es una D-28 microfoneada, abre de nuevo Guitarras y elige Entrada específica. El ajuste experimental combina mediciones del cuerpo y grabaciones de cuerdas pulsadas. No se ha validado con piezo.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater (KM 184, sonido acústico; no es la salida del previo ES2). Ganancias reajustadas para que los 8 picos solapados reproduzcan ese perfil por octavas: error en tomas acústicas reales no usadas en el ajuste 0,69 → 0,26 dB.",
  9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater: diferencia frente a la media de sus cuatro guitarras (D-28, J-45, SJ-200 y 814ce), dentro de ±1,5 dB. El grave (+1,4 dB en 63 Hz, −0,5 dB en 125 Hz) es compatible con los modos medidos en una J-45 de 1968 (90 y 180 Hz); por encima de 500 Hz no hay medida pública que lo confirme.",
@@ -108,7 +108,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   7:[['Micrófono · GuitarSet',[-1.3,4.6,2.6,.6,1.3,-3.6,-3.2,-1.2]],['814ce microfoneada (experimental)',[-1.2,1.8,.9,.2,-.2,-.3,-.4,0]]],
   8:[['Captador magnético · sin piezo',[-.6,.5,.4,-2.4,-.5,-.5,.1,1.2]]],
   9:[['Captador magnético · sin piezo',[1.4,4.4,-2.2,.5,-5.8,-.5,.6,2.1]]],
-  10:[['D-28 microfoneada (2024) · experimental',[2.8,1.2,-1.4,-.7,.7,.7,-1.5,-.8]]],
+  10:[['D-28 microfoneada · experimental',[0,0,0,-.2,.7,0,-.2,0]]],
   11:[['Micrófono · GuitarSet',[-2.1,2.9,2.3,-1.4,4.9,-4.7,-2.1,-.8]]]
  };
  const capture=document.createElement('div');
