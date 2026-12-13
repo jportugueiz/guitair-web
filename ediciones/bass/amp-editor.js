@@ -1,14 +1,14 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=controls-33';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-33';
+import {mountInputInstrument} from './instrument-input.js?v=controls-34';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-34';
 import {mountToneFinder} from './tone-finder.js?v=tone-5';
-import {layouts,assets} from './amp-editor-layouts.js?v=controls-33';
-import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-33';
+import {layouts,assets} from './amp-editor-layouts.js?v=controls-34';
+import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-34';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-33',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-34',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -136,13 +136,36 @@ const monitorTrim={
   "7": -3.3
  }
 };
+// Audition only. Keep the stored Master and the live/recording path independent.
+// The fixed DI needs room above its loudest transient before the engine limiter.
+// Values are the maximum audition levels in dB, measured with all seven profiles.
+const previewMax={
+ electric:{0:2,3:-5,4:2,6:4,16:2,17:1,27:-2},
+ acoustic:{0:0,8:-4,9:-5,10:-4,14:-4,19:-2,20:-2,21:-3,29:0},
+ bass:{0:0,11:2,12:-2,13:-7,15:0,22:-2,23:-5,24:-10,25:-7,28:3}
+};
+function previewParams(params,edition){
+ const id=Number(params.amp_type), db=Number(params.amp_level_db);
+ const top=previewMax[edition]?.[id];
+ if(!params.amp_enabled||params.bypass||top===undefined||!Number.isFinite(db))return params;
+ const start=top<=-7?top-6:-9;
+ if(db<=start)return params;
+ return {...params,amp_level_db:start+(db-start)*(top-start)/(6-start)};
+}
 function listenGain(){
- const trim=monitorTrim[edition]?.[store.params.amp_type]??0;
+ let trim=monitorTrim[edition]?.[store.params.amp_type]??0;
+ // The three bass models with very high transients start reserving room
+ // before centre. Offset only that part in the already attenuated monitor.
+ if(bridge.makeAmpPreview&&edition==='bass'&&!store.params.bypass){
+  const db=Math.min(-9,Number(store.params.amp_level_db));
+  const atCentre=previewParams({...store.params,amp_level_db:db},edition);
+  if(Number.isFinite(db))trim=Math.min(0,trim+db-atCentre.amp_level_db);
+ }
  return 10**((Number(q('.ae-level').value)+(store.params.amp_enabled?trim:0))/20);
 }
 function schedulePreview(){
  if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);
- if(bridge.makeAmpPreview){livePreview?.update(store.params);return;}
+ if(bridge.makeAmpPreview){livePreview?.update(previewParams(store.params,edition));return;}
  if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(protect(refreshRenderedTake),160);}
 }
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
@@ -151,9 +174,9 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
  const seconds=Number(q('.ae-duration').value);
  try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
-  const preview=await bridge.makeAmpPreview(audio,store.params);
+  const preview=await bridge.makeAmpPreview(audio,previewParams(store.params,edition));
   if(request!==generation||!dialog.open){preview.close();return;}
-  livePreview=preview;livePreview.update(store.params);
+  livePreview=preview;livePreview.update(previewParams(store.params,edition));
  }
  if(!previewBus){
   previewBus=audio.createGain();analyser=audio.createAnalyser();analyser.fftSize=2048;
