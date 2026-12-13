@@ -1,14 +1,14 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=controls-35';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-35';
+import {mountInputInstrument} from './instrument-input.js?v=controls-37';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-37';
 import {mountToneFinder} from './tone-finder.js?v=tone-5';
-import {layouts,assets} from './amp-editor-layouts.js?v=controls-35';
-import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-35';
+import {layouts,assets} from './amp-editor-layouts.js?v=controls-37';
+import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-37';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-35',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-37',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -42,7 +42,7 @@ let audio=null,playing=false,stream=null,source=null,analyser=null,monitor=null,
 let drySource=null,dryMeter=null,dryBuffer=null;
 let samples=new Float32Array(1024),lastNative={input_rms:0,output_rms:0},nativeTick=0;
 window.addEventListener('benzai-meters',e=>{lastNative=e.detail;nativeTick=performance.now();});
-const map={gain:['Ganancia','amp_gain'],master:['Volumen','amp_level_db'],character:['Tono','amp_tone'],bass:['Graves','low_db','eq_enabled'],mid:['Medios','mid_db','eq_enabled'],treble:['Agudos','high_db','eq_enabled'],lowmid:['Medios graves · 250 Hz','eq8_250_db','eq8_enabled'],highmid:['Medios altos · 2 kHz','eq8_2000_db','eq8_enabled'],presence:['Presencia · 4 kHz','eq8_4000_db','eq8_enabled'],reverb:['Reverberación','reverb_mix','reverb_enabled'],fac:['FAC','orange_fac_position','orange_fac_enabled'],b15treble:['Agudos','b15_treble','b15_controls_enabled']};
+const map={blend:['Blend · mezcla de cabina','cab_mix','cab_enabled'],gain:['Ganancia','amp_gain'],master:['Volumen','amp_level_db'],character:['Tono','amp_tone'],bass:['Graves','low_db','eq_enabled'],mid:['Medios','mid_db','eq_enabled'],treble:['Agudos','high_db','eq_enabled'],lowmid:['Medios graves · 250 Hz','eq8_250_db','eq8_enabled'],highmid:['Medios altos · 2 kHz','eq8_2000_db','eq8_enabled'],presence:['Presencia · 4 kHz','eq8_4000_db','eq8_enabled'],reverb:['Reverberación','reverb_mix','reverb_enabled'],fac:['FAC','orange_fac_position','orange_fac_enabled'],b15treble:['Agudos','b15_treble','b15_controls_enabled']};
 function param(role){
  let [label,key,on]=map[role];
  const switched=role==='gain'?switchedGainKey(type,store.params):null;
@@ -61,12 +61,12 @@ function param(role){
  else if([13,25].includes(type)&&role==='lowmid'&&catalog.specs.amp_eq3_mid){key='amp_eq3_mid';on='amp_eq3_enabled';label='Medios · 750 Hz';}
  else if(type>=3 && type<=25 && ![7,11,12,15].includes(type)&&['bass','mid','treble'].includes(role)&&catalog.specs.amp_eq3_enabled){key='amp_eq3_'+role;on='amp_eq3_enabled';}
  if(!catalog.specs[key])throw Error('El motor no expone el control '+key+' de '+currentName());
- return {label,key,on,spec:catalog.specs[key]};
+ return {label,key,on,spec:catalog.specs[key],read:()=>key==='cab_mix'&&!store.params.cab_enabled?0:store.params[key]};
 }
 function setRaw(changes,label){apply(changes,label);refreshPower();schedulePreview();}
-function setParam({key,on,label,spec},v){
+function setParam({key,on,label,spec,read},v){
  v=Number(Math.max(spec.min,Math.min(spec.max,spec.min+Math.round((v-spec.min)/spec.step)*spec.step)).toFixed(4));
- if(store.params[key]!==v){apply({...on&&{[on]:true},[key]:v},label);schedulePreview();}
+ if(read()!==v){apply({...on&&{[on]:key!=='cab_mix'||v>0},[key]:v},label);schedulePreview();}
 }
 function apply(changes,label){if(store.concert)throw Error('Sal del modo concierto para ajustar el amplificador.');
  for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);}
@@ -235,20 +235,17 @@ placement.onpointermove=e=>{if(placement.hasPointerCapture(e.pointerId))place(e)
 for(const el of dialog.querySelectorAll('[data-m]'))el.oninput=()=>{++micGeneration;mic[el.dataset.m]=el.dataset.m==='model'?el.value:Number(el.value);updateMic();};
 function fmt(v,s){return Number(v.toFixed(3))+(s.unit?' '+s.unit:'');}
 const gestures=new Map(), angles=new Map();
-// Perilla pintada sin parámetro en el motor (p. ej. BLEND del Vector): se queda como imagen, sin mando.
+// Mostrar solo controles con parámetros disponibles.
 function usable(role){try{param(role);return true;}catch{return false;}}
 function attachDial([x,y,r,role]){
  if(!usable(role))return;
- const {key,on,label,spec}=param(role),btn=document.createElement('button');btn.className='ae-dial';btn.setAttribute('role','slider');btn.setAttribute('aria-label',label);
+ const info=param(role),{key,label,spec}=info,btn=document.createElement('button');btn.className='ae-dial';btn.setAttribute('role','slider');btn.setAttribute('aria-label',label);
  btn.setAttribute('aria-valuemin',spec.min);btn.setAttribute('aria-valuemax',spec.max);
  btn.dataset.parameter=key;
  Object.assign(btn.style,{left:x/3.6+'%',top:y/1.8+'%',width:Math.max(2*r,10)/3.6+'%',height:Math.max(2*r,10)*aspect/3.6+'%'});
- const read=()=>{const v=store.params[key];btn.setAttribute('aria-valuenow',v);q('output').textContent=label+' · '+fmt(v,spec);};
- function change(v){
-  v=Number(Math.max(spec.min,Math.min(spec.max,spec.min+Math.round((v-spec.min)/spec.step)*spec.step)).toFixed(4));
-  if(store.params[key]!==v){apply({...on&&{[on]:true},[key]:v},label);schedulePreview();}read();
- }
- btn.onfocus=btn.onmouseenter=read;btn.setAttribute('aria-valuenow',store.params[key]);btn.title=label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas para un paso';
+ const read=()=>{const v=info.read();btn.setAttribute('aria-valuenow',v);q('output').textContent=label+' · '+fmt(v,spec);};
+ function change(v){setParam(info,v);read();}
+ btn.onfocus=btn.onmouseenter=read;btn.setAttribute('aria-valuenow',info.read());btn.title=label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas para un paso';
  let pointer=null, previousY=0, target=0, pendingFrame=0;
  function flush(){pendingFrame=0;try{change(target);}catch(err){status(err.message);}}
  function stop(){
@@ -259,7 +256,7 @@ function attachDial([x,y,r,role]){
   if(e.button!==0||pointer!==null)return;
   e.preventDefault();btn.focus({preventScroll:true});
   btn.setPointerCapture(e.pointerId);pointer=e.pointerId;previousY=e.clientY;
-  target=Number(store.params[key]);gestures.set(key,target);btn.classList.add('ae-turning');read();
+  target=Number(info.read());gestures.set(key,target);btn.classList.add('ae-turning');read();
  };
  function move(e){
   if(pointer!==e.pointerId)return;
@@ -275,7 +272,7 @@ function attachDial([x,y,r,role]){
   move(e);cancelAnimationFrame(pendingFrame);flush();stop();btn.releasePointerCapture(e.pointerId);
  };
  btn.onpointercancel=btn.onlostpointercapture=e=>{if(pointer===e.pointerId)stop();};
- btn.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();protect(()=>change(e.key==='Home'?spec.min:e.key==='End'?spec.max:store.params[key]+steps[e.key]*spec.step))();}};
+ btn.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();protect(()=>change(e.key==='Home'?spec.min:e.key==='End'?spec.max:info.read()+steps[e.key]*spec.step))();}};
  stage.append(btn);
 }
 // Starting points for auditioning a different amplifier. Opening an existing preset retains its settings.
@@ -331,7 +328,7 @@ function paint(now){
  else{const grad=ctx.createLinearGradient(0,0,0,180);grad.addColorStop(0,'#333c42');grad.addColorStop(.45,'#11181c');grad.addColorStop(1,'#30383e');ctx.fillStyle=grad;ctx.fillRect(0,0,360,180);ctx.fillStyle='#c6dce5';ctx.font='bold 9px system-ui';ctx.fillText(currentName(),13,24);}
  for(const [x,y,r,role] of layout.k||[]){
   if(!usable(role))continue;
-  const {key,spec,label}=param(role),desired=gestures.get(key)??params[key];
+  const {key,spec,label,read}=param(role),desired=gestures.get(key)??read();
   const previous=angles.get(key)??desired;
   const position=previous+(desired-previous)*(-Math.expm1(-dt/.025));
   angles.set(key,position);

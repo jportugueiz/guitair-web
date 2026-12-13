@@ -1,7 +1,7 @@
 const tone=['gain','bass','mid','treble','presence','master'];
 const rows=(xs,y,r,keys=tone)=>xs.map((x,i)=>[x,y,r,keys[i]]);
 // Coordinates are in a 360 × 180 reference frame, projected onto each original photograph.
-// Cada perilla controla lo que dice su rótulo pintado (BLEND del Vector no tiene parámetro: queda como imagen).
+// Cada perilla controla lo que dice su rótulo pintado.
 export const layouts={
  'dynamic-drive':{k:rows([102,139,174,210,248,287],135,9),meters:[[147,70,44,15,'in'],[213,70,44,15,'out']],lights:[[86,70,7,21,'heat'],[106,71,6,17,'heat'],[254,71,6,17,'heat'],[273,70,7,21,'heat'],[70,134,5,5],[320,128,7,2]]},
  'natural-body':{k:rows([81,122,162,203,244,285],49,10,['master','bass','mid','treble','presence','reverb']),lights:[[320,53,6,6],[179,111,35,34,'ring'],[53,53,3,3]]},

@@ -104,12 +104,12 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
  function refresh(){
   for(const k of knobs){
    if(!k.info)continue;
-   const {key,spec}=k.info,v=k.drag??store.params[key];
+   const {key,spec}=k.info,v=k.drag??k.info.read();
    const angle=((v-spec.min)/(spec.max-spec.min)-.5)*SWEEP;
    k.cap.style.setProperty('--turn',(angle-k.painted)+'deg');
    k.el.style.setProperty('--led-angle',angle+'deg');
-   k.el.setAttribute('aria-valuenow',store.params[key]);
-   k.tip.textContent=k.info.label+' · '+fmt(store.params[key],spec);
+   k.el.setAttribute('aria-valuenow',k.info.read());
+   k.tip.textContent=k.info.label+' · '+fmt(k.info.read(),spec);
   }
   for(const o of others)o.refresh?.();
  }
@@ -129,15 +129,15 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   el.dataset.parameter=key;el.setAttribute('role','slider');el.setAttribute('aria-label',label+(text?' ('+text+')':''));
   el.setAttribute('aria-valuemin',spec.min);el.setAttribute('aria-valuemax',spec.max);
   el.title=label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas o rueda para un paso · doble clic: valor por defecto';
-  const change=v=>{try{set(k.info,v);}catch(e){status(e.message||String(e));}refresh();showValue(label+' · '+fmt(store.params[key],spec));};
-  el.onfocus=el.onmouseenter=()=>{refresh();showValue(label+' · '+fmt(store.params[key],spec));};
+  const change=v=>{try{set(k.info,v);}catch(e){status(e.message||String(e));}refresh();showValue(label+' · '+fmt(k.info.read(),spec));};
+  el.onfocus=el.onmouseenter=()=>{refresh();showValue(label+' · '+fmt(k.info.read(),spec));};
   let pointer=null,previousY=0,pending=0;
   const flush=()=>{pending=0;change(k.drag);};
   const stop=()=>{cancelAnimationFrame(pending);pending=0;pointer=null;k.drag=null;el.classList.remove('ae-turning');refresh();};
   el.onpointerdown=e=>{
    if(e.button!==0||pointer!==null)return;
    e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);pointer=e.pointerId;previousY=e.clientY;
-   k.drag=Number(store.params[key]);el.classList.add('ae-turning');
+   k.drag=Number(k.info.read());el.classList.add('ae-turning');
   };
   const move=e=>{
    if(pointer!==e.pointerId)return;
@@ -150,10 +150,10 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   el.onpointerup=e=>{if(pointer!==e.pointerId)return;move(e);cancelAnimationFrame(pending);flush();stop();el.releasePointerCapture(e.pointerId);};
   el.onpointercancel=el.onlostpointercapture=e=>{if(pointer===e.pointerId)stop();};
   el.ondblclick=e=>{e.preventDefault();change(spec.default??spec.min);};
-  el.onwheel=e=>{e.preventDefault();change(store.params[key]+(e.deltaY<0?1:-1)*spec.step);};
+  el.onwheel=e=>{e.preventDefault();change(k.info.read()+(e.deltaY<0?1:-1)*spec.step);};
   el.onkeydown=e=>{
    const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};
-   if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();change(e.key==='Home'?spec.min:e.key==='End'?spec.max:store.params[key]+steps[e.key]*spec.step);}
+   if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();change(e.key==='Home'?spec.min:e.key==='End'?spec.max:k.info.read()+steps[e.key]*spec.step);}
   };
   return k;
  }
