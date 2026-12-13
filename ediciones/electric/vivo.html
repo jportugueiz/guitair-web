@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#06070A">
 <title>GuitAIr · Modo Vivo</title>
 <link rel="icon" type="image/svg+xml" href="./assets/benzai/guitair-icon.svg">
-<link rel="stylesheet" href="./vivo.css?v=vivo-2">
+<link rel="stylesheet" href="./vivo.css?v=vivo-4">
 </head>
 <body>
 <div class="vv" id="vivo">
   <header class="vv-head card">
     <div class="brand"><b>GuitAIr</b><i>VIVO</i></div>
     <div class="sep"></div>
-    <div class="song"><span class="num" id="song-num">01 / 01</span><h1 id="song-title">—</h1><span class="chip bpm" id="song-bpm">— BPM</span><span class="chip" id="song-tuning">Afinación estándar</span></div>
+    <div class="song"><span class="num" id="song-num">01 / 01</span><h1 id="song-title">—</h1><span class="chip bpm" id="song-bpm">— BPM</span><span class="chip" id="song-tuning">Afinación estándar</span><span class="chip ens" id="song-ens" hidden>ENSAYADA</span></div>
     <div class="stats"><span>LAT <b id="st-lat">—</b></span><span>IA <b id="st-cpu">—</b></span><span id="st-rate">— kHz</span></div>
     <button class="hbtn" id="btn-settings" type="button">AJUSTES</button>
     <button class="hbtn" id="btn-map" type="button">MAPA</button>
@@ -68,7 +68,8 @@
   <div class="ov-card" role="dialog" aria-labelledby="set-title">
     <h2 id="set-title">Ajustes del vivo</h2>
     <label class="switch"><input type="checkbox" id="set-warnings"><span><b>Avisos de error</b> <i class="beta">BETA</i><br><small>Si te equivocas de sección o de acorde, la pantalla te dice qué viene. Todavía detecta menos de la mitad de los errores y a veces avisa sin motivo: por eso viene apagado.</small></span></label>
-    <p class="note" id="set-bass-note" hidden>Bajo: el cambio automático de escenas solo se activa con la canción calibrada («GRABAR ENSAYO»). Sin calibrar, el seguimiento de graves no es fiable.</p>
+    <label class="switch"><input type="checkbox" id="set-notas"><span><b>Seguimiento nota a nota</b> <i class="beta">AVANZADO</i><br><small>Solo si tu partitura es la transcripción exacta de lo que tocas. Por defecto AInstein sigue por compás y armonía, que acierta mucho más con partituras de otros o solo acordes. Los avisos de error solo funcionan en este modo. Con la canción ensayada no se usa.</small></span></label>
+    <p class="note" id="set-bass-note" hidden>Bajo: el cambio automático de escenas solo se activa con la canción ensayada («ENSAYAR»). Sin ensayo, el seguimiento de graves no es fiable.</p>
     <div class="row"><button class="btn primary" id="set-close" type="button">Listo</button></div>
   </div>
 </div>
@@ -97,11 +98,11 @@
         <div class="evadd"><select id="f-ev"><option value="delay-on">Delay ON</option><option value="delay-off">Delay OFF</option><option value="reverb">Reverb (tipo y %)</option><option value="reverb-off">Reverb OFF</option><option value="mod-on">Modulación ON</option><option value="mod-off">Modulación OFF</option><option value="drive-on">Drive ON</option><option value="drive-off">Drive OFF</option><option value="amp">Ampli</option><option value="boost">Volumen ± dB</option></select>
           <select id="f-ev2"></select><input id="f-ev3" type="number" placeholder="%" min="0" max="100"><button class="btn" id="f-evadd" type="button">Añadir</button></div>
         <button class="btn" id="ed-unmark" type="button">Quitar esta sección</button>
-        <p class="note" id="ed-cal-note">Calibración: toca la canción una vez en el vivo con «Grabar ensayo» y AInstein aprende tu sonido.</p>
+        <p class="note" id="ed-cal-note">Sin ensayo.</p><button type="button" id="ed-ens-del" hidden>Borrar ensayo</button>
       </div>
     </div>
   </div>
 </div>
-<script type="module" src="./vivo-app.js?v=vivo-3"></script>
+<script type="module" src="./vivo-app.js?v=vivo-4"></script>
 </body>
 </html>

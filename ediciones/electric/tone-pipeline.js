@@ -1,10 +1,11 @@
 // Flujo completo del buscador: análisis → catálogo → refinamiento con el motor → efectos → propuestas.
 // No depende del navegador: el Worker y las pruebas de Node le pasan una función render().
-import {describe,BANDS} from './tone-analysis.js?v=tone-4';
-import {analyzeEffects,analyzeSource,analyzeStereo,spaceFeatures,analyzeDelayWindowed,delaySignature} from './tone-effects.js?v=tone-4';
-import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor,colorDb,REVERB_NAMES,DELAY_NAMES} from './tone-search.js?v=tone-4';
-import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-4';
-import {lufs} from './tone-loudness.js?v=tone-4';
+import {describe,BANDS} from './tone-analysis.js?v=tone-5';
+import {analyzeEffects,analyzeSource,analyzeStereo,spaceFeatures,analyzeDelayWindowed,delaySignature,delayColor,windowedGcc,dec2} from './tone-effects.js?v=tone-5';
+import {rankBank,interpSegs,mixEntry,scanBase,topSegments,compactSegs,ampParams,estimateEffects,weightsForEdition,specVec,weightsFor,colorDb,REVERB_NAMES,DELAY_NAMES,isoView,MIX_WEIGHTS} from './tone-search.js?v=tone-5';
+import {leadAnalysis,leadDelay,MIX_LO,MIX_HI} from './tone-lead.js?v=tone-5';
+import {toneMode,EDITION_EQ,fitEq,eqCurve,specDistance} from './tone-model.js?v=tone-5';
+import {lufs} from './tone-loudness.js?v=tone-5';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LIVE_SEGS=2; // tramos de 2 s del DI que se renderizan en vivo
@@ -34,16 +35,18 @@ export function similarity(spec,crestDiff,fxPenalty,density){
 }
 
 const REGIONS=[['graves',60,250],['medios graves',250,800],['medios',800,2500],['presencia',2500,6000],['brillo',6000,12000]];
-export function explain(ref,cand,fxEst,fxRef,opt){
+export function explain(ref,cand,fxEst,fxRef,opt,mode='clean'){
  const out={match:[],differ:[]};
- for(const [name,lo,hi] of REGIONS){
+ // En una mezcla los graves son del bajo y de la batería: no se comparan.
+ const regions=mode==='mix'?REGIONS.filter(([n])=>n!=='graves'):REGIONS;
+ for(const [name,lo,hi] of regions){
   const ids=BANDS.map((f,i)=>i).filter(i=>BANDS[i]>=lo&&BANDS[i]<hi);
   const m=ids.reduce((s,i)=>s+ref.ltas[i]-cand.ltas[i],0)/ids.length;
   // quita el desplazamiento medio para hablar de forma, no de volumen
   out[name]=m;
  }
- const mean=REGIONS.reduce((s,[n])=>s+out[n],0)/REGIONS.length;
- for(const [name] of REGIONS){const d=out[name]-mean;delete out[name];
+ const mean=regions.reduce((s,[n])=>s+out[n],0)/regions.length;
+ for(const [name] of regions){const d=out[name]-mean;delete out[name];
   if(Math.abs(d)<1.5)out.match.push(name);
   else{let t=`La referencia tiene ${d>0?'más':'menos'} ${name} (${d>0?'+':''}${d.toFixed(1).replace('.',',')} dB).`;
    if(name==='graves'&&d>0&&fxEst.reverb)t=`La referencia tiene más graves de sala (${'+'+d.toFixed(1).replace('.',',')} dB): puede venir del micrófono o de la habitación.`;
@@ -60,6 +63,19 @@ export async function runSearch(o){
  const check=()=>{if(o.cancelled?.())throw Object.assign(Error('Análisis detenido.'),{cancelled:true});};
  progress(.03,'Analizando el fragmento…');
  const f0=describe(ref);if(!f0)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
+ const src=analyzeSource(ref,f0.ltas,BANDS,side),warn=sourceWarnings(src,edition,f0);
+ // Modo «canción / mezcla»: si el fragmento es una mezcla (bajo, batería…), se aísla la guitarra
+ // principal y todo lo que sigue (ampli, ganancia, EQ, efectos) se mide solo sobre ella.
+ let mode='clean',lead=null;
+ if(W.mixMode&&warn.mixture&&o.mixMode!==false&&!bank.iso&&o.ensureIso){try{await o.ensureIso();}catch{}check();}
+ if(W.mixMode&&warn.mixture&&bank.iso&&o.mixMode!==false){
+  progress(.05,'Es una mezcla: aislando la guitarra principal…');
+  lead=leadAnalysis(ref,{L:o.stereo?.[0],R:o.stereo?.[1],signals:true});
+  if(lead?.ok&&lead.share>=.25)mode='mix';
+  else warn.notes.push({kind:'mix',text:'No se pudo aislar una guitarra principal en este fragmento: se analiza la mezcla completa.'});
+  check();
+ }
+ if(mode==='mix')return runMix({...o,W,check,progress,f0,src,warn,lead});
  const fx=analyzeEffects(ref);fx.stereo=o.stereo?analyzeStereo(o.stereo[0],o.stereo[1]):null;
  fx.space=o.stereo&&fx.stereo&&W.revType!==false?spaceFeatures(o.stereo[0],o.stereo[1]):null;
  if(W.delayWin!==false){
@@ -68,7 +84,6 @@ export async function runSearch(o){
   let best=c[0]||{score:0};for(const v of c)if(best.tau&&Math.abs(best.tau-2*v.tau)<.006&&v.score>=.5*best.score){best=v;break;}
   fx.delayW=best;
  }
- const src=analyzeSource(ref,f0.ltas,BANDS,side),warn=sourceWarnings(src,edition,f0);
  const fxEst=estimateEffects(fx,undefined,{templates:bank.fx,W,signature:tau=>delaySignature(ref,o.stereo?.[0],o.stereo?.[1],tau)});
  // La reverb de la referencia colorea su espectro (+10·log10(1+q/2) por banda). Se descuenta antes
  // de buscar el ampli, porque la propuesta ya lleva su propia reverb: así no se colorea dos veces.
@@ -88,6 +103,10 @@ export async function runSearch(o){
    const r=await refineAmp(c,f,bank,render,edition,W,check);done++;progress(.2+.5*done/total,'Afinando ganancia y tono con el motor real…');return r;}));
   refined.sort((p,q)=>p.d-q.d);
  }
+ return finishSearch({...o,W,check,progress,f,fx,fxEst,src,warn,refined,ranked,mode});
+}
+async function finishSearch(o){
+ const {ref,bank,render,edition,names={},current=null,progress,check,W,f,fx,fxEst,src,warn,refined,ranked,mode}=o;
  check();progress(.72,'Añadiendo efectos y midiendo cada propuesta…');
  const optionsOut=await Promise.all(refined.map(async c=>{
   const A=bank.amps[c.a],segs=topSegments(c.mix,LIVE_SEGS);
@@ -121,16 +140,52 @@ export async function runSearch(o){
  const refLoud=lufs(ref);
  const out=optionsOut.map((c,i)=>{
   const crestDiff=Math.abs(f.crest-c.cand.crest);
-  const score=similarity(c.spec,crestDiff,c.pen,warn.density);
+  // En modo mezcla la saturación de la guitarra aislada (c.sd) también cuenta en el parecido.
+  const score=mode==='mix'?similarity(c.spec+(c.sd||0),crestDiff,c.pen,warn.density*(W.densityPenalty??MIX_WEIGHTS.densityPenalty))
+   :similarity(c.spec,crestDiff,c.pen,warn.density);
   // nivel del ampli para igualar la sonoridad del sonido actual (PROBAR a igual volumen)
   const level=currentLoud===null?0:clamp(Math.round((currentLoud-c.loud)*2)/2,-24,6);
   const params={...c.params,amp_level_db:level};
-  const ex=explain(f,c.cand,fxEst,fx,c);
+  const ex=explain(f,c.cand,fxEst,fx,c,mode);
   return {rank:i+1,id:c.a,name:names[c.a]||('Ampli '+c.a),score,params,explain:ex,effects:describeFx(fxEst),gain:c.g,tone:c.t,cab:c.cab,
    audio:c.audio,audioLufs:c.loud,distance:c.d,spec:c.spec,mix:c.mix};
  });
- out.sort((a,b)=>b.score-a.score);out.forEach((o,i)=>o.rank=i+1);
- return {options:out,warnings:warn.notes,mixture:warn.mixture,density:warn.density,refLufs:refLoud,analysis:{f,fx,src,fxEst},ranked};
+ // Modo mezcla: se mantiene el orden de la búsqueda (espectro + saturación).
+ if(mode==='mix')out.sort((a,b)=>a.distance-b.distance);else out.sort((a,b)=>b.score-a.score);out.forEach((o,i)=>o.rank=i+1);
+ return {options:out,warnings:warn.notes,mixture:warn.mixture,density:warn.density,refLufs:refLoud,mode,analysis:{f,fx,src,fxEst,lead:o.leadInfo||null},ranked};
+}
+// Acepta un eco de la guitarra aislada (reglas elegidas con el conjunto de desarrollo de mezclas).
+export const MIX_DELAY_CAL={z:14,zLo:11,zb:3,consB:.05,zbStrong:5,consStrong:.1};
+export function mixDelay(ld,cal=MIX_DELAY_CAL){
+ if(!ld||!ld.tau||ld.tau<.12)return false;
+ return ld.z>=cal.z||(ld.z>=cal.zLo&&ld.zb>=cal.zb&&ld.consB>=cal.consB)||(ld.zb>=cal.zbStrong&&ld.consB>=cal.consStrong);
+}
+async function runMix(o){
+ const {ref,bank,check,progress,f0,src,warn,lead}=o,W={...o.W,...MIX_WEIGHTS,...(o.W.mix||{})};
+ const fh=describe(lead.harm);if(!fh)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
+ const f={...fh,sat:lead.sat};
+ // Efectos medidos solo en la guitarra: reverb y modulación con la guitarra aislada en L y R; el
+ // delay por los ecos de la solista en la banda armónica (la autocorrelación de la mezcla confunde
+ // el ritmo de la batería con un eco).
+ const fx=analyzeEffects(lead.harm);fx.delay={score:0};fx.delayW={score:0};
+ fx.stereo=o.stereo&&lead.leadL?analyzeStereo(lead.leadL,lead.leadR):null;
+ fx.space=fx.stereo&&W.revType!==false?spaceFeatures(lead.leadL,lead.leadR):null;
+ const fxEst=estimateEffects(fx,undefined,{templates:bank.fx,W});
+ const ld=leadDelay(lead.lead,lead.harm,{windowedGcc,dec2});fx.leadDelay=ld;
+ if(mixDelay(ld)){
+  const sig=W.delayColor!==false?delaySignature(lead.harm,null,null,ld.tau):null,col=sig?delayColor(sig):0;
+  fxEst.delay={delay_enabled:true,delay_sync:false,delay_ping_pong:false,delay_ms:Math.round(ld.tau*1000),delay_feedback:ld.z2>3?.35:.25,delay_mix:.25,delay_color:col===3?1:col,delay_hp_hz:80,delay_lp_hz:8000};
+  if(col===1||col===3)fxEst.delay.delay_drive=1.5;
+ }
+ check();progress(.12,'Comparando la guitarra aislada con el catálogo del motor…');
+ const bandW=BANDS.map(fq=>fq<W.mixLo||fq>W.mixHi?0:1);
+ const ranked=rankBank(f,isoView(bank),{W:{...W,bandW},allowed:o.allowed,top:6});
+ const refined=ranked.slice(0,o.options??3);
+ // El registro de la mezcla lo marca el bajo: el aviso de instrumento se decide con la guitarra aislada.
+ if(Number.isFinite(lead.midi)&&lead.midi>=47)for(let i=warn.notes.length-1;i>=0;i--)if(warn.notes[i].kind==='instrument')warn.notes.splice(i,1);
+ warn.notes.unshift({kind:'mix-mode',text:`Modo canción: el fragmento es una mezcla. Se aisló la guitarra principal (${MIX_LO} Hz–${MIX_HI/1000} kHz, voz predominante) y se ignora lo que suena por debajo de ${MIX_LO} Hz.`});
+ const leadInfo={share:+lead.share.toFixed(2),midi:Number.isFinite(lead.midi)?Math.round(lead.midi):null,sat:lead.sat,delay:ld.tau?{ms:Math.round(ld.tau*1000),z:+ld.z.toFixed(1),zb:+ld.zb.toFixed(1)}:null};
+ return finishSearch({...o,W:{...W,bandW},f,fx,fxEst,src,warn,refined,ranked,mode:'mix',leadInfo});
 }
 function fxPenalty(fx,fxc,est){
  let p=0;

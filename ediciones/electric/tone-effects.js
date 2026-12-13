@@ -1,5 +1,5 @@
 // Medidas de efectos de tiempo sobre una toma mono a 48 kHz.
-import {fft,quantile,SR} from './tone-analysis.js?v=tone-4';
+import {fft,quantile,SR} from './tone-analysis.js?v=tone-5';
 const pow2=n=>2**Math.ceil(Math.log2(n));
 
 // Diezmado ×2 con un FIR de media banda simple (suficiente para medidas de tiempo).
@@ -252,7 +252,7 @@ export function spaceFeatures(L,R){
 // (wow/flutter, reloj del BBD) sigue sumando. La consistencia (en cuántas ventanas el pico está
 // por encima del 97 % de esa ventana) separa un eco de una repetición musical.
 const SR2=SR/2;
-function dec2(x){return half(x.length>48000*16?x.subarray(0,48000*16):x);}
+export function dec2(x){return half(x.length>48000*16?x.subarray(0,48000*16):x);}
 export function windowedGcc(a0,b0,{lo=150,hi=2500,win=.5,hop=.25,maxLag=1.6,pool=.002,beta=.9,lags=null}={}){
  const a=a0,b=b0,W=Math.round(win*SR2),L=Math.round(maxLag*SR2),n=pow2(W+L+W),P=Math.round(pool*SR2);
  const acc=new Float64Array(L),per=[];

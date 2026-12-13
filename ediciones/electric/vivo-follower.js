@@ -21,7 +21,7 @@
 /** Parámetros afinados con Guitar-TECHS (ver INFORME.md §Validación). */
 export const TUNE = { kappa: 5, early: 0.12, onsetThr: 0.3, weakThr: 0.16, weakVal: 0.35, onsetDecay: 0.62, minFrac: 0.6, adv: 0.72, smooth: 0.10, silenceDb: 32, restSim: 0.2,
   ringQ: 1.5, ringW: 0, skip: 0.1, lowHz: 160, onsetBeta: 0, measSkip: 0.002, soft: false, tempoReg: false, pauseSec: 0.6, resumeAdv: 0.8, snapSec: 1.0, snapBars: 2.5, silNote: 0.95, prune: 0, skipSec: 0.5, resumeCalm: 2.0, relocD: 0.6, relocTau: 1.5, relocHold: 1.0, relocConc: 0.85, relocNear: 1 };
-import { sectionRanges, contentClasses, noteName, guessChord } from './vivo-map.js?v=vivo-3';
+import { sectionRanges, contentClasses, noteName, guessChord } from './vivo-map.js?v=vivo-4';
 
 // ------------------------------------------------------------------ FFT real (radix-2)
 class FFT {
@@ -117,7 +117,7 @@ export class FeatureExtractor {
     this.silentFor = silent ? this.silentFor + 1 / this.fps : 0;
     const t = this.samples / (this.rate * this.D);
     this.k++;
-    return { k: this.k - 1, t, fps: this.fps, chroma, ochroma, flux: fluxN, onset: this.onsetWin, onsetRaw: onset, rmsDb, silent, silentFor: this.silentFor };
+    return { k: this.k - 1, t, fps: this.fps, chroma, ochroma, craw: c, flux: fluxN, onset: this.onsetWin, onsetRaw: onset, rmsDb, silent, silentFor: this.silentFor };
   }
 }
 

@@ -1,8 +1,11 @@
 // Coordinador del buscador de sonido. Carga el catálogo, el DI y el motor publicado,
 // reparte renders entre Workers y ejecuta el flujo de análisis-síntesis.
-import {runSearch} from './tone-pipeline.js?v=tone-4';
-import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS} from './tone-search.js?v=tone-4';
-import {parseParamKeys} from './tone-engine.js?v=tone-4';
+import {runSearch} from './tone-pipeline.js?v=tone-5';
+import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS,isoPlan,isoEntry,assembleIso,ISO_SECONDS,ISO_SEG} from './tone-search.js?v=tone-5';
+import {leadAnalysis} from './tone-lead.js?v=tone-5';
+import {describe} from './tone-analysis.js?v=tone-5';
+import {calibrate} from './tone-calibrate.js?v=tone-5';
+import {parseParamKeys} from './tone-engine.js?v=tone-5';
 
 let ctx=null,cancelled=false;
 const post=(type,data={})=>self.postMessage({type,...data});
@@ -24,7 +27,7 @@ export function parseWav(buf){
 class Pool{
  constructor(n,init){this.free=[];this.queue=[];this.jobs=new Map();this.id=0;this.workers=[];
   this.ready=Promise.all(Array.from({length:n},()=>new Promise((ok,fail)=>{
-   const w=new Worker(new URL('./tone-render-worker.js?v=tone-4',import.meta.url),{type:'module'});this.workers.push(w);
+   const w=new Worker(new URL('./tone-render-worker.js?v=tone-5',import.meta.url),{type:'module'});this.workers.push(w);
    w.onmessage=({data})=>{
     if(data.type==='ready'){this.free.push(w);ok();this.pump();return;}
     const job=this.jobs.get(data.id);if(!job)return;this.jobs.delete(data.id);this.free.push(w);this.pump();
@@ -34,7 +37,7 @@ class Pool{
    w.postMessage({type:'init',...init,di:init.di.slice()});
   })));}
  render(params,opts={}){return new Promise((ok,fail)=>{this.queue.push({params,opts,ok,fail});this.pump();});}
- pump(){while(this.free.length&&this.queue.length){const w=this.free.pop(),j=this.queue.shift(),id=++this.id;this.jobs.set(id,j);w.postMessage({type:'render',id,params:j.params,segs:j.opts.segs,tail:j.opts.tail,seconds:j.opts.seconds,stereo:j.opts.stereo});}}
+ pump(){while(this.free.length&&this.queue.length){const w=this.free.pop(),j=this.queue.shift(),id=++this.id;this.jobs.set(id,j);w.postMessage({type:'render',id,params:j.params,segs:j.opts.segs,tail:j.opts.tail,seconds:j.opts.seconds,stereo:j.opts.stereo,input:j.opts.input});}}
  close(){this.workers.forEach(w=>w.terminate());}
 }
 async function cachedBank(hash){
@@ -94,17 +97,40 @@ async function prepare(edition,hint){
   const jobs=fxTemplatePlan(edition);let done=0;
   bank.fx=(await Promise.all(jobs.map(j=>pool.render(j.params,{segs:TPL_SEGS,stereo:true}).then(y=>{done++;post('progress',{value:.02+.08*done/jobs.length,text:'Preparando las firmas de reverb de este motor ('+done+'/'+jobs.length+')…'});return fxTemplateFeatures(j,y);})))).filter(Boolean);
  }
- ctx={edition,pool,bank,files};return ctx;
+ ctx={edition,pool,bank,files,di:excerpt(di),hash};return ctx;
+}
+// Catálogo aislado del modo mezcla: viene en el catálogo. Si el catálogo se regeneró aquí (otro motor),
+// se construye una vez, solo cuando hace falta (la primera mezcla), y se guarda con el catálogo.
+async function ensureIso(c){
+ if(c.bank.iso)return true;
+ const jobs=isoPlan(c.edition);let done=0;const L=ISO_SEG*48000;
+ const entries=await Promise.all(jobs.map(j=>c.pool.render(ampParams(j.a,j.g,j.t,null),{seconds:ISO_SECONDS}).then(y=>{
+  const segs=[];for(let at=0;at+L<=y.length;at+=L){const la=leadAnalysis(y.subarray(at,at+L),{signals:true}),f=la?.harm?describe(la.harm):null;
+   segs.push(f?{L:f.ltas.map(v=>v+f.level),e:f.level,env:f.env,spread:f.spread,flat:f.flat,peak:f.peak,crest:f.crest,dyn:f.dyn,sat:la.sat}:null);}
+  done++;post('progress',{value:.05+.6*done/jobs.length,text:'Preparando el modo canción para esta versión del motor ('+done+'/'+jobs.length+'). Solo ocurre una vez.'});
+  return isoEntry(segs);})));
+ c.bank.iso=assembleIso(jobs,entries);
+ try{const store=await cachedBank(c.hash+':'+c.edition+':'+BANK_VERSION);store.db?.transaction('banks','readwrite').objectStore('banks').put(c.bank,c.hash+':'+c.edition+':'+BANK_VERSION);}catch{}
+ return true;
 }
 self.onmessage=async({data})=>{
  if(data.type==='cancel'){cancelled=true;return;}
+ if(data.type==='calibrate'){
+  cancelled=false;
+  try{const c=await prepare(data.edition,data.engine);const t0=performance.now();
+   post('progress',{value:.2,text:'Midiendo tu guitarra y adaptando el preset…'});
+   const r=await calibrate({params:data.params,user:data.samples,edi:c.di,render:(p,x)=>c.pool.render(p,{input:x}),check:()=>{if(cancelled)throw Object.assign(Error('Calibración detenida.'),{cancelled:true});}});
+   post('calibrated',{...r,ms:performance.now()-t0});
+  }catch(e){post('error',{error:e.cancelled?'Calibración detenida.':(e.message||String(e)),cancelled:!!e.cancelled});}
+  return;
+ }
  if(data.type!=='analyze')return;
  cancelled=false;
  try{
   const c=await prepare(data.edition,data.engine);
   const t0=performance.now();
   const result=await runSearch({ref:data.samples,side:data.side,stereo:data.stereo,bank:c.bank,edition:data.edition,allowed:data.ids,names:data.names,current:data.current,
-   render:(p,o)=>c.pool.render(p,o),cancelled:()=>cancelled,progress:(value,text)=>post('progress',{value,text})});
-  post('result',{options:result.options.map(({mix,...o})=>o),warnings:result.warnings,mixture:result.mixture,density:result.density,refLufs:result.refLufs,ms:performance.now()-t0});
+   render:(p,o)=>c.pool.render(p,o),cancelled:()=>cancelled,progress:(value,text)=>post('progress',{value,text}),ensureIso:()=>ensureIso(c)});
+  post('result',{options:result.options.map(({mix,...o})=>o),warnings:result.warnings,mixture:result.mixture,density:result.density,mode:result.mode,lead:result.analysis.lead,refLufs:result.refLufs,ms:performance.now()-t0});
  }catch(e){post('error',{error:e.cancelled?'Análisis detenido.':(e.message||String(e)),cancelled:!!e.cancelled});}
 };

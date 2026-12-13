@@ -178,3 +178,4 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 /* la cabecera nunca ensancha la página (AJUSTES + MAPA + bloqueo) */
 .vv{grid-template-columns:minmax(0,1fr)}.vv>*{min-width:0}.vv-head{overflow:hidden;gap:14px}.hbtn{padding:0 12px;flex:none}.song .chip{flex:none}
 @media (max-width:1440px){.stats span:first-child{display:none}}
+.chip.ens{color:var(--lime);border-color:#3D5A12}

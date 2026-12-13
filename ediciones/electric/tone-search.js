@@ -1,8 +1,8 @@
 // Búsqueda por análisis-síntesis: catálogo renderizado con el motor real + ajuste
 // analítico de las etapas lineales + refinamiento con renders reales en el Worker.
-import {describe,BANDS} from './tone-analysis.js?v=tone-4';
-import {spaceFeatures,delayColor} from './tone-effects.js?v=tone-4';
-import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-4';
+import {describe,BANDS} from './tone-analysis.js?v=tone-5';
+import {spaceFeatures,delayColor} from './tone-effects.js?v=tone-5';
+import {AMPS,GAINS,TONES,toneMode,hasRefCab,cabOptions,cabCurve,postToneCurve,eqCurve,bandWeights,fitEq,fitEqGls,mahal,specDistance,EQ_FREQ,EDITION_EQ} from './tone-model.js?v=tone-5';
 
 export const BANK_VERSION=4;
 // El catálogo renderiza los primeros 28 s del DI de la edición y guarda la huella de
@@ -100,7 +100,7 @@ export function linearCurve(A,cab,t){
 
 export const DEFAULT_WEIGHTS={lambda:.3,spec:1,crest:.25,spread:.06,flat:.05,peak:.05,eqCost:.1,mixPrior:.3,mixIter:0,envMix:.5,envIdx:1,sigma0:2,lowHz:250,lowW:.05,tonePrior:1};
 // Ajustes por edición, elegidos en el conjunto de desarrollo (DI 30–45 s), no en el de prueba.
-export const EDITION_WEIGHTS={electric:{},acoustic:{lowHz:800,lowW:.2,tonePrior:4,lambda:3,eqCost:1,dereverb:1,modMix:.2},bass:{lowHz:0,tonePrior:0}};
+export const EDITION_WEIGHTS={electric:{mixMode:true},acoustic:{lowHz:800,lowW:.2,tonePrior:4,lambda:3,eqCost:1,dereverb:1,modMix:.2},bass:{lowHz:0,tonePrior:0}};
 export const weightsForEdition=e=>({...DEFAULT_WEIGHTS,...(EDITION_WEIGHTS[e]||{})});
 export function featureDistance(ref,cand,w,W){
  let d=W.spec*specDistance(specVec(ref,W),specVec(cand,W),w);
@@ -114,10 +114,10 @@ export function featureDistance(ref,cand,w,W){
 const wCache=new Map();
 export function weightsFor(edition,sigma,W){
  const m=W.envMix??0,s0=W.sigma0??2,key=[edition,m,s0,sigma?1:0,W.lowHz,W.lowW].join('|');
- if(wCache.has(key))return wCache.get(key);
+ if(wCache.has(key)){const w=wCache.get(key);return W.bandW?w.map((v,i)=>v*W.bandW[i]):w;}
  const lowHz=W.lowHz??0,base=bandWeights(edition).map((v,i)=>BANDS[i]<lowHz?v*(W.lowW??.2):v);
  const w=sigma&&s0>0?base.map((v,i)=>{const sg=(1-m)*sigma.ltas[i]+m*sigma.env[i];return v/(1+(sg/s0)**2);}):base;
- wCache.set(key,w);return w;
+ wCache.set(key,w);return W.bandW?w.map((v,i)=>v*W.bandW[i]):w;
 }
 function withCurve(f,curve){return {...f,ltas:f.ltas.map((v,i)=>v+curve[i]),env:f.env.map(e=>e.map((v,i)=>v+curve[i]))};}
 // Vector espectral usado para comparar: mezcla de LTAS (potencia) y envolvente cepstral.
@@ -135,11 +135,53 @@ export function scanAmp(ref,A,G,edition,W,{gains=FINE,tones=tonesFor(A),cabs=cab
    const [low,mid,high]=fitEq(resid,w,W.lambda);
    const eq={...eqBase,low_db:low,mid_db:mid,high_db:high},ec=eqCurve(eq);
    const curve=lc.map((v,i)=>v+ec[i]),cand=withCurve(base,curve);
-   const d=featureDistance(ref,cand,w,W)+W.eqCost*(Math.abs(low)+Math.abs(mid)+Math.abs(high))+(W.tonePrior??0)*Math.abs(t-.5);
-   if(!best||d<best.d)best={a:A.a,g,t,cab,eq,d,curve,cand,spec:specDistance(rv,specVec(cand,W),w)};
+   const sd=satTerm(ref,A,g,t,W);
+   const d=featureDistance(ref,cand,w,W)+W.eqCost*(Math.abs(low)+Math.abs(mid)+Math.abs(high))+(W.tonePrior??0)*Math.abs(t-.5)+sd;
+   if(!best||d<best.d)best={a:A.a,g,t,cab,eq,d,curve,cand,sd,spec:specDistance(rv,specVec(cand,W),w)};
   }
  }
  return best;
+}
+// ---------- modo «canción / mezcla» ----------
+// Catálogo aislado (bank.iso): el DI de la edición renderizado con cada ampli, ganancia y tono, pasado
+// por el MISMO aislamiento que la referencia (leadAnalysis: parte armónica en 160 Hz–8 kHz) y descrito
+// en tramos de 4 s. Así la comparación no castiga lo que el aislamiento cambia por sí mismo.
+// A.sat['g|t']: rasgos de saturación de esa entrada (sustain, caída, impares/pares, densidad).
+export const ISO_SECONDS=16,ISO_SEG=4;
+export const SAT_W={sat_sustain:1,sat_drop:.5,sat_odd:0,sat_dens:0,susMax:-1,susScale:4};
+// Pesos del modo mezcla (elegidos con el conjunto de desarrollo de mezclas sintéticas, no con el ciego).
+export const MIX_WEIGHTS={satW:1,mixLo:160,mixHi:8000,densityPenalty:.5};
+export function isoPlan(edition){return bankPlan(edition).filter(j=>!j.cab);}
+export function isoEntry(segs){
+ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,ok=segs.filter(Boolean);
+ const sat=ok.length?Object.fromEntries(['sustain','drop','odd','dens'].map(k=>[k,r2(ok.reduce((a,s)=>a+s.sat[k],0)/ok.length)])):null;
+ return {segs:segs.map(f=>f&&{L:f.L.map(r1),e:r1(f.e),env:f.env.map(v=>v.map(r1)),spread:f.spread.map(r1),flat:f.flat.map(r1),peak:f.peak.map(r1),crest:r1(f.crest),dyn:r1(f.dyn)}),sat};
+}
+export function assembleIso(jobs,entries){
+ const amps={};
+ jobs.forEach((j,i)=>{const e=entries[i];if(!e)return;const A=amps[j.a]??={grid:{},sat:{}};A.grid[j.g+'|'+j.t]=e.segs;A.sat[j.g+'|'+j.t]=e.sat;});
+ return {seconds:ISO_SECONDS,segSeconds:ISO_SEG,amps};
+}
+// Vista del catálogo para el modo mezcla: mismas curvas de gabinete, rejilla aislada.
+export function isoView(bank){
+ const amps={};
+ for(const [k,A] of Object.entries(bank.amps)){const I=bank.iso?.amps?.[k];if(!I)continue;amps[k]={...A,grid:I.grid,sat:I.sat};}
+ return {...bank,amps};
+}
+export function interpSat(A,g,t){
+ const key=(gg,tt)=>A.sat[gg+'|'+tt],[gi,gu]=seat(A.gains,g),mix=(a,b,u)=>{const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;return o;};
+ if(A.tones.length===1)return mix(key(A.gains[gi],A.tones[0]),key(A.gains[gi+1],A.tones[0]),gu);
+ const [ti,tu]=seat(A.tones,t);
+ return mix(mix(key(A.gains[gi],A.tones[ti]),key(A.gains[gi+1],A.tones[ti]),gu),mix(key(A.gains[gi],A.tones[ti+1]),key(A.gains[gi+1],A.tones[ti+1]),gu),tu);
+}
+// Término de saturación: la ganancia y el ampli salen sobre todo de aquí (sustain por nota de la
+// guitarra aislada: un ampli saturado comprime y la nota apenas cae). El sustain de la referencia se
+// limita a susMax porque la reverb y el delay lo alargan.
+function satTerm(ref,A,g,t,W){
+ if(!W.satW||!ref.sat||!A.sat)return 0;const c=interpSat(A,g,toneMode(A.a)==='post'?.5:t),r=ref.sat;
+ const sc={sustain:W.susScale??SAT_W.susScale,drop:1,odd:3,dens:.15};let s=0;
+ for(const k of ['sustain','drop','odd','dens']){const w=W['sat_'+k]??SAT_W['sat_'+k];if(!w)continue;let a=r[k];if(k==='sustain')a=Math.min(a,W.susMax??SAT_W.susMax);s+=w*Math.min(3,Math.abs(a-c[k])/sc[k]);}
+ return W.satW*s;
 }
 // Ajusta los pesos de contenido (softmax) para explicar el LTAS de la referencia con una cadena dada.
 export function fitMixture(ref,A,best,edition,W,w0){

@@ -1,10 +1,11 @@
 // GuitAIr · Modo Vivo · página de directo (tablet) + editor del mapa + setlist.
 // Carga solo lo necesario para tocar: motor de audio, Worker del seguidor y esta pantalla (no el Estudio).
-import { parseScore, guessPart } from './vivo-score.js?v=vivo-3';
-import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-3';
-import { buildReference } from './vivo-follower.js?v=vivo-3';
-import { createReader } from './vivo-reader.js?v=vivo-3';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-3';
+import { parseScore, guessPart } from './vivo-score.js?v=vivo-4';
+import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-4';
+import { buildReference } from './vivo-follower.js?v=vivo-4';
+import { ensayoValido } from './vivo-ensayo.js?v=vivo-4';
+import { createReader } from './vivo-reader.js?v=vivo-4';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=vivo-4';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
@@ -13,9 +14,9 @@ let edition = html.dataset.edition || 'electric';
 const ENGINE_JSON = '201v';   // catálogo y presets del motor combinado (201 parámetros + colas)
 // Ajustes del vivo (por edición). Los avisos de error son BETA y están apagados por defecto.
 const settingsKey = () => `guitair-vivo-${edition}-ajustes`;
-function loadSettings() { try { return { warnings: false, ...JSON.parse(localStorage.getItem(settingsKey()) || '{}') }; } catch { return { warnings: false }; } }
-let settings = { warnings: false };
-const needsCalibration = () => edition === 'bass' && !map?.calibration;
+function loadSettings() { try { return { warnings: false, notas: false, ...JSON.parse(localStorage.getItem(settingsKey()) || '{}') }; } catch { return { warnings: false, notas: false }; } }
+let settings = { warnings: false, notas: false };
+const needsCalibration = () => edition === 'bass' && !map?.calibration && !ensayoValido(map);
 window.addEventListener('error', e => { window.vivoError = String(e.error || e.message); });
 window.addEventListener('unhandledrejection', e => { window.vivoError = String(e.reason?.message || e.reason); });
 
@@ -76,6 +77,8 @@ function renderHeader() {
   $('song-num').textContent = `${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
   $('song-title').textContent = map.title; $('song-bpm').textContent = `${Math.round(map.score.tempos[0][1])} BPM`;
   $('song-tuning').textContent = map.info?.tuning || (map.score.capo ? `Capo ${map.score.capo}` : 'Afinación estándar');
+  const ens = $('song-ens'); if (ens) { ens.hidden = !ensayoValido(map); ens.title = map.ensayo ? `Ensayada el ${new Date(map.ensayo.createdAt).toLocaleDateString('es')}: AInstein sigue tu versión por compás y armonía` : ''; }
+  recBtn.textContent = ensayoValido(map) ? 'ENSAYAR DE NUEVO' : 'ENSAYAR';
   const nx = setlist.songs[i + 1]; $('next-title').textContent = nx ? nx.title : 'Fin del setlist';
   $('next-info').textContent = nx ? `${Math.round(nx.score.tempos[0][1])} BPM · ${nx.sections.length} secciones` : '';
 }
@@ -113,7 +116,7 @@ function loadWorker() {
   const ms = map.manualScene && presets.get(map.manualScene) ? { key: map.manualScene, params: { ...base, ...presets.get(map.manualScene).params } } : scenes.find(s => /solo/i.test(s.name));
   manualKey = ms?.key ?? null; const manual = ms?.params || null;
   const clean = { ...base, saturation_enabled: false, delay_enabled: false, mod_enabled: false, wah_enabled: false, pitch_enabled: false, reverb_mix: Math.min(base.reverb_mix ?? .2, .15), amp_type: 0, amp_gain: Math.min(base.amp_gain ?? .3, .3), tuner_enabled: true, tuner_mute: false };
-  worker.postMessage({ type: 'load', map, targets, initial: targets[0], clean, manual, sampleRate: adapter.rate || 48000, edition, warnings: settings.warnings, autoAllowed: !needsCalibration() });
+  worker.postMessage({ type: 'load', map, targets, initial: targets[0], clean, manual, sampleRate: adapter.rate || 48000, edition, warnings: settings.warnings, follower: settings.notas ? 'notas' : 'armonia', autoAllowed: !needsCalibration() });
 }
 function cmd(c, arg) {
   if (!worker) return;
@@ -130,6 +133,8 @@ function onWorker({ data }) {
     window.vivoCommits = (window.vivoCommits || 0) + 1; window.vivoLastCommit = { reason: data.reason, section: data.section, ms: data.transitionMs, t: data.t };
   } else if (data.type === 'state') onState(data);
   else if (data.type === 'calibration') { map.calibration = data.cal; setlist.upsert(map); loadWorker(); flash(`Calibración guardada: ${Math.round(100 * data.cal.covered)} % de las notas aprendidas`); }
+  else if (data.type === 'ensayo-progreso') ensayoProgress(data.sec);
+  else if (data.type === 'ensayo') ensayoDone(data.ensayo);
   else if (data.type === 'error') { console.warn('Seguidor:', data.message); window.vivoWorkerError = data.message; }
 }
 const sameObj = (a, b) => a && b && Object.keys(a).every(k => a[k] === b[k]);
@@ -154,7 +159,8 @@ function onState(d) {
   if (warn) {
     const exp = R[warn.expectedSection], m = map.score.measures[warn.expectedMeasure];
     showMsg('warn', `Ojo: ahora va ${exp.name.toUpperCase()} (compás ${m.label})`, describe(d.expected), warn.offer ? ['¿Seguir por aquí?', () => cmd('seguir')] : null, warn.offer ? ['SOLO', () => toggleSolo()] : null);
-  } else if (d.autoAllowed === false) showMsg('locate', 'Bajo: calibra antes de tocar', 'El cambio automático se activa después de «GRABAR ENSAYO» (una pasada con el clic). Mientras tanto, cambia las escenas a mano.', ['Grabar ensayo', () => $('btn-rec').click()], null);
+  } else if (ensOn) { /* el ensayo muestra su propio progreso */ }
+  else if (d.autoAllowed === false) showMsg('locate', 'Bajo: ensaya antes de tocar', 'El cambio automático se activa después de «ENSAYAR» (una pasada con el clic). Mientras tanto, cambia las escenas a mano.', ['Ensayar', () => $('btn-rec').click()], null);
   else if (d.mode === 'auto' && st.state === 'perdido') showMsg('lost', 'Perdido — toca la sección donde vas', 'La escena actual se mantiene. También puedes tocar la sección en la lista.', null, null);
   else if (d.mode === 'auto' && st.needLocate) showMsg('locate', 'Toca para ubicar', 'No confirmé dónde retomaste: toca la sección en la lista o sigue tocando.', null, null);
   else if (d.mode === 'auto' && d.proposal && d.proposal.section > st.section - 1 && R[d.proposal.section]) showMsg('locate', `Propuesta: ${R[d.proposal.section].name}`, 'Sección manual: AInstein no cambia sola.', ['Cambiar ahora', () => cmd('aceptar-propuesta')], null);
@@ -188,7 +194,7 @@ function onMetrics(m) {
 async function startAudio(demo) {
   $('start-err').textContent = '';
   try {
-    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-3', import.meta.url), { type: 'module' });
+    worker = worker || new Worker(new URL('./vivo-worker.js?v=vivo-4', import.meta.url), { type: 'module' });
     worker.onmessage = onWorker; worker.onerror = e => { window.vivoWorkerError = e.message; };
     adapter = desktop ? new NativeAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) }) : new WebAdapter({ onMetrics, onStatus: s => s.state === 'error' && ($('start-err').textContent = s.message) });
     const demoName = (params.get('demoaudio') || '').replace(/[^a-z0-9-]/g, '') || (edition === 'bass' ? 'demo-cancion-bajo' : 'demo-cancion');
@@ -223,18 +229,51 @@ $('btn-settings').addEventListener('click', () => { if (!locked) $('settings').h
 $('btn-settings0').addEventListener('click', () => { $('settings').hidden = false; });
 $('set-close').addEventListener('click', () => { $('settings').hidden = true; });
 $('set-warnings').addEventListener('change', e => { settings.warnings = e.target.checked; localStorage.setItem(settingsKey(), JSON.stringify(settings)); worker?.postMessage({ type: 'settings', warnings: settings.warnings }); if (!settings.warnings) hideMsg(); });
+$('set-notas').addEventListener('change', e => { settings.notas = e.target.checked; localStorage.setItem(settingsKey(), JSON.stringify(settings)); if (worker && audioOn) loadWorker(); });
 $('btn-edit0').addEventListener('click', () => openEditor());
-const recBtn = document.createElement('button'); recBtn.type = 'button'; recBtn.id = 'btn-rec'; recBtn.textContent = 'GRABAR ENSAYO'; recBtn.setAttribute('aria-pressed', 'false');
-recBtn.title = 'Toca la canción entera: AInstein aprende cómo suena TU guitarra en cada nota (calibración)';
-// Ensayo con clic: el metrónomo del motor marca el tempo de la partitura (solo en la salida, no en la DI);
-// al terminar, cada evento se ubica por tiempo y AInstein aprende cómo suena TU guitarra en cada nota.
-recBtn.addEventListener('click', () => {
-  if (!worker || !audioOn) return flash('Inicia el audio para grabar el ensayo');
-  recOn = !recOn; recBtn.setAttribute('aria-pressed', String(recOn)); const bpm = Math.round(map.score.tempos[0][1]);
-  adapter.apply({ ...applied.params, metro_enabled: recOn, bpm, metro_level_db: -10 }, 40);
-  worker.postMessage(recOn ? { type: 'rec-start' } : { type: 'rec-stop', click: true, bpm });
-  flash(recOn ? `Ensayo: toca la canción entera con el clic a ${bpm} BPM. Toca otra vez para terminar.` : 'Calibrando con tu toma…');
-});
+// ----------------------------------------------------------------------------- ENSAYAR
+// Una pasada de la canción con el clic del motor (solo en la salida, no en la DI): un compás de cuenta y la
+// canción entera. El Worker guarda solo rasgos compactos y, al terminar, aprende compás a compás cómo la toca
+// ESTE músico (croma y ataques). El resultado se guarda con la canción (map.ensayo, ~8 KB) y desde entonces el
+// seguidor va por compás y armonía (vivo-ensayo.js). Sin ensayo todo funciona como antes.
+const recBtn = document.createElement('button'); recBtn.type = 'button'; recBtn.id = 'btn-rec'; recBtn.textContent = 'ENSAYAR'; recBtn.setAttribute('aria-pressed', 'false');
+recBtn.title = 'Toca la canción una vez con el clic: AInstein aprende cómo la tocas TÚ y después la sigue por compás y armonía';
+let ensOn = false, ensInfo = null;
+function songSeconds(m, bpm) { const ms = m.score.measures, last = ms[ms.length - 1]; return (last.q + last.len) * 60 / bpm; }
+function ensayoStart() {
+  if (!worker || !audioOn) return flash('Inicia el audio para ensayar');
+  const bpm = Math.round(map.score.tempos[0][1]), countIn = (map.score.measures[0].len || 4) * 60 / bpm;
+  ensInfo = { bpm, countIn, total: countIn + songSeconds(map, bpm), id: map.id };
+  ensOn = true; recBtn.setAttribute('aria-pressed', 'true'); recBtn.textContent = 'TERMINAR ENSAYO';
+  adapter.apply({ ...applied.params, metro_enabled: true, bpm, metro_level_db: -10 }, 40);
+  worker.postMessage({ type: 'ensayo-start' });
+  ensayoProgress(0);
+}
+function ensayoStop(save) {
+  if (!ensOn) return; ensOn = false; recBtn.setAttribute('aria-pressed', 'false');
+  adapter?.apply({ ...applied.params, metro_enabled: false }, 40);
+  if (save && ensInfo?.id === map.id) { worker.postMessage({ type: 'ensayo-stop', map, bpm: ensInfo.bpm, offset: ensInfo.countIn }); showMsg('locate', 'Aprendiendo tu versión…', 'Unos segundos: AInstein alinea tu toma con la partitura compás a compás.', null, null); }
+  else { worker?.postMessage({ type: 'ensayo-cancel' }); flash('Ensayo cancelado: no se guardó nada'); }
+  recBtn.textContent = ensayoValido(map) ? 'ENSAYAR DE NUEVO' : 'ENSAYAR';
+}
+function ensayoProgress(sec) {
+  if (!ensOn || !ensInfo) return;
+  const { bpm, countIn, total } = ensInfo;
+  if (sec < countIn) { const beats = Math.ceil((countIn - sec) * bpm / 60); showMsg('locate', `Ensayo · cuenta ${beats}…`, `Toca la canción entera con el clic a ${bpm} BPM, como en directo.`, ['Terminar', () => ensayoStop(true)], ['Cancelar', () => ensayoStop(false)]); return; }
+  const q = (sec - countIn) * bpm / 60, ms = map.score.measures; let m = 0; while (m + 1 < ms.length && ms[m + 1].q <= q) m++;
+  const pct = Math.min(100, Math.round(100 * (sec - countIn) / (total - countIn)));
+  const sec_ = sectionRanges(map).find(r => m >= r.m0 && m < r.m1);
+  showMsg('locate', `Ensayo · compás ${ms[m].label}/${ms[ms.length - 1].label} · ${pct} %`, `${sec_ ? sec_.name.toUpperCase() + ' · ' : ''}${'▮'.repeat(Math.round(pct / 5))}${'▯'.repeat(20 - Math.round(pct / 5))}`, ['Terminar', () => ensayoStop(true)], ['Cancelar', () => ensayoStop(false)]);
+  window.vivoEnsayo = { sec, measure: m, pct };
+  if (sec >= total + 0.5 * (ms[ms.length - 1].len || 4) * 60 / bpm) ensayoStop(true);   // fin de la canción: se guarda solo
+}
+function ensayoDone(ensayo) {
+  window.vivoEnsayoResult = ensayo;
+  if (!ensayo || ensayo.covered < 0.6) { flash(`Ensayo incompleto (${Math.round(100 * (ensayo?.covered || 0))} % de la canción): no se guardó`); return; }
+  map.ensayo = ensayo; setlist.upsert(map); renderHeader(); loadWorker();
+  flash(`Ensayo guardado (${Math.round(100 * ensayo.covered)} % de la canción): AInstein sigue tu versión por compás y armonía`);
+}
+recBtn.addEventListener('click', () => ensOn ? ensayoStop(true) : ensayoStart());
 document.querySelector('.reader .tools').prepend(recBtn);
 for (let i = 0; i < 21; i++) { const t = document.createElement('i'); if (i === 10) t.className = 'c'; $('tu-ticks').append(t); }
 addEventListener('keydown', e => { if (e.target.closest('input,select')) return; if (e.code === 'Space') { e.preventDefault(); toggleSolo(); } if (e.key === 'Escape') $('btn-clean').click(); });
@@ -278,11 +317,13 @@ function renderEditor() {
   for (const f of ['repeatable', 'skippable', 'improvised', 'manual', 'neverAuto']) $('f-' + f).checked = !!s.flags?.[f];
   const evs = $('f-events'); evs.replaceChildren();
   (s.events || []).forEach((e, i) => { const d = document.createElement('div'); d.className = 'ev'; d.innerHTML = '<span></span><button type="button">Quitar</button>'; d.firstChild.textContent = eventLabel(e); d.lastChild.addEventListener('click', () => { s.events.splice(i, 1); save(); }); evs.append(d); });
-  $('ed-cal-note').textContent = map.calibration ? `Calibrada con una toma de ensayo (${Math.round(100 * map.calibration.covered)} % de las notas).` : 'Sin calibrar: en el vivo, «GRABAR ENSAYO» y toca la canción entera una vez.';
+  $('ed-cal-note').textContent = ensayoValido(map) ? `Ensayada el ${new Date(map.ensayo.createdAt).toLocaleDateString('es')} (${Math.round(100 * map.ensayo.covered)} % de la canción): AInstein sigue tu versión por compás y armonía.` : map.ensayo ? 'El ensayo guardado era de otra versión de la partitura: vuelve a ensayar.' : 'Sin ensayo: AInstein sigue la partitura nota a nota. En el vivo, «ENSAYAR» y toca la canción entera una vez con el clic.';
+  $('ed-ens-del').hidden = !map.ensayo;
   syncEvOptions();
 }
 const cur = () => map.sections[sectionAt(selM).index];
 $('ed-name').addEventListener('change', e => { map.title = e.target.value || map.title; save(); });
+$('ed-ens-del').addEventListener('click', () => { if (!confirm(`¿Borrar el ensayo de «${map.title}»? AInstein volverá a seguir la partitura nota a nota.`)) return; map.ensayo = null; save(); });
 $('ed-part').addEventListener('change', e => { if (!lastParsed) return; const old = map.sections; map = newMap({ title: map.title, edition, score: lastParsed, partId: e.target.value }); map.sections = old; map.id = setlist.current.id; save(); });
 $('ed-mark').addEventListener('click', () => { const R = sectionRanges(map); const k = sectionAt(selM).index; const prev = map.sections[k]; const ns = newSection(prev.name.replace(/\s*\d+$/, '') === prev.name ? 'Sección' : prev.name, selM); map.sections.splice(k + 1, 0, ns); save(); });
 $('ed-unmark').addEventListener('click', () => { const k = sectionAt(selM).index; if (k > 0) { map.sections.splice(k, 1); save(); } });
@@ -329,7 +370,7 @@ $('ed-import').addEventListener('change', async e => { const f = e.target.files[
 // ----------------------------------------------------------------------------- arranque
 async function main() {
   boot = await loadBoot();
-  settings = loadSettings(); $('set-warnings').checked = settings.warnings;
+  settings = loadSettings(); $('set-warnings').checked = settings.warnings; $('set-notas').checked = settings.notas;
   if (edition === 'bass') $('set-bass-note').hidden = false;
   catalog = Object.fromEntries((Array.isArray(boot.catalog.specs) ? boot.catalog.specs : Object.entries(boot.catalog.specs).map(([key, v]) => ({ key, ...v }))).map(s => [s.key, s]));
   presets = presetIndex(boot);
