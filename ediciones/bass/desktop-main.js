@@ -3,7 +3,7 @@ import {mountMaster31} from './master-geq31.js';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=controls-34';
+import { PedalAudio } from './desktop-audio.js?v=controls-35';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
