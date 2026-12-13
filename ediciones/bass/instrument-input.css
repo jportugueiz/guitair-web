@@ -35,3 +35,20 @@
 .ii-gallery-grid{margin-bottom:14px}
 .ii-gallery>button{margin:10px 10px 2px 0}
 @media(min-width:991px){.ii-gallery-grid img{height:min(38dvh,240px)}}
+
+/* Instrument collection 208 */
+.ii-gallery-grid button{min-width:0;padding:6px;line-height:1.2}
+.ii-gallery-grid button span{max-width:100%;overflow-wrap:anywhere}
+.ii-gallery-grid button span small{display:block;color:#a1c4d6;font-size:.73rem}
+.ii-gallery-grid [data-character="Nylon"]:after{color:#ffd295}
+.ii-gallery-grid [data-character="Rock"]:after{color:#ecfbff}
+@media(min-width:991px){
+ .ii-gallery{width:min(1370px,96vw)}
+ .ii-gallery-grid:has([data-character]){grid-template-columns:repeat(8,minmax(0,1fr))}
+ .ii-gallery-grid:has([data-id="39"]){grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+ .ii-gallery-grid:has([data-id="39"]) button{gap:4px}
+ .ii-gallery-grid:has([data-id="39"]) img{height:clamp(118px,calc(42dvh - 121px),285px)}
+}
+@media(min-width:601px) and (max-width:990px){
+ .ii-gallery-grid:has([data-id="39"]){grid-template-columns:repeat(5,minmax(0,1fr))}
+}

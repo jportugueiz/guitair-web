@@ -2,7 +2,7 @@ import {centers,calibrate} from './instrument-fit.js';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
- bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
+ bass:[[43,'Benzai Fulgor IV'],[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
@@ -11,6 +11,7 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
+ 43:'Benzai Fulgor IV · Cuatro cuerdas y doble barra pasiva de puente. Graves definidos, medios presentes y ataque de púa para rock.',
  38:'Cinco cuerdas. Definición de graves y articulación de doble captador. Conserva las notas de tu bajo.',
  37:'Cuatro cuerdas. Bobina dividida, medios graves redondos y ataque amortiguado.',
  13:"Jazz Bass · Perfil de dos pastillas en paralelo. Medios definidos y brillo centrado en 4 kHz. Ajustado con notas iguales de tomas directas y contrastado con una segunda grabación. El ataque depende de tus cuerdas y de la pulsación.",
@@ -30,6 +31,7 @@ const instrumentReference={
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
 };
 const voicings={
+ 43:[-1.2,-.1,-.6,-1.3,1.3,1.4,2.5,0],
  38:[-2.1, -1.6, -1.3, -0.5, -1, -0.2, -1.2, -2.4],
  37:[-1.1, 0.1, 0.2, -0.8, -0.8, -1.6, -1.3, -1.3],
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
@@ -43,7 +45,7 @@ const voicings={
  16:[3.3,2.6,-4.2,-6.7,-4.9,-4.5,-6.6,-2.5]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=203v',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=voices82',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -133,7 +135,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const card=document.createElement('button');card.type='button';card.dataset.id=id;
   const image=new Image();image.src=new URL('./assets/instruments/'+id+(id>=33?'.png':'.webp'),import.meta.url);image.alt='';
   const caption=document.createElement('span');caption.textContent=label;
-  if(id>=33)card.dataset.character=id%2?'Vintage':'Tech';
+  if(id>=33)card.dataset.character=id===43?'Rock':id%2?'Vintage':'Tech';
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();

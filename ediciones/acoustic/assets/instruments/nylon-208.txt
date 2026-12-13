@@ -1,0 +1,27 @@
+GuitAIr · Instrumentos de nylon 208
+
+Los ajustes están pensados para una entrada de guitarra acústica de acero. Si ya tocas una guitarra de nylon puedes elegir la señal original. Las imágenes son ilustraciones generadas para la pedalera.
+
+Benzai Lumbre
+Diseño propio de cedro y palosanto. Los centros de las resonancias de caja se apoyan en las mediciones de una guitarra clásica con cuerdas publicadas por Jim Woodhouse.
+https://euphonics.org/wp-content/uploads/2022/03/Guitar_II.pdf
+
+Concierto 1937
+Inspirada en la Hauser I de Andrés Segovia. Interpretamos la resonancia descrita como sol por Richard E. Brune como unos 98 Hz. Los modos adicionales se estimaron con instrumentos de construcción comparable.
+https://www.metmuseum.org/art/collection/search/503282
+https://www.vintageguitar.com/1980/andre-segovias-hauser/
+
+Negra 1975
+Inspirada en la guitarra flamenca de Paco de Lucía. Las resonancias se estimaron con dos instrumentos de la misma familia construidos en 1964 y 1984. No disponemos de una captura del ejemplar de 1975.
+https://condehermanos.com/guitarras/ano-1975/
+
+Mediciones adaptadas de Robert Mores (2021), Archive for the acoustical documentation of classical Spanish guitars, flamenco guitars and romantic guitars – bridge mobility.
+https://doi.org/10.5281/zenodo.4604577
+Licencia CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Se extrajeron resonancias, contrastes espectrales y envolventes. Se redujo el factor Q para incorporar las resonancias a una grabación que ya tiene su propia caja. Los niveles son decisiones de diseño.
+
+El cambio de cuerdas se apoya en el estudio de Woodhouse y colaboradores de 2012 sobre pérdidas en cuerdas de acero y nylon, tabla I y ecuación 4.
+https://www.lam.jussieu.fr/Publications/Articles/AAA_Woodhouse_2012.pdf
+
+La señal de entrada conserva el fraseo, la posición de la mano y parte del timbre del instrumento original. La recreación es aproximada.

@@ -3,6 +3,7 @@ import {centers} from './instrument-fit.js?v=pickup-41';
 // Factory bands only, in dB. User calibrations keep the literal band values.
 // The two PAF transfers share the PB3 reference used by the physical voices.
 export const electricBands={
+ 42:[-0.4,-0.6,-0.5,-0.4,0.1,0.8,1.6,-0.3],
  4:[0,0,0,0,.2,-.8,-2.4,.1],
  6:[0,0,0,0,.1,.1,-2.8,-1.2],
  18:[0,0,0,0,0,-.2,-1.1,-.3], // measured production bridge, 4.46 kHz under 200k/470 pF
@@ -14,6 +15,7 @@ export const electricBands={
 const flat=[0,0,0,0,0,0,0,0];
 const fromSingle=[3,4.3,1.9,.4,-2.4,-3,-2.8,-1.7];
 const physical={
+ 42:[electricBands[42],[-3.5,-5.1,-2.6,-0.7,2.9,4.3,3.1,1.8],[-3.1,-4.3,-1.5,0.5,4.0,4.3,1.6,-0.7],[-0.1,0.0,0.3,0.9,1.7,1.4,-1.2,-2.4],flat,flat],
  19:[electricBands[19],[-.5,-.8,-1,-1.1,-1.1,-.1,1.5,2.5],flat,fromSingle,flat,flat],
  21:[electricBands[21],[-3.3,-6.8,-4.8,-1.7,1.3,4.6,7.6,3.2],fromSingle.map(n=>-n),flat,flat,flat]
 };
@@ -30,6 +32,7 @@ export function pickupBands(voice,values,source){
 // that recording ONLY here. The input selector and the saved rig are never
 // rewritten. These are regularized octave fits, not inverses of string nulls.
 const position={
+ 42:[-2.9,-4.1,-1.9,0.4,4.4,4.5,1.0,-0.7],
  18:[-2.1,-3,-1,1,4.2,2.8,-.8,-.8],
  19:[.2,.2,-.4,0,.4,.2,-.6,0],
  21:[-2.8,-4.1,-2.3,-.5,2.8,3.2,2.2,1.7],
@@ -44,9 +47,9 @@ export function recordedInput(params){
  if(!base||params.bypass||Number(params.instrument_source||0)!==0||
     !equal(base,keys.map(key=>params[key])))return params;
  const result={...params,instrument_source:6};
- // For Strat and Tele the spatial term replaces the live-source residual.
+ // For Strat, Tele and Fulgor 6 the spatial term replaces the live-source residual.
  // For all other models it adds to the pickup or original design response.
- const tone=v===19||v===21?flat:base;
+ const tone=v===19||v===21||v===42?flat:base;
  keys.forEach((key,i)=>{result[key]=Math.round(10*(tone[i]+position[v][i]))/10;});
  return result;
 }

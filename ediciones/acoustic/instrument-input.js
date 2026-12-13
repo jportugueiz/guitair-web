@@ -1,7 +1,7 @@
 import {centers,calibrate} from './instrument-fit.js?v=acoustic-56';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
- acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
+ acoustic:[[39,'Benzai Lumbre'],[40,'Concierto · 1937'],[41,'Negra · 1975'],[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
  bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
@@ -11,6 +11,9 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
+ 39:'Benzai Lumbre · Desde cuerdas de acero a nylon de concierto con tapa de cedro. Graves redondos, agudos de caída suave y cuerpo en 91, 205 y 225 Hz.',
+ 40:'Concierto 1937 · Desde cuerdas de acero a nylon, abeto y palosanto. Ataque definido. Reconstrucción tonal inspirada en la guitarra de Segovia, con resonancia principal estimada en 98 Hz.',
+ 41:'Negra 1975 · Desde cuerdas de acero a nylon flamenco. Brillo en la pulsación y caja ligera. Perfil basado en medidas de dos instrumentos de la misma familia, de 1964 y 1984.',
  36:'Arpegios nítidos, bajo contenido y resonancia abierta en los medios.',
  35:'Caja de hombros redondeados. Graves de madera y rasgueo suave para acompañar la voz.',
  15:"4001 · perfil medido con DI reales: 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
@@ -29,6 +32,10 @@ const instrumentReference={
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
 };
 const voicings={
+ 39:[-2.9, 1.6, -0.0, -0.2, -0.7, -2.2, -0.0, -0.8],
+ 40:[0.5, -0.8, -0.6, 0.2, -0.2, -0.1, 0.2, -1.3],
+ 41:[-0.0, 0.6, 0.2, -0.2, -0.1, -0.7, 0.9, 1.2],
+
  36:[-1.8, -1, -0.7, -0.8, 0.6, 1.3, 0.4, -0.4],
  35:[-1.5, 0.8, 0.6, -0.6, 0.1, -0.4, -1.3, -0.6],
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
@@ -59,7 +66,7 @@ export function acousticSourceFix(edition,params){
  return edition==='acoustic'&&Number(params?.instrument_source||0)!==0?{instrument_source:0}:null;
 }
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=203v',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=voices82',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -160,7 +167,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const card=document.createElement('button');card.type='button';card.dataset.id=id;
   const image=new Image();image.src=new URL('./assets/instruments/'+id+(id>=33?'.png':'.webp'),import.meta.url);image.alt='';
   const caption=document.createElement('span');caption.textContent=label;
-  if(id>=33)card.dataset.character=id%2?'Vintage':'Tech';
+  if(id>=33)card.dataset.character=id>=39?'Nylon':id%2?'Vintage':'Tech';
   if(edition==='acoustic'&&id===10){
    const note=document.createElement('small');note.textContent='Base D-28 · calibrable';note.style.display='block';caption.append(note);
   }
@@ -217,6 +224,13 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
   q('.ii-description').textContent=Number(select.value)>=33?instrumentReference[select.value]:(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
+  if([39,40,41].includes(Number(select.value))){
+   const source=document.createElement('a');
+   source.href=new URL('./assets/instruments/nylon-208.txt',import.meta.url).href;
+   source.textContent='Mediciones y fuentes del nylon';
+   source.target='_blank';source.rel='noopener';source.style.color='#87eaff';
+   q('.ii-description').append(' ',source);
+  }
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
   const inputProfile=selectedCapture(active);

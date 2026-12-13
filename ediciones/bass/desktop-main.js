@@ -3,7 +3,7 @@ import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=controls-40';
+import { PedalAudio } from './desktop-audio.js?v=voices82';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -18,7 +18,7 @@ import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
 import { mountLoopLibrary } from './loop-library.js';
-import { mountStudio } from './studio-panel.js?v=eq81';
+import { mountStudio } from './studio-panel.js?v=voices82';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];

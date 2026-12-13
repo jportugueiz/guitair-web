@@ -1,7 +1,7 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=voices-63';
+import {mountInputInstrument} from './instrument-input.js?v=voices82';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
-import {mountToneFinder} from './tone-finder.js?v=bass-60';
+import {mountToneFinder} from './tone-finder.js?v=voices82';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
 import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=centro-77';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
@@ -526,7 +526,7 @@ function syncInstrumentLabel(){
 }
 store.subscribe(syncInstrumentLabel);
 syncInstrumentLabel();
-const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,names:Object.fromEntries(ids.map((id,i)=>[id,names[i]])),stopDemo:stopPlayback,playDemo:play,
+const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,engine:{wasm:'./pedal-dsp-208v.wasm',worklet:'./worklet-201v.js'},names:Object.fromEntries(ids.map((id,i)=>[id,names[i]])),stopDemo:stopPlayback,playDemo:play,
  // Instantánea completa para que PROBAR sea reversible (parámetros + micrófono virtual del editor).
  getParams:()=>({...store.params,__mic:{...mic}}),
  restore:async values=>{

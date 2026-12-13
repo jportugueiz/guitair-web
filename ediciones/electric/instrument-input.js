@@ -1,7 +1,7 @@
-import {electricBands,pickupBands} from './electric-profiles.js?v=pickup-79';
+import {electricBands,pickupBands} from './electric-profiles.js?v=voices82';
 import {centers,calibrate} from './instrument-fit.js?v=pickup-41';
 const targets={
- electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
+ electric:[[42,'Benzai Fulgor 6'],[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
  bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
@@ -22,6 +22,7 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
+ 42:'Doble bobina cerámica de puente. Ataque de púa definido, graves contenidos y presencia en medios altos. Diseño propio sin distorsión añadida.',
  34:'Graves tensos, ataque articulado y separación en acordes abiertos.',
  33:'Medios con cuerpo y ataque redondo. Doble bobina de salida moderada.',
  15:"4001 · perfil medido con DI reales: 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
@@ -40,6 +41,7 @@ const instrumentReference={
  6:'Puente · ’57 Classic medida en una ES-335, 7,47 kΩ y 4,51 H. El perfil reproduce la respuesta eléctrica de esa pastilla. Falta una toma directa comparable para validar la caja y el decaimiento.',
 };
 const voicings={
+ 42:electricBands[42],
  34:electricBands[34],33:electricBands[33],
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
  4:electricBands[4],5:[0,0,0,0,0,0,0,0],6:electricBands[6],
@@ -51,7 +53,7 @@ const voicings={
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 export function mountInputInstrument(anchor,{edition,store,apply}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=203v',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./instrument-input.css?v=voices82',import.meta.url);document.head.append(css);
  const box=document.createElement('details');box.className='ae-input-instrument';
  const originalLabel=edition==='bass'?'Usar mi bajo original':'Usar mi guitarra original';
  const sources=edition==='acoustic'?'tu captador':'tu instrumento en DI';
@@ -166,7 +168,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const card=document.createElement('button');card.type='button';card.dataset.id=id;
   const image=new Image();image.src=new URL('./assets/instruments/'+id+(id>=33?'.png':'.webp'),import.meta.url);image.alt='';
   const caption=document.createElement('span');caption.textContent=label;
-  if(id>=33)card.dataset.character=id%2?'Vintage':'Tech';
+  if(id>=33)card.dataset.character=id===42?'Rock':id%2?'Vintage':'Tech';
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();

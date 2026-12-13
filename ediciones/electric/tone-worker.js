@@ -50,7 +50,7 @@ async function cachedBank(hash){
 async function engineFiles(hint){
  if(hint?.wasm&&hint?.worklet)return hint;
  let wasm='./pedal-dsp.wasm',worklet='./worklet.js';
- try{const src=await get('./web-bridge.js?v=pickup-79','text');
+ try{const src=await get('./web-bridge.js?v=voices82','text');
   const w=src.match(/['"`](\.\/pedal-dsp[\w.-]*\.wasm)/),k=src.match(/['"`](\.\/worklet[\w.-]*\.js)/);
   if(w)wasm=w[1];if(k)worklet=k[1];}catch{}
  return {wasm,worklet};
@@ -73,7 +73,7 @@ async function prepare(edition,hint){
  const threads=Math.max(1,Math.min(3,(self.navigator?.hardwareConcurrency||2)));
  const pool=new Pool(threads>3?3:2,{module,keys,defaults:spec.defaults,di:excerpt(di)});
  let bank=null;
- try{bank=await get('./assets/amp-editor/tone-bank.json?v=pickup-79');}catch{}
+ try{bank=await get('./assets/amp-editor/tone-bank.json?v=voices82');}catch{}
  if(!matchesBank(bank,edition,hash,diHash))bank=null;
  if(!bank){
   const store=await cachedBank(cacheKey);
