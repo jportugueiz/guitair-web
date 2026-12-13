@@ -120,7 +120,8 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
-   const profile=remembered.get(id)||{voice:physical[id]||id,gains:physicalResidual[physical[id]]||voicings[id]};
+   const teleSource=id===4&&Number(store.params.instrument_source)===3;
+   const profile=remembered.get(id)||{voice:physical[id]||id,gains:teleSource?teleBridgeToLesPaul:physicalResidual[physical[id]]||voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
    if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
    choose.textContent=label;gallery.close();
@@ -184,7 +185,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  q('.ii-bypass').onclick=useOriginal;
  q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica con las pérdidas medidas de una Filter’Tron');
- q('.ii-tele-lp').onclick=()=>commit(4,teleBridgeToLesPaul,'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).');
+ q('.ii-tele-lp').onclick=()=>{if(commit(4,teleBridgeToLesPaul,'Activo · Les Paul desde Telecaster de puente · perfil medido con DI reales (FlameStudios).',{instrument_source:3}))showSource();};
  q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');
  async function read(file){
   if(!file||file.size>60*1024*1024)throw Error('Selecciona dos archivos de audio de hasta 60 MB.');
