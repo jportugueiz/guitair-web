@@ -1,4 +1,4 @@
-import {rank} from './tone-analysis.js';
+import {rank} from './tone-analysis.js?v=acoustic-56';
 let bank;
 self.onmessage=async({data})=>{
  try{

@@ -1,4 +1,4 @@
-import {fingerprint} from './tone-analysis.js';
+import {fingerprint} from './tone-analysis.js?v=acoustic-56';
 
 export const centers=[63,125,250,500,1000,2000,4000,8000];
 const edges=[45,89,177,354,707,1414,2828,5657,11314];
@@ -8,7 +8,7 @@ const median=v=>[...v].sort((a,b)=>a-b)[Math.floor(v.length/2)];
 function relative(values){const center=median(values);return values.map(v=>v-center);}
 function shape(signal){
  const x=fingerprint(signal,edges);
- if(!x)throw Error('El fragmento contiene silencio o seÃƒÂ±al insuficiente.');
+ if(!x)throw Error('El fragmento contiene silencio o señal insuficiente.');
  return x.slice(0,centers.length);
 }
 function response(center,probe,db){
@@ -22,7 +22,7 @@ function response(center,probe,db){
 function fit(source,target){
  const difference=relative(target.map((v,i)=>v-source[i]));
  const weights=source.map((v,i)=>limit((Math.min(v,target[i])+50)/20,0,1));
- if(weights.filter(v=>v>.25).length<3)throw Error('Graba una frase con mÃƒÂ¡s notas y registro.');
+ if(weights.filter(v=>v>.25).length<3)throw Error('Graba una frase con más notas y registro.');
  const gains=centers.map(()=>0),predicted=centers.map(()=>0);
  for(let pass=0;pass<5;pass++)for(let j=0;j<centers.length;j++){
   const basis=centers.map(f=>response(centers[j],f,1));
@@ -38,7 +38,7 @@ function bandError(source,target){
  const differences=relative(target.map((v,i)=>v-source[i]));
  const weights=source.map((v,i)=>limit((Math.min(v,target[i])+50)/20,0,1));
  const total=weights.reduce((a,b)=>a+b,0);
- if(weights.filter(v=>v>.25).length<3)throw Error('La segunda mitad tiene poca informaciÃƒÂ³n para el contraste.');
+ if(weights.filter(v=>v>.25).length<3)throw Error('La segunda mitad tiene poca información para el contraste.');
  return differences.reduce((s,v,i)=>s+weights[i]*Math.abs(v),0)/total;
 }
 const fftSize=8192,half=fftSize/2;

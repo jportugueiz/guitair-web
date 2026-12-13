@@ -41,7 +41,7 @@ export function mountToneFinder(parent,{edition,ids,apply,getParams,restore,stop
   // Preserve a usable reference even if a stereo track contains opposite polarity.
   let best=null,bestPower=-1;for(let c=0;c<buffer.numberOfChannels;c++){const v=buffer.getChannelData(c);let p=0;for(let i=0;i<count;i+=16)p+=v[start+i]**2;if(p>bestPower){bestPower=p;best=v;}}
   samples.set(best.subarray(start,start+count));el('.tf-analyze').disabled=true;msg('Comparando el fragmento con el catálogo de esta edición…');
-  const w=new Worker(new URL('./tone-worker.js',import.meta.url),{type:'module'});worker=w;
+  const w=new Worker(new URL('./tone-worker.js?v=acoustic-56',import.meta.url),{type:'module'});worker=w;
   const finish=()=>{w.terminate();if(worker===w)worker=null;el('.tf-analyze').disabled=false;};
   w.onerror=()=>{if(n===token){finish();msg('No se pudo abrir el analizador.');}};
   w.onmessage=({data})=>{if(n!==token)return;finish();if(data.error){msg(data.error);return;}

@@ -38,7 +38,7 @@ export function rank(x,bank,edition,allowed){
  return rankFingerprints(target,bank,edition,allowed,narrow);
 }
 export function rankFingerprints(target,bank,edition,allowed,narrow=false){
- if(!target.length)throw Error('El fragmento no tiene suficiente seÃ±al. Selecciona una parte donde suene el instrumento.');
+ if(!target.length)throw Error('El fragmento no tiene suficiente señal. Selecciona una parte donde suene el instrumento.');
  const candidates=bank.rows.filter(([ed,id])=>ed===edition&&id!==1&&id!==2&&allowed.includes(id)).map(([,id,setting,refs])=>{
   function compare(crestWeight, windows=target){
    const baseScores=[],expandedScores=[];
