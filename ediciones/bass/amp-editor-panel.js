@@ -111,14 +111,15 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
  }
  function place(el,x,y,hw,hh){Object.assign(el.style,{left:pct(x-hw,geo.w),top:pct(y-hh,geo.h),width:pct(2*hw,geo.w),height:pct(2*hh,geo.h)});}
  function refresh(){
+  const params=store.params;
   for(const k of knobs){
    if(!k.info)continue;
-   const {key,spec}=k.info,v=k.drag??k.info.read();
+   const {key,spec}=k.info,value=k.info.read(params[key],params),v=k.drag??value;
    const angle=((v-spec.min)/(spec.max-spec.min)-.5)*SWEEP;
    k.cap.style.setProperty('--turn',(angle-k.painted)+'deg');
    k.el.style.setProperty('--led-angle',angle+'deg');
-   k.el.setAttribute('aria-valuenow',k.info.read());
-   k.tip.textContent=k.info.label+' · '+fmt(k.info.read(),spec);
+   k.el.setAttribute('aria-valuenow',value);
+   k.tip.textContent=k.info.label+' · '+fmt(value,spec);
   }
   for(const o of others)o.refresh?.();
  }

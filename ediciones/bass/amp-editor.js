@@ -1,9 +1,9 @@
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=voices-63';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
 import {mountToneFinder} from './tone-finder.js?v=bass-60';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
-import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=panel-65';
+import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=centro-77';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
@@ -43,9 +43,10 @@ let drySource=null,dryMeter=null,dryBuffer=null;
 let samples=new Float32Array(1024),lastNative={input_rms:0,output_rms:0},nativeTick=0;
 window.addEventListener('benzai-meters',e=>{lastNative=e.detail;nativeTick=performance.now();});
 const map={blend:['Blend · mezcla de cabina','cab_mix','cab_enabled'],gain:['Ganancia','amp_gain'],master:['Volumen','amp_level_db'],character:['Tono','amp_tone'],bass:['Graves','low_db','eq_enabled'],mid:['Medios','mid_db','eq_enabled'],treble:['Agudos','high_db','eq_enabled'],lowmid:['Medios graves · 250 Hz','eq8_250_db','eq8_enabled'],highmid:['Medios altos · 2 kHz','eq8_2000_db','eq8_enabled'],presence:['Presencia · 4 kHz','eq8_4000_db','eq8_enabled'],reverb:['Reverberación','reverb_mix','reverb_enabled'],fac:['FAC','orange_fac_position','orange_fac_enabled'],b15treble:['Agudos','b15_treble','b15_controls_enabled']};
-function param(role){
+function param(role,modelId=type,params=store.params){
+ const type=modelId;
  let [label,key,on]=map[role];
- const switched=role==='gain'?switchedGainKey(type,store.params):null;
+ const switched=role==='gain'?switchedGainKey(type,params):null;
  if(switched){key=switched;on=null;label=catalog.specs[switched]?.label.replace(/^Bassman · /,'')||label;}
  else if(type===7 && ['bass','treble'].includes(role)){key='orange_'+role;on='orange_controls_enabled';}
  else if(type===7 && role==='gain'){key='orange_volume';on='orange_controls_enabled';}
@@ -61,12 +62,18 @@ function param(role){
  else if([13,25].includes(type)&&role==='lowmid'&&catalog.specs.amp_eq3_mid){key='amp_eq3_mid';on='amp_eq3_enabled';label='Medios · 750 Hz';}
  else if(type>=3 && type<=25 && ![7,11,12,15].includes(type)&&['bass','mid','treble'].includes(role)&&catalog.specs.amp_eq3_enabled){key='amp_eq3_'+role;on='amp_eq3_enabled';}
  if(!catalog.specs[key])throw Error('El motor no expone el control '+key+' de '+currentName());
- return {label,key,on,spec:catalog.specs[key],read:()=>key==='cab_mix'&&!store.params.cab_enabled?0:store.params[key]};
+ if(key==='amp_gain')return {label,key,on,...gainDial(type)};
+ const spec=catalog.specs[key];
+ const reset=role==='fac'?spec.default:['reverb','blend'].includes(role)?0:(spec.min+spec.max)/2;
+ return {label,key,on,spec:{...spec,default:reset},read:(v=store.params[key],p=store.params)=>key==='cab_mix'&&!p.cab_enabled?0:v};
 }
 function setRaw(changes,label){if(changes.amp_enabled&&store.params.bypass)changes={...changes,bypass:false};apply(changes,label);refreshPower();schedulePreview();}
-function setParam({key,on,label,spec,read},v){
+function setParam({key,on,label,spec,encode},v){
  v=Number(Math.max(spec.min,Math.min(spec.max,spec.min+Math.round((v-spec.min)/spec.step)*spec.step)).toFixed(4));
- if(read()!==v){apply({...on&&{[on]:key!=='cab_mix'||v>0},[key]:v},label);schedulePreview();}
+ const raw=encode?encode(v):v, enable=!['cab_mix','reverb_mix'].includes(key)||v>0;
+ if(store.params[key]!==raw || (on && store.params[on]!==enable)){
+  apply({...on&&{[on]:enable},[key]:raw},label);schedulePreview();
+ }
 }
 function apply(changes,label){if(store.concert)throw Error('Sal del modo concierto para ajustar el amplificador.');
  for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);}
@@ -281,26 +288,93 @@ function attachDial([x,y,r,role]){
  btn.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};if(e.key in steps||['Home','End'].includes(e.key)){e.preventDefault();protect(()=>change(e.key==='Home'?spec.min:e.key==='End'?spec.max:info.read()+steps[e.key]*spec.step))();}};
  stage.append(btn);
 }
-// Starting points for auditioning a different amplifier. Opening an existing preset retains its settings.
-const auditionLevels={
- electric:{0:[3,-3],3:[2,-7],4:[2,-7],7:[2,-7],16:[3,-3],17:[3.5,-4],18:[4,-6]},
- bass:{0:[2,-5],11:[2,-3],12:[2,-7],13:[2,-7],15:[2,-6],22:[2,-4],23:[2,-6],24:[2.5,-6],25:[2,-6]}
+// The panel shows mechanical travel. Store and DSP keep physical parameters.
+// A two-section taper puts the calibrated operating point at noon. Pulsar
+// leaves one native step below noon so that the lower half also works.
+const gainCenters={
+ electric:{0:3,3:2,4:2,5:6.5,6:6.5,7:2,16:3,17:1.7,18:1.1,26:4.3,27:6.5},
+ acoustic:{0:2,8:2,9:2,10:2,14:2,19:2,20:2,21:2,29:2},
+ bass:{0:2,11:2,12:2,13:2,15:2,22:2,23:2,24:2.5,25:2,28:6.5}
 };
-function centeredLevels(id){
- const keys=['amp_level_db',...({3:['bassman_normal_volume','bassman_bright_volume'],7:['orange_volume'],11:['b15_volume']}[id]||[])];
- return Object.fromEntries(keys.filter(k=>catalog.specs[k]).map(k=>{
-  const {min,max}=catalog.specs[k];return [k,(min+max)/2];
- }));
+function gainDial(id){
+ const {min,max}=catalog.specs.amp_gain;
+ const mid=gainCenters[edition][id]??(min+max)/2;
+ const above=max-mid,below=mid-min,bend=above-below;
+ return {
+  spec:{min:0,max:100,default:50,step:0.1,unit:'%'},
+  encode(percent){
+   const t=(percent-50)/50;
+   return Number((mid+below*t+bend*Math.max(0,t)**2).toFixed(7));
+  },
+  read(value=store.params.amp_gain){
+   const d=value-mid;
+   const t=d<=0?d/below:2*d/(below+Math.sqrt(below*below+4*bend*d));
+   return Number((50+50*t).toFixed(4));
+  }
+ };
 }
+function centeredLevels(id){
+ const out={},specs=catalog.specs;
+ const put=(key,value)=>{if(specs[key])out[key]=value;};
+ const middle=key=>{if(specs[key])put(key,(specs[key].min+specs[key].max)/2);};
+ // Resolve only the knobs actually mounted on this amplifier. Discrete
+ // selectors (FAC, channels, pickup, etc.) have no continuous midpoint.
+ const roles=new Set([...(layouts[assets[id]]?.k||rowsGeneric()).map(k=>k[3]),
+                      ...(PANELS[id]?.k||[]).map(k=>k[1])]);
+ const previous=Number(store.params.amp_type);
+ if(previous!==id){
+  const oldRoles=new Set([...(layouts[assets[previous]]?.k||[]).map(k=>k[3]),
+                          ...(PANELS[previous]?.k||[]).map(k=>k[1])]);
+  for(const role of oldRoles){
+   if(!map[role])continue;
+   const {key}=param(role,previous);
+   if(/^(low|mid|high|eq8_(250|2000|4000))_db$/.test(key))middle(key);
+  }
+ }
+ for(const role of roles){
+  if(!map[role]||role==='fac'||role==='reverb'||role==='blend')continue;
+  const {key}=param(role,id);
+  middle(key);
+ }
+ // The preamp and tone macro may also be internal (no extra knobs).
+ put('amp_gain',gainDial(id).encode(50));
+ middle('amp_level_db');middle('amp_tone');
+ if(id===3){middle('bassman_normal_volume');middle('bassman_bright_volume');}
+ if(id===5)put('vox_tremolo',0);
+ if(id===6){put('twin_speed',0);put('twin_intensity',0);put('twin_reverb',0);}
+ if(id===10)put('roland_space',false);
+ if(roles.has('blend'))put('cab_mix',0);
+ // Dry start. Leave delay times, filter frequencies, routing and the
+ // selected instrument alone. The levels and enables control wet sound.
+ for(const k of ['pitch','delay','mod','reverb','reverb_fdn','wah','comp','saturation','gate','ir']){
+  put(k+'_enabled',false);put(k+'_mix',0);
+ }
+ for(const k of ['pitch_semitones','reverb_shimmer','delay_feedback','delay_mod','mod_feedback',
+                 'solo_delay_mix','solo_boost_db','solo_presence_db'])put(k,0);
+ return out;
+}
+// Quick selector and inspector use exactly the same initial state as the editor.
+api.ampControls={
+ gain:()=>gainDial(store.params.amp_type),
+ start(id){
+  if(!ids.includes(id))return {};
+  const values=centeredLevels(id);
+  if(id===4&&!store.params.marshall_channel)values.marshall_channel=1;
+  return values;
+ }
+};
+api.render();
 async function model(id,change=true,center=change){
  if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
- if(change&&id!==store.params.amp_type){
-  const [gain]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
-  apply({amp_type:id,bypass:false,amp_enabled:true,amp_gain:gain,...centeredLevels(id),...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
- }
- if(center&&id===store.params.amp_type){
-  const levels=centeredLevels(id);
-  if(Object.keys(levels).some(k=>store.params[k]!==levels[k]))apply(levels,'Centrar volumen del amplificador');
+ if(store.concert&&id!==store.params.amp_type)throw Error('Sal del modo concierto para cambiar de amplificador.');
+ if(center&&!store.concert){
+  const levels=api.ampControls.start(id);
+  if(change&&id!==store.params.amp_type){
+   Object.assign(levels,{amp_type:id,bypass:false,amp_enabled:true});
+  }
+  const current=store.params;
+  const diff=Object.fromEntries(Object.entries(levels).filter(([k,v])=>current[k]!==v));
+  if(Object.keys(diff).length)apply(diff,'Abrir '+names[ids.indexOf(id)]);
  }
  type=id;if(change)schedulePreview();if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
  pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
@@ -333,8 +407,8 @@ function paint(now){
  if(pic)ctx.drawImage(pic,0,0,360,180);
  else{const grad=ctx.createLinearGradient(0,0,0,180);grad.addColorStop(0,'#333c42');grad.addColorStop(.45,'#11181c');grad.addColorStop(1,'#30383e');ctx.fillStyle=grad;ctx.fillRect(0,0,360,180);ctx.fillStyle='#c6dce5';ctx.font='bold 9px system-ui';ctx.fillText(currentName(),13,24);}
  for(const [x,y,r,role] of layout.k||[]){
-  if(!usable(role))continue;
-  const {key,spec,label,read}=param(role),desired=gestures.get(key)??read();
+  if(!map[role])continue;
+  const {key,spec,label,read}=param(role,type,params),desired=gestures.get(key)??read(params[key],params);
   const previous=angles.get(key)??desired;
   const position=previous+(desired-previous)*(-Math.expm1(-dt/.025));
   angles.set(key,position);

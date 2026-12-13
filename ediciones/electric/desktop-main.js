@@ -5,7 +5,7 @@ import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
 import { PedalAudio } from './desktop-audio.js?v=controls-40';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
-import { createHardwareControls, formatHardwareValue } from './hardware.js?v=knob-1';
+import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
@@ -418,7 +418,15 @@ function updateInspector(){
     $(`[data-frequency="${frequency}"]`).classList.toggle('is-cut',cut);
   });
 }
-function commit(changes,reason){return run(()=>store.apply(changes,reason));}
+function commit(changes,reason){
+  return run(()=>{
+    if(Object.keys(changes).length===1 && Object.hasOwn(changes,'amp_type')){
+      const setup=window.guitairDesktop?.ampControls?.start(changes.amp_type);
+      if(setup)changes={...setup,...changes};
+    }
+    return store.apply(changes,reason);
+  });
+}
 function render(){
   if(!store)return;
   const params=store.params, current=store.currentPreset;

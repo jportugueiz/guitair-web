@@ -56,8 +56,11 @@ function attachPointFader(range, spec) {
   row?.classList.add('has-point-fader');
   let gesture = null;
   const key = range.dataset.hardwareKey || range.id.replace(/^param-/, '');
+  const gain = () => key==='amp_gain' ? window.guitairDesktop?.ampControls?.gain() : null;
+  if(key==='amp_gain')range.step='any';
   function refresh() {
-    const amount = clamp((Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min) || 1), 0, 1);
+    const taper=gain();
+    const amount = taper ? taper.read(Number(range.value))/100 : clamp((Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min) || 1), 0, 1);
     dial.style.setProperty('--point-position', `${(1-amount)*100}%`);
     dial.style.setProperty('--point-ratio', String(1-amount));
     dial.style.setProperty('--point-fill', `${amount*100}%`);
@@ -65,13 +68,13 @@ function attachPointFader(range, spec) {
     rot.style.setProperty('--hw-fill', `${270 * amount}deg`);
     dial.classList.toggle('is-disabled', range.disabled);
     dial.classList.toggle('is-zero', Number(range.value) === 0);
-    const text = formatHardwareValue(key, range.value, spec);
+    const text = taper ? formatHardwareValue(key,amount*100,taper.spec) : formatHardwareValue(key, range.value, spec);
     range.setAttribute('aria-valuetext', text);
     const readout = quick?.querySelector('output');
     if (readout) readout.textContent = text;
   }
   function preview(value) {
-    range.value = String(quantize(range, value));
+    range.value = String(gain()?value:quantize(range, value));
     range.dispatchEvent(new Event('input', {bubbles: true}));
     refresh();
   }
@@ -90,7 +93,7 @@ function attachPointFader(range, spec) {
     event.preventDefault();
     range.focus({preventScroll: true});
     gesture = {id: event.pointerId, x: event.clientX, y: event.clientY,
-      initial: Number(range.value), raw: Number(range.value)};
+      initial: Number(range.value), raw: gain()?.read(Number(range.value)) ?? Number(range.value)};
     try { range.setPointerCapture(event.pointerId); } catch {}
     dial.classList.add('is-sliding');
   }
@@ -99,6 +102,12 @@ function attachPointFader(range, spec) {
     if (range.disabled) { cancel(); return; }
     event.preventDefault();
     const delta = gesture.y - event.clientY;
+    const taper=gain();
+    if(taper){
+      gesture.x=event.clientX;gesture.y=event.clientY;
+      gesture.raw=clamp(gesture.raw+100*delta/(event.shiftKey?1440:240),0,100);
+      preview(taper.encode(gesture.raw));return;
+    }
     const travel = 160;
     const sensitivity = (Number(range.max) - Number(range.min)) / travel * (event.shiftKey ? .1 : 1);
     gesture.x = event.clientX; gesture.y = event.clientY;
@@ -119,11 +128,22 @@ function attachPointFader(range, spec) {
     if (range.disabled || !Number.isFinite(Number(spec.default))) return;
     event.preventDefault();
     const previous = Number(range.value);
-    preview(Number(spec.default));
+    preview(gain()?.encode(50) ?? Number(spec.default));
     if (Number(range.value) !== previous) range.dispatchEvent(new Event('change', {bubbles: true}));
   }
   function lostCapture(event) { if (gesture?.id === event.pointerId) cancel(); }
-  const listeners = [['input', refresh], ['pointerdown', pointerDown], ['pointermove', pointerMove],
+  function gainKey(event){
+    const taper=gain();
+    if(!taper||range.disabled)return;
+    const step={ArrowUp:.1,ArrowRight:.1,ArrowLeft:-.1,ArrowDown:-.1,PageUp:1,PageDown:-1};
+    if(!Object.hasOwn(step,event.key)&&!['Home','End'].includes(event.key))return;
+    event.preventDefault();
+    const prev=Number(range.value);
+    const next=event.key==='Home'?0:event.key==='End'?100:clamp(taper.read(prev)+step[event.key],0,100);
+    preview(taper.encode(next));
+    if(Number(range.value)!==prev)range.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  const listeners = [['keydown',gainKey],['input', refresh], ['pointerdown', pointerDown], ['pointermove', pointerMove],
     ['pointerup', pointerUp], ['pointercancel', cancel], ['lostpointercapture', lostCapture], ['dblclick', doubleClick]];
   for (const [name, listener] of listeners) range.addEventListener(name, listener);
   refresh();

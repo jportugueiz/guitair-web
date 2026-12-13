@@ -71,7 +71,7 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   dial.onpointercancel=dial.onlostpointercapture=stop;
   const adjust=v=>{try{set(def,v);}catch(e){status(e.message);}};
   dial.onwheel=e=>{if(!e.deltaY)return;e.preventDefault();adjust(Number(store.params[def.key])-Math.sign(e.deltaY)*spec.step);};
-  dial.ondblclick=e=>{e.preventDefault();adjust(spec.default??spec.min);};
+  dial.ondblclick=e=>{e.preventDefault();adjust(def.key.startsWith('twin_')?0:(spec.min+spec.max)/2);};
   dial.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};
    if(e.key in steps){e.preventDefault();adjust(Number(store.params[def.key])+steps[e.key]*spec.step);}
    else if(e.key==='Home'||e.key==='End'){e.preventDefault();adjust(e.key==='Home'?spec.min:spec.max);}};

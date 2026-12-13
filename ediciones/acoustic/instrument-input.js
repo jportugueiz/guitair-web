@@ -161,6 +161,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const image=new Image();image.src=new URL('./assets/instruments/'+id+(id>=33?'.png':'.webp'),import.meta.url);image.alt='';
   const caption=document.createElement('span');caption.textContent=label;
   if(id>=33)card.dataset.character=id%2?'Vintage':'Tech';
+  if(edition==='acoustic'&&id===10){
+   const note=document.createElement('small');note.textContent='Base D-28 · calibrable';note.style.display='block';caption.append(note);
+  }
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
