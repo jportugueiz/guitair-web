@@ -7,7 +7,11 @@ const targets={
 const teleBridgeToLesPaul=[0,0,0,0,0,0,0,-6];
 // Voices 17–32 are the physical-circuit versions of 1–16 (pickup R, L and pots, from the
 // ProBucker 3 reference source) with the eight peaks as residual. Calibrations stay on 1–16.
-const physical={3:19,5:21};
+const physical={2:18,3:19,5:21};
+// Residual de las ocho bandas para las voces físicas cuyo perfil de diseño (voicings) no es el residual.
+// 18 · Gretsch 6120 de 1959: la curva medida de la Filter'Tron (4,4 kHz, Q 0,94, carga 200 kΩ y 470 pF)
+// ya está en el circuito; las ocho bandas de la voz 2 quedan para la voz simple y las tomas guardadas.
+const physicalResidual={18:[0,0,0,0,0,0,0,0]};
 const plain=voice=>voice>16?voice-16:voice;
 const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
@@ -20,7 +24,7 @@ const instrumentReference={
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
- 2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3. Contrastado con las curvas cargadas publicadas de dos Filter’Tron (200 kΩ y 470 pF, sin pico de resonancia): desviación de 1,1–1,4 dB. Sin DI de una 6120 de 1959.',
+ 2:'Puente · Filter’Tron con su curva medida: resonancia de 4,4 kHz y Q de 0,94 con la carga del 6120 (volúmenes de 500 kΩ, tono en posición neutra). Medidas publicadas de una Filter’Tron Gretsch de puente (4,46 kHz, −1,7 dB) y de una TV Jones Classic (4,36 kHz, +0,7 dB); entre ambas, ±0,4 dB de media. El perfil anterior de ocho bandas se desviaba de esa curva 1,6 dB de media y 5,2 dB como máximo. Sin DI del original: verificado contra la pastilla medida, no contra una grabación.',
  3:'Mástil · circuito completo de la pastilla (Fender Pure Vintage 59: 5,8 kΩ y 2,2 H; potes de 250 kΩ) desde ProBucker 3. Contrastado con DI reales de IDMT (Stratocaster de mástil frente a humbucker y Les Paul, notas reservadas): error espectral sistemático 3,9–4,6 → 2,8–2,9 dB.',
  4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque. Pensado para fuentes de bobina simple: desde un humbucker (IDMT, Aristides → Les Paul) no mejora la entrada directa (2,3 → 2,7 dB).",
  5:'Puente · circuito completo de la pastilla (Fender Pure Vintage 52: 6,6 kΩ y 3,8 H; potes de 250 kΩ) desde ProBucker 3. Una fuente: FlameStudios, Les Paul de puente → Telecaster de puente, notas reservadas: 3,0 → 2,8 dB.',
@@ -57,7 +61,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  // Pastilla de la guitarra del usuario: convierte su circuito al de la referencia o del instrumento objetivo.
  const sourceNotes=['Referencia de las emulaciones (ProBucker 3, datos del fabricante).','Humbucker de mástil tipo PAF · calculado con datos publicados (Seymour Duncan Antiquity: 7,8 kΩ, 4,22 H).','Single coil tipo Strat · calculado con datos publicados (Fender Pure Vintage 59: 5,8 kΩ, 2,2 H).','Telecaster de puente · calculado con datos publicados (Fender Pure Vintage 52: 6,6 kΩ, 3,8 H).','P-90 · calculado con datos publicados (Seymour Duncan Antiquity: 8,6 kΩ, 7,41 H).','Activa · salida con preamplificador, sin resonancia de pastilla.'];
  const srcSelect=q('.ii-src');q('.ii-pickup').hidden=q('.ii-src-note').hidden=edition!=='electric';
- const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
+ const showSource=()=>{const v=Number(store.params.instrument_source||0);srcSelect.value=String(v);q('.ii-src-note').textContent=sourceNotes[v]+' Se aplica a las emulaciones de guitarra; la Gretsch, la Strat y la Telecaster tienen además el circuito medido del instrumento objetivo.';};
  srcSelect.onchange=()=>{try{apply({instrument_source:Number(srcSelect.value)},'Pastilla de entrada · '+srcSelect.selectedOptions[0].text);}catch(err){status(err.message);}showSource();};
  showSource();
  for(const [id,label] of targets[edition])select.add(new Option(label,id));
@@ -74,7 +78,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  function isDesignVoice(voice){
   const id=plain(voice);
   if(physical[id]&&voice!==physical[id])return false;
-  return voicings[id]?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
+  return (physicalResidual[voice]||voicings[id])?.every((g,i)=>Math.abs(store.params['instrument_'+centers[i]+'_db']-g)<.01);
  }
  function rememberActive(){
   const voice=Number(store.params.instrument_voice);
@@ -110,7 +114,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
-   const profile=remembered.get(id)||{voice:physical[id]||id,gains:voicings[id]};
+   const profile=remembered.get(id)||{voice:physical[id]||id,gains:physicalResidual[physical[id]]||voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
    if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
    choose.textContent=label;gallery.close();
