@@ -1,14 +1,14 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=controls-34';
-import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-34';
+import {mountInputInstrument} from './instrument-input.js?v=controls-38';
+import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-38';
 import {mountToneFinder} from './tone-finder.js?v=tone-5';
-import {layouts,assets} from './amp-editor-layouts.js?v=controls-34';
-import {mountAmpPanel,drawAmpMeters} from './amp-editor-panel.js?v=controls-34';
+import {layouts,assets} from './amp-editor-layouts.js?v=controls-38';
+import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=controls-38';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-34',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-38',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -249,16 +249,16 @@ function attachDial([x,y,r,role]){
   if(store.params[key]!==v){apply({...on&&{[on]:true},[key]:v},label);schedulePreview();}read();
  }
  btn.onfocus=btn.onmouseenter=read;btn.setAttribute('aria-valuenow',store.params[key]);btn.title=label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas para un paso';
- let pointer=null, previousY=0, target=0, pendingFrame=0;
+ let dispose, pointer=null, previousY=0, target=0, pendingFrame=0;
  function flush(){pendingFrame=0;try{change(target);}catch(err){status(err.message);}}
  function stop(){
-  cancelAnimationFrame(pendingFrame);pendingFrame=0;pointer=null;
+  dispose?.();dispose=null;cancelAnimationFrame(pendingFrame);pendingFrame=0;pointer=null;
   gestures.delete(key);btn.classList.remove('ae-turning');
  }
  btn.onpointerdown=e=>{
   if(e.button!==0||pointer!==null)return;
   e.preventDefault();btn.focus({preventScroll:true});
-  btn.setPointerCapture(e.pointerId);pointer=e.pointerId;previousY=e.clientY;
+  btn.setPointerCapture(e.pointerId);pointer=e.pointerId;dispose=guardDialDrag(btn,pointer,stop);previousY=e.clientY;
   target=Number(store.params[key]);gestures.set(key,target);btn.classList.add('ae-turning');read();
  };
  function move(e){
@@ -270,6 +270,8 @@ function attachDial([x,y,r,role]){
   if(!pendingFrame)pendingFrame=requestAnimationFrame(flush);
  }
  btn.onpointermove=move;
+  btn.onwheel=e=>{if(!e.deltaY)return;e.preventDefault();protect(()=>change(store.params[key]-Math.sign(e.deltaY)*spec.step))();};
+  btn.ondblclick=e=>{e.preventDefault();protect(()=>change(spec.default??spec.min))();};
  btn.onpointerup=e=>{
   if(pointer!==e.pointerId)return;
   move(e);cancelAnimationFrame(pendingFrame);flush();stop();btn.releasePointerCapture(e.pointerId);

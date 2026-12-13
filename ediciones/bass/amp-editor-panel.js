@@ -87,6 +87,15 @@ export function drawAmpMeters(ctx,picture,type,width,height,levels,powered,panel
 }
 
 const SWEEP=300;
+// La captura puede perderse antes del primer movimiento, sin lostpointercapture.
+export function guardDialDrag(el,id,stop){
+ const ac=new AbortController();
+ const outside=e=>{if(e.pointerId===id&&!e.composedPath().includes(el))stop();};
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,outside,{capture:true,signal:ac.signal});
+ window.addEventListener('blur',stop,{signal:ac.signal});
+ return ()=>ac.abort();
+}
+
 export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:showValue,level}){
  const box=document.createElement('figure');box.className='ae-panel';box.hidden=true;
  box.setAttribute('aria-label','Panel de control del amplificador');after.after(box);
@@ -133,10 +142,11 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   el.onfocus=el.onmouseenter=()=>{refresh();showValue(label+' · '+fmt(k.info.read(),spec));};
   let pointer=null,previousY=0,pending=0;
   const flush=()=>{pending=0;change(k.drag);};
-  const stop=()=>{cancelAnimationFrame(pending);pending=0;pointer=null;k.drag=null;el.classList.remove('ae-turning');refresh();};
+  let dispose;
+  const stop=()=>{dispose?.();dispose=null;cancelAnimationFrame(pending);pending=0;pointer=null;k.drag=null;el.classList.remove('ae-turning');refresh();};
   el.onpointerdown=e=>{
    if(e.button!==0||pointer!==null)return;
-   e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);pointer=e.pointerId;previousY=e.clientY;
+   e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);pointer=e.pointerId;dispose=guardDialDrag(el,pointer,stop);previousY=e.clientY;
    k.drag=Number(k.info.read());el.classList.add('ae-turning');
   };
   const move=e=>{

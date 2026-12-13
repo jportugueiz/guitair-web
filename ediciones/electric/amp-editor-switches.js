@@ -48,21 +48,37 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   const spec=catalog.specs[def.key],wrap=document.createElement('div');wrap.className='ae-sw-knob';
   const dial=document.createElement('button');dial.type='button';dial.className='ae-mini-knob';dial.setAttribute('role','slider');
   dial.setAttribute('aria-label',def.label);dial.setAttribute('aria-valuemin','0');dial.setAttribute('aria-valuemax','10');
-  dial.title=def.label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas para un paso';
+  dial.dataset.parameter=def.key;
+  dial.title=def.label+' · arrastra arriba o abajo · Shift para ajuste fino · flechas o rueda para un paso · doble clic para restablecer';
   const value=document.createElement('output'),name=document.createElement('span');name.textContent=def.label;
   let pointer=null,previous=0,target=0,frame=0;
   const flush=()=>{frame=0;try{set(def,target);}catch(e){status(e.message);}};
-  dial.onpointerdown=e=>{if(e.button!==0||pointer!==null)return;e.preventDefault();dial.setPointerCapture(e.pointerId);pointer=e.pointerId;previous=e.clientY;target=Number(store.params[def.key]);dial.classList.add('ae-turning');};
-  dial.onpointermove=e=>{if(pointer!==e.pointerId)return;const travel=e.shiftKey?1440:240;target=Math.max(spec.min,Math.min(spec.max,target+(previous-e.clientY)*(spec.max-spec.min)/travel));previous=e.clientY;if(!frame)frame=requestAnimationFrame(flush);};
-  const stop=e=>{if(pointer!==e.pointerId)return;cancelAnimationFrame(frame);flush();pointer=null;dial.classList.remove('ae-turning');};
-  dial.onpointerup=stop;dial.onpointercancel=stop;
+  dial.onpointerdown=e=>{if(e.button!==0||pointer!==null)return;e.preventDefault();dial.focus({preventScroll:true});dial.setPointerCapture(e.pointerId);pointer=e.pointerId;previous=e.clientY;target=Number(store.params[def.key]);dial.classList.add('ae-turning');
+   window.addEventListener('pointerup',outside,true);
+   window.addEventListener('pointercancel',outside,true);
+   window.addEventListener('blur',blur);
+  };
+  const turn=v=>dial.style.setProperty('--turn',((v-spec.min)/(spec.max-spec.min)*270-135)+'deg');
+  dial.onpointermove=e=>{if(pointer!==e.pointerId)return;const travel=e.shiftKey?1440:240;target=Math.max(spec.min,Math.min(spec.max,target+(previous-e.clientY)*(spec.max-spec.min)/travel));previous=e.clientY;turn(target);if(!frame)frame=requestAnimationFrame(flush);};
+  const stop=e=>{if(pointer!==e.pointerId)return;cancelAnimationFrame(frame);pointer=null;flush();turn(Number(store.params[def.key]));dial.classList.remove('ae-turning');
+   window.removeEventListener('pointerup',outside,true);
+   window.removeEventListener('pointercancel',outside,true);
+   window.removeEventListener('blur',blur);
+  };
+  const outside=e=>{if(!dial.contains(e.target))stop(e);};
+  const blur=()=>stop({pointerId:pointer});
+  dial.onpointerup=e=>{dial.onpointermove(e);stop(e);};
+  dial.onpointercancel=dial.onlostpointercapture=stop;
+  const adjust=v=>{try{set(def,v);}catch(e){status(e.message);}};
+  dial.onwheel=e=>{if(!e.deltaY)return;e.preventDefault();adjust(Number(store.params[def.key])-Math.sign(e.deltaY)*spec.step);};
+  dial.ondblclick=e=>{e.preventDefault();adjust(spec.default??spec.min);};
   dial.onkeydown=e=>{const steps={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10};
-   if(e.key in steps){e.preventDefault();set(def,Number(store.params[def.key])+steps[e.key]*spec.step);}
-   else if(e.key==='Home'||e.key==='End'){e.preventDefault();set(def,e.key==='Home'?spec.min:spec.max);}};
+   if(e.key in steps){e.preventDefault();adjust(Number(store.params[def.key])+steps[e.key]*spec.step);}
+   else if(e.key==='Home'||e.key==='End'){e.preventDefault();adjust(e.key==='Home'?spec.min:spec.max);}};
   wrap.append(dial,name,value);
   const help=document.createElement('small');help.textContent=def.help;wrap.append(help);
-  refreshers.push(()=>{const v=Number(store.params[def.key]);dial.style.setProperty('--turn',((v-spec.min)/(spec.max-spec.min)*270-135)+'deg');
-   dial.setAttribute('aria-valuenow',fmt(v));value.textContent=fmt(v);
+  refreshers.push(()=>{const v=Number(store.params[def.key]);if(pointer===null)turn(v);
+   dial.setAttribute('aria-valuenow',String(Math.round(v*100)/10));dial.setAttribute('aria-valuetext',fmt(v));value.textContent=fmt(v);
    const [key,want]=def.channel||[];wrap.classList.toggle('ae-sw-idle',Boolean(def.channel)&&key==='twin_channel'&&store.params[key]!==want);});
   return wrap;
  }
@@ -75,7 +91,11 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   const pivot=document.createElement('i');pivot.className='ae-pivot';pivot.innerHTML='<b><i></i></b>';pivot.setAttribute('aria-hidden','true');
   wrap.append(input,pivot,name,help);
   refreshers.push(()=>{input.checked=Boolean(store.params[def.key]);
-   if(def.key.startsWith('twin_bright_'))wrap.classList.toggle('ae-sw-idle',store.params.twin_channel!==(def.key==='twin_bright_vibrato'?1:0));});
+   if(def.key.startsWith('twin_bright_')){
+    const vibrato=def.key==='twin_bright_vibrato',inactive=store.params.twin_channel!==(vibrato?1:0);
+    wrap.classList.toggle('ae-sw-idle',inactive);
+    help.textContent=inactive?'Se escucha al elegir el canal '+(vibrato?'Vibrato':'Normal')+'.':def.help;
+   }});
   return wrap;
  }
  function choice(def){
