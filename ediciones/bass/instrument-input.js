@@ -9,7 +9,7 @@ const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
- 12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
+ 12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H. Contrastado con DI reales de una misma sesión (reamping.it: Precision frente a Jazz, Rickenbacker 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 2,6–3,6 → 1,9–2,7 dB. En 4–8 kHz el Precision queda de 1 a 13 dB por debajo según el bajo de comparación: ahí mandan las cuerdas y la pulsación más que la pastilla.",
  10:"D-18 · base tonal compartida con la D-28. La comparación entre dos D-18 de 1936 y una D-28 de 1935 favoreció retirar la ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
