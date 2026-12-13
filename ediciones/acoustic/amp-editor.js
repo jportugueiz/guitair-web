@@ -108,34 +108,14 @@ async function refreshRenderedTake(){
  }finally{refreshing=false;}
 }
 // Compensación de monitor solamente. Nunca se almacena en el preset.
-const monitorTrim={
- "acoustic": {
-  "10": -0.4,
-  "14": -0.6,
-  "8": -0.3
- },
- "bass": {
-  "0": -2.8,
-  "11": -6.1,
-  "12": -2.0,
-  "13": -4.0,
-  "15": -1.0,
-  "22": -5.6,
-  "23": -5.4,
-  "24": -11.8,
-  "25": -5.3
- },
- "electric": {
-  "16": -0.4,
-  "17": -8.9,
-  "18": -11.6,
-  "26": -8.6,
-  "27": -8.6,
-  "3": -5.2,
-  "6": -0.7,
-  "7": -3.3
- }
-};
+// Center and maximum monitor trims in dB. Full 60 s DI, 206v, 48 kHz.
+ // Targets before the audition selector are -32.5 and -25 LUFS.
+ // Keep at least 6.5 dB true peak headroom on the direct reference.
+ const monitorTrim={
+ electric:{0:[-1.1,-4.6],3:[-10.3,-6.8],4:[1.2,-2.3],5:[4.2,-3.3],6:[1.5,-4.0],7:[-4.5,-4.5],16:[-1.3,-4.8],17:[-6.9,-9.4],18:[-9.6,-8.1],26:[-1.4,-2.9],27:[-7.3,-6.8]},
+ acoustic:{0:[-1.0,-2.5],8:[-4.1,-1.6],9:[-3.2,0.1],10:[-4.2,-1.7],14:[-4.2,-1.7],19:[-1.3,-0.8],20:[-2.7,-2.2],21:[-2.7,-1.2],29:[2.0,0.4]},
+ bass:{0:[-7.2,-8.7],11:[-5.9,-9.4],12:[-10.5,-10.0],13:[-10.0,-7.3],15:[-8.1,-9.6],22:[-5.8,-5.3],23:[-7.7,-4.2],24:[-8.8,-5.4],25:[-10.4,-7.6],28:[4.4,-0.1]}
+ };
 // Audition only. Keep the stored Master and the live/recording path independent.
 // The fixed DI needs room above its loudest transient before the engine limiter.
 // Values are the maximum audition levels in dB, measured with all seven profiles.
@@ -153,15 +133,14 @@ function previewParams(params,edition){
  return {...params,amp_level_db:start+(db-start)*(top-start)/(6-start)};
 }
 function listenGain(){
- let trim=monitorTrim[edition]?.[store.params.amp_type]??0;
- // The three bass models with very high transients start reserving room
- // before centre. Offset only that part in the already attenuated monitor.
- if(bridge.makeAmpPreview&&edition==='bass'&&!store.params.bypass){
-  const db=Math.min(-9,Number(store.params.amp_level_db));
-  const atCentre=previewParams({...store.params,amp_level_db:db},edition);
-  if(Number.isFinite(db))trim=Math.min(0,trim+db-atCentre.amp_level_db);
+ const {amp_type:id,amp_enabled,bypass,amp_level_db:master}=store.params;
+ const pair=monitorTrim[edition]?.[id];
+ let trim=0;
+ if(pair&&amp_enabled&&!bypass){
+  const u=Math.max(0,Math.min(1,(master+9)/15));
+  trim=pair[0]+(pair[1]-pair[0])*u;
  }
- return 10**((Number(q('.ae-level').value)+(store.params.amp_enabled?trim:0))/20);
+ return 10**((Number(q('.ae-level').value)+trim)/20);
 }
 function schedulePreview(){
  if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);
