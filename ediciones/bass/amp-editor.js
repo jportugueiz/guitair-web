@@ -1,7 +1,7 @@
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=controls-47';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
-import {mountToneFinder} from './tone-finder.js?v=tone-53';
+import {mountToneFinder} from './tone-finder.js?v=bass-60';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
 import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=controls-40';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
@@ -156,7 +156,7 @@ async function getBuffer(seconds){const a=await bridge.call('amp_preview',{secon
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
 async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value);
- try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
+ try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav?v=bass-60')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
   const preview=await bridge.makeAmpPreview(audio,previewParams(store.params,edition));
   if(request!==generation||!dialog.open){preview.close();return;}

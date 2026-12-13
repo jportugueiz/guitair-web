@@ -46,7 +46,7 @@ async function renderPreview(bridge,seconds,params){
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
   bridge.module??=bytes(asset('./pedal-dsp-206v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
-  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
+  bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di.wav?v=bass-60')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
   const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-201v.js'))]);
   const offset=seconds===8?12:0;
   if(di.duration+.0001<seconds+offset)throw Error('La pista DI está incompleta.');
