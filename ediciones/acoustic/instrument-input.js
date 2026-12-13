@@ -11,7 +11,7 @@ const instrumentReference={
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
  10:"D-18 · misma base tonal que la D-28. Medido: la diferencia caoba/palo de rosa por octavas cambia de una toma a otra (0,4–1,3 dB de media) y un diferencial fijo no mejora en tomas reservadas; por eso no lleva ecualización diferencial.",
- 11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater (KM 184, sonido acústico; no es la salida del previo ES2). Ganancias reajustadas para que los 8 picos solapados reproduzcan ese perfil por octavas: error en tomas acústicas reales no usadas en el ajuste 0,69 → 0,26 dB.",
  9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater: diferencia frente a la media de sus cuatro guitarras (D-28, J-45, SJ-200 y 814ce), dentro de ±1,5 dB. El grave (+1,4 dB en 63 Hz, −0,5 dB en 125 Hz) es compatible con los modos medidos en una J-45 de 1968 (90 y 180 Hz); por encima de 500 Hz no hay medida pública que lo confirme.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
@@ -27,7 +27,7 @@ const voicings={
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
- 11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
+ 11:[-3.6,-0.5,0.7,-2.2,6.0,-1.6,0.5,0.5],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
  14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
