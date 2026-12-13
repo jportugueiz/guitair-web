@@ -353,3 +353,69 @@ body.guitair-live .main-stage, body.guitair-live .effect-chain,
 body.guitair-live .effect-card[data-pedal] { height: auto !important; }
 body.guitair-live .effect-card[data-pedal] { min-height: max-content !important; }
 body.guitair-live #live-dock { position: static !important; height: auto !important; overflow: visible; }
+
+/* Keep the instrument name and the section menu in separate, visible controls. */
+body:is(.guitair-live,.section-focus,.master31-focus) .app-shell {
+  grid-template-columns: minmax(0,1fr);
+}
+body.section-focus .app-shell { grid-template-rows: auto auto auto minmax(0,1fr) 145px !important; }
+body.master31-focus .app-shell { grid-template-rows: auto auto auto minmax(0,1fr) !important; }
+body .app-shell .console-navigation {
+  height: auto !important;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: center;
+  min-width: 0;
+}
+.console-navigation .console-identification { min-width: max-content; }
+.console-navigation > .console-tabs,
+.console-navigation > .console-tools {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.console-navigation > .console-tabs {
+  flex: 1 1 auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible !important;
+}
+@media (max-width: 1530px) {
+  body .console-navigation .console-tabs > .console-tab,
+  body .console-navigation .console-tools > .button { padding-inline: 7px !important; }
+}
+@media (min-width: 1361px) and (max-width: 1420px) {
+  body .console-navigation .console-tabs > .console-tab { padding-inline: 5px !important; }
+}
+@media (max-width: 1360px) {
+  .console-navigation > .console-identification { display: none; }
+}
+@media (max-width: 1199px) {
+  .console-navigation > .console-tabs, .console-navigation > .console-tools { flex-basis: 100%; }
+}
+@media (max-width: 1099px) {
+  /* The engine controls stack here. Let them take their height before the nav. */
+  body:is(.guitair-live,.section-focus,.master31-focus) .app-shell .engine-bar { height: auto !important; gap: 6px; }
+  .app-shell .engine-options { flex-wrap: wrap; }
+  .console-navigation .console-tabs > .console-tab, .console-navigation .console-tools > .button,
+  .console-navigation .console-tools > .workspace-menu { flex: 1 0 auto; }
+  .console-navigation .workspace-menu > summary { text-align: center; }
+  .console-navigation .workspace-menu-list { left: 0; right: auto; max-width: calc(100vw - 54px); }
+}
+@media (max-width: 480px) {
+  body .app-shell .engine-controls :is(.button,#audio-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 4px !important;
+    font-size: 12px !important;
+    white-space: normal;
+  }
+  .console-navigation .workspace-menu-list {
+    max-height: clamp(100px,calc(100dvh - 430px),305px);
+    overflow-y: auto;
+    scrollbar-color: #395361 #071622;
+  }
+}
