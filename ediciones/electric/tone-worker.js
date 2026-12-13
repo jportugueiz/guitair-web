@@ -1,6 +1,6 @@
 // Coordinador del buscador de sonido. Carga el catálogo, el DI y el motor publicado,
 // reparte renders entre Workers y ejecuta el flujo de análisis-síntesis.
-import {runSearch} from './tone-pipeline.js?v=tone-51';
+import {runSearch} from './tone-pipeline.js?v=tone-52';
 import {bankPlan,excerpt,ampParams,bankFeatures,assembleBank,segmentFeatures,contentSigma,BANK_VERSION,fxTemplatePlan,fxTemplateFeatures,TPL_SEGS,isoPlan,isoEntry,assembleIso,ISO_SECONDS,ISO_SEG} from './tone-search.js?v=tone-51';
 import {leadAnalysis} from './tone-lead.js?v=tone-5';
 import {describe} from './tone-analysis.js?v=tone-5';

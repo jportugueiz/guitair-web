@@ -160,6 +160,19 @@ export function mixDelay(ld,cal=MIX_DELAY_CAL){
  if(!ld||!ld.tau||ld.tau<.12)return false;
  return ld.z>=cal.z||(ld.z>=cal.zLo&&ld.zb>=cal.zb&&ld.consB>=cal.consB)||(ld.zb>=cal.zbStrong&&ld.consB>=cal.consStrong);
 }
+// Una cola de sala o la percusión pueden simular saturación. Ante un
+// empate o una primera opción muy saturada contrastamos la planitud
+// espectral de las octavas centrales (500, 1000 y 2000 Hz). En los
+// extremos es menos discriminante. Pesos empíricos del modo canción.
+export function rankSong(f,bank,opts){
+ const initial=rankBank(f,bank,opts);
+ if(initial.length<2||!f.flat||!(initial[0].g>=9||initial[1].d-initial[0].d<.75))return initial;
+ const mid=(f.flat[2]+f.flat[3]+f.flat[4])/3;
+ if(!Number.isFinite(mid)||mid<=-16)return initial;
+ const rise=Math.min(1,(mid+16)/3),fall=Math.max(0,Math.min(1,(mid+13)/3));
+ const flat=.05+.95*rise-.7*fall;
+ return rankBank(f,bank,{...opts,W:{...opts.W,flat}});
+}
 async function runMix(o){
  const {ref,bank,check,progress,f0,src,warn,lead}=o,W={...o.W,...MIX_WEIGHTS,...(o.W.mix||{})};
  const fh=describe(lead.harm);if(!fh)throw Error('El fragmento no tiene suficiente señal. Elige una parte donde suene el instrumento.');
@@ -179,11 +192,11 @@ async function runMix(o){
  }
  check();progress(.12,'Comparando la guitarra aislada con el catálogo del motor…');
  const bandW=BANDS.map(fq=>fq<W.mixLo||fq>W.mixHi?0:1);
- const ranked=rankBank(f,isoView(bank),{W:{...W,bandW},allowed:o.allowed,top:6});
+ const ranked=rankSong(f,isoView(bank),{W:{...W,bandW},allowed:o.allowed,top:6});
  const refined=ranked.slice(0,o.options??3);
  // El registro de la mezcla lo marca el bajo: el aviso de instrumento se decide con la guitarra aislada.
  if(Number.isFinite(lead.midi)&&lead.midi>=47)for(let i=warn.notes.length-1;i>=0;i--)if(warn.notes[i].kind==='instrument')warn.notes.splice(i,1);
- warn.notes.unshift({kind:'mix-mode',text:`Modo canción: el fragmento es una mezcla. Se aisló la guitarra principal (${MIX_LO} Hz–${MIX_HI/1000} kHz, voz predominante) y se ignora lo que suena por debajo de ${MIX_LO} Hz.`});
+ warn.notes.unshift({kind:'mix-mode',text:`Modo canción: el fragmento es una mezcla. Se aisló la guitarra principal (${MIX_LO} Hz–${MIX_HI/1000} kHz, voz predominante) y se ignora lo que suena por debajo de ${MIX_LO} Hz. El porcentaje estima el parecido sonoro. El orden también considera la textura de la guitarra y cuánto hay que ajustar la ganancia y el ecualizador.`});
  const leadInfo={share:+lead.share.toFixed(2),midi:Number.isFinite(lead.midi)?Math.round(lead.midi):null,sat:lead.sat,delay:ld.tau?{ms:Math.round(ld.tau*1000),z:+ld.z.toFixed(1),zb:+ld.zb.toFixed(1)}:null};
  return finishSearch({...o,W:{...W,bandW},f,fx,fxEst,src,warn,refined,ranked,mode:'mix',leadInfo});
 }
