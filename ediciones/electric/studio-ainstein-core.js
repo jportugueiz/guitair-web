@@ -57,6 +57,40 @@ export function balanceDePartida(muestras, objetivoDb, porVentana) {
   return { db: r1(Math.min(0, -6 - 20 * Math.log10(pico))), criterio: 'señal breve o débil, sin aumento' };
 }
 
+/** Nivel de partida del CONJUNTO (GuitAIr). balanceDePartida (BENZAI) limita cada fader a +3 dB; si una toma llega
+ *  grabada muy baja, se queda corta y el balance depende del nivel de grabación (Heart, AlbumDB: bajo −11 dB bajo su
+ *  objetivo, eléctricas −9; el bajo acabó 5,6 dB por debajo del máster profesional en 20–120 Hz). Aquí se calcula cuánto
+ *  pasaría de +3 dB la que más lo necesita y se bajan TODAS esa cantidad: ninguna pasa de +3 y se conservan las
+ *  diferencias entre objetivos. El premáster a −6 dBFS fija después el nivel total. */
+export function desplazamientoComun(medidas) {
+  const ideales = medidas.filter(b => Number.isFinite(b.p70)).map(b => b.objetivo - b.p70);
+  return ideales.length ? r1(Math.max(0, Math.max(...ideales) - 3)) : 0;
+}
+export function aplicarDesplazamiento(b, objetivo, desplazamiento) {
+  if (!(desplazamiento > 0) || !Number.isFinite(b.p70)) return b;
+  return { ...b, db: r1(clamp(objetivo - b.p70 - desplazamiento, -15 - desplazamiento, 3)) };
+}
+
+/** Voz sobre el arreglo (GuitAIr). pistas: [{voz, rms (dB por ventana de 250 ms antes del fader), fader}].
+ *  En las ventanas con voz (a menos de 30 dB de su máximo) compara la energía de la voz con la suma del resto, tras los
+ *  faders. Si la voz queda por debajo (cociente < 0 dB), propone subirla lo que falta, hasta 6 dB. Sólo sube.
+ *  Medido en AlbumDB: Extraordinary −0,2 dB (sin cambio) y Heart −4,7/−5,2 dB, donde la voz de AInstein quedaba
+ *  5–6,5 dB por debajo de la mezcla profesional (voz/resto estimado por NNLS en 150 Hz–8 kHz). El umbral de 0 dB se
+ *  eligió con esas dos canciones: falta validarlo con más material. */
+export function vozSobreArreglo(pistas) {
+  const voces = pistas.filter(p => p.voz), resto = pistas.filter(p => !p.voz);
+  if (!voces.length || !resto.length) return { subir: 0, ratio: NaN };
+  const n = Math.min(...pistas.map(p => p.rms.length)); if (!n) return { subir: 0, ratio: NaN };
+  const V = new Float64Array(n), A = new Float64Array(n);
+  for (const p of voces) for (let i = 0; i < n; i++) V[i] += 10 ** ((p.rms[i] + p.fader) / 10);
+  for (const p of resto) for (let i = 0; i < n; i++) A[i] += 10 ** ((p.rms[i] + p.fader) / 10);
+  let vmax = 0; for (let i = 0; i < n; i++) if (V[i] > vmax) vmax = V[i];
+  let sv = 0, sa = 0; for (let i = 0; i < n; i++) if (V[i] > vmax * 1e-3) { sv += V[i]; sa += A[i]; }
+  if (!(sv > 0) || !(sa > 0)) return { subir: 0, ratio: NaN };
+  const ratio = 10 * Math.log10(sv / sa);
+  return { subir: ratio < 0 ? r1(Math.min(6, -ratio)) : 0, ratio: r1(ratio) };
+}
+
 // ---------- energía por bandas cada 250 ms · BENZAI heart-mezclar.py / preparar_banda.py ----------
 export const BORDES_VOZ = [250, 450, 800, 1400, 2400, 4000, 6400];
 export function energiaBandas(chs, hz, salto = Math.round(hz / 4)) {
@@ -305,10 +339,16 @@ export function medirPrograma(chs, hz) {
     const a = Math.abs(d[i]); if (a > sp) sp = a; if (a > tp) tp = a;
     if (a > tp * .6 && i >= radio && i + radio < n) for (const t of fases) { let v = 0; for (let j = 0; j < 2 * radio; j++) v += d[i - radio + 1 + j] * t[j]; v = Math.abs(v); if (v > tp) tp = v; }
   }
+  // Pico robusto (GuitAIr): P99 de los picos de muestra por bloque de 100 ms. Unos pocos golpes aislados fijan el pico
+  // máximo (Extraordinary: 22 bloques de 1170 a menos de 3 dB del máximo; el máster profesional, 642) y el limitador los
+  // retira sin coste audible: el presupuesto de dinámica del máster se mide con este pico, no con el máximo.
+  const bp = new Float64Array(Math.max(1, Math.ceil(n / pasoF)));
+  for (const d of chs.slice(0, C)) for (let i = 0; i < n; i++) { const a = Math.abs(d[i]), b = (i / pasoF) | 0; if (a > bp[b]) bp[b] = a; }
+  const bpDb = Array.from(bp).filter(v => v > 1e-5).map(v => 20 * Math.log10(v)), picoP99 = bpDb.length ? percentil(bpDb, 99) : -Infinity;
   // correlación y mono (BENZAI)
   let corr = 1, monoDb = 0, mono = { estado: 'un_canal' };
   if (C === 2) { const [l, r] = chs; let ll = 0, rr = 0, lr = 0, m = 0; const am = analizadorMono(hz); for (let i = 0; i < n; i++) { ll += l[i] * l[i]; rr += r[i] * r[i]; lr += l[i] * r[i]; m += ((l[i] + r[i]) * .5) ** 2; am.muestra(l[i], r[i]); } corr = ll > 0 && rr > 0 ? lr / Math.sqrt(ll * rr) : 1; monoDb = 10 * Math.log10(Math.max(1e-12, m) / Math.max(1e-12, (ll + rr) / 2)); mono = am.terminar(); }
-  return { integrado: I, lra, p90, maxCorto: maxS, tFuerte, truePeak: tp > 0 ? 20 * Math.log10(tp) : -Infinity, picoMuestra: sp > 0 ? 20 * Math.log10(sp) : -Infinity, correlacion: corr, monoDb, mono, espectro: balanceEspectral(chs, hz), duracion: n / hz };
+  return { integrado: I, lra, p90, maxCorto: maxS, tFuerte, truePeak: tp > 0 ? 20 * Math.log10(tp) : -Infinity, picoP99, picoMuestra: sp > 0 ? 20 * Math.log10(sp) : -Infinity, correlacion: corr, monoDb, mono, espectro: balanceEspectral(chs, hz), duracion: n / hz };
 }
 // Balance espectral en 5 bandas (dB relativos a la energía 20 Hz–16 kHz de la suma mono). GuitAIr; mismas bandas del informe.
 export const BANDAS_TONO = [[20, 120, 'graves'], [120, 500, 'medios graves'], [500, 2000, 'medios'], [2000, 6000, 'presencia'], [6000, 16000, 'brillo']];
@@ -358,7 +398,9 @@ const sinAcentos = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
 export function ladoDe(nombre) { const q = sinAcentos(nombre).trim(); if (/(?:[ _\-(]|^)(l|izq|izquierda|left)\)?$/.test(q)) return -1; if (/(?:[ _\-(]|^)(r|der|derecha|right)\)?$/.test(q)) return 1; return 0; }
 /** Papel por el nombre (patrones de BENZAI plano-musical.js ampliados para GuitAIr) y, si no basta, por sus rasgos. */
 export function inferirPapel(nombre, r) {
-  const q = sinAcentos(nombre);
+  // «vox_lead», «guitar-acoustic.l», «Drums_OH» (exportaciones multipista habituales): _ - . cuentan como espacio;
+  // sin esto \b no separa «vox» de «_lead» y la pista caía en «otro» (GuitAIr, evaluación con AlbumDB).
+  const q = sinAcentos(nombre).replace(/[_.\-]+/g, ' ');
   const reglas = [
     ['guia', /\b(voz guia|guia|scratch|guide)\b/], ['coros', /\b(coros?|backing|bgv|armonias?)\b/],
     ['voz', /\b(voz|vocal|vocals|vox|cantante|lead vox|lead vocal)\b/],
@@ -378,6 +420,28 @@ export function inferirPapel(nombre, r) {
   if (r.estereo && b > -16 && r.cresta > 14) return { papel: 'bateria', por: 'rasgos' };
   if (r.cresta < 11 && mg > -6) return { papel: 'electrica', por: 'rasgos' };
   return { papel: 'otro', por: 'rasgos' };
+}
+/** Panorama de una pista (BENZAI heart-mezclar.py + GuitAIr). grupo: pistas del mismo papel [{nombre, lado}].
+ *  Pares L/R (±0,8 eléctricas, ±0,75 acústicas): las que traen lado en el nombre van a su lado; si el grupo ya tiene
+ *  lados explícitos, la que no lo trae (p. ej. «guitar_acoustic_solo») va al centro como el «Solo acústico» de BENZAI
+ *  (antes caía al lado izquierdo del par). Cuerdas: disposición de BENZAI en Heart (violín 1 −0,35, violín 2 −0,15,
+ *  viola +0,1, cello +0,25), antes todas al centro. */
+export function panoramaDe(papel, p, grupo = [p], hayVoz = false) {
+  const R = PAPELES[papel] ?? PAPELES.otro, q = sinAcentos(p.nombre).replace(/[_.\-]+/g, ' ');
+  if (papel === 'cuerdas') {
+    if (grupo.length < 2) return { pan: 0 };
+    for (const [re, v] of [[/\b(violin|violines)\s*(1|i|primero)\b/, -.35], [/\b(violin|violines)\s*(2|ii|segundo)\b/, -.15], [/\bviola\b/, .1], [/\b(cello|chelo|violonchelo)\b/, .25], [/\b(contrabajo|double bass|contrabass)\b/, .35], [/\bviolin/, -.25]]) if (re.test(q)) return { pan: v, motivo: 'sección de cuerdas · BENZAI' };
+    return { pan: 0 };
+  }
+  if (grupo.length >= 2 && R.par) {
+    const conLado = grupo.filter(g => g.lado), i = grupo.indexOf(p);
+    if (p.lado) return { pan: p.lado * R.par, par: true };
+    if (conLado.length) return { pan: 0, motivo: 'sin lado en el nombre: al centro, fuera del par' };
+    const sinLado = grupo.filter(g => !g.lado), j = sinLado.indexOf(p); return { pan: (j % 2 ? 1 : -1) * R.par, par: true };
+  }
+  if (papel === 'solista') return { pan: .25 };
+  if (esGuitarra(papel) && hayVoz) return { pan: -.25 };
+  return { pan: R.pan };
 }
 const GUITARRAS = new Set(['electrica', 'acustica', 'solista', 'di']);
 export const esGuitarra = p => GUITARRAS.has(p);
@@ -400,6 +464,9 @@ export function proponerEq(papel, r, contexto = {}) {
   const barro = mg - m;
   if ((esGuitarra(papel) || esVoz(papel) || papel === 'teclado') && barro > 4) { const d = -Math.min(2, r1((barro - 4) / 2 + 1)); Object.assign(eq, { mid: d, midf: 300, midq: 1 }); notas.push(`medios graves ${fx(barro)} dB sobre los medios: ${fx(d)} dB en 300 Hz`); }
   if (esVoz(papel) && pr - mg < -8) { Object.assign(eq, { hmid: 1.5, hmidf: 3000, hmidq: .9 }); notas.push('poca presencia: +1,5 dB en 3 kHz'); }
+  // Cuerdas frotadas con micrófono cercano (GuitAIr, evaluación AlbumDB Heart): los violines llegaban con la presencia
+  // (2–6 kHz) 2–4 dB bajo los medios y la mezcla quedaba +6,6 dB sobre el máster profesional en esa banda.
+  if (papel === 'cuerdas' && pr - m > -8) { const d = -Math.min(2, r1((pr - m + 8) / 2)); Object.assign(eq, { hmid: d, hmidf: 3500, hmidq: .9 }); notas.push(`presencia ${fx(pr - m)} dB respecto de los medios (toma cercana): ${fx(d)} dB en 3,5 kHz`); }
   if (papel === 'aereos' || papel === 'bateria') { if (br < -22) { Object.assign(eq, { high: 1.5, highf: 8000 }); notas.push('poco brillo: +1,5 dB desde 8 kHz'); } }
   return { eq, notas };
 }
@@ -416,7 +483,14 @@ export const DESTINOS = {
 // «banda» (GuitAIr): si el limitador tuviera que reducir más de 3 dB, entra antes una compresión de bus suave (2:1) y el
 // limitador puede llegar a 5 dB; más allá se presenta el compromiso en vez de aplastar. «denso» (GuitAIr) sólo si el
 // usuario lo elige: hasta 8 dB de limitación para acercarse a −14 LUFS con mezclas muy dinámicas.
-export const ESTILOS = { conservar: { nombre: 'Conservar dinámica (BENZAI · ≤ 3 dB)', limMax: 3, glue: false }, banda: { nombre: 'Banda / guitarras (bus 2:1 + limitador ≤ 5 dB)', limMax: 5, glue: true }, denso: { nombre: 'Denso para streaming (bus 2:1 + limitador ≤ 8 dB)', limMax: 8, glue: true } };
+export const ESTILOS = {
+  conservar: { nombre: 'Conservar dinámica (BENZAI · ≤ 3 dB)', limMax: 3, glue: false },
+  // «Banda»: el bus 2:1 queda como opción apagada. Medido con la cadena real (AlbumDB Extraordinary, −13,6 LUFS): con el bus
+  // a P90 − 2 dB el LRA bajaba de 7,9 a 5,8 LU sin mejorar el PLR (12,6 frente a 12,8 dB); a P90 − 4 dB, a 5,4. En Heart el
+  // máster CD quedó en LRA 4,3 con el bus (referencia profesional 6,2). «Denso» lo mantiene encendido.
+  banda: { nombre: 'Banda / guitarras (limitador · PLR baja ≤ 8 dB, nunca < 8 dB; bus 2:1 opcional)', limMax: 8, glue: true, glueOpcional: true, plrMin: 8, lraCaida: 3 },
+  denso: { nombre: 'Denso para streaming (bus 2:1 + limitador · PLR baja ≤ 11 dB, nunca < 6 dB)', limMax: 11, glue: true, plrMin: 6, lraCaida: 5 },
+};
 
 /** Plan del máster a un destino a partir de la medición del premáster (limitador apagado). */
 export function planMaster(pre, destino, estilo = 'banda', opciones = {}) {
@@ -425,17 +499,23 @@ export function planMaster(pre, destino, estilo = 'banda', opciones = {}) {
   const e = ESTILOS[estilo] ?? ESTILOS.banda, techoInterno = destino.techoDbtp - .1, pasos = [];
   const compromiso = Math.max(0, ev.necesaria - (ev.margen - .1));
   let glue = null, glueGr = 0;
-  if (compromiso > 3 && e.glue && Number.isFinite(pre.p90)) { glue = { on: true, thr: r1(pre.p90 - 4), ratio: 2, att: 30, rel: 200, knee: 6, rms: true, auto: true, makeup: 0, scHpf: 100 }; glueGr = 2; pasos.push('compresión de bus 2:1 (ataque 30 ms, liberación automática, detector RMS con paso alto lateral a 100 Hz), unos 2 dB en los pasajes fuertes'); }
-  let ganancia = ev.necesaria + glueGr, reduccion = Math.max(0, pre.truePeak + ganancia - glueGr - techoInterno), alcanzable = destino.lufs, recorte = 0;
-  if (reduccion > e.limMax) { recorte = reduccion - e.limMax; ganancia -= recorte; alcanzable = r1(destino.lufs - recorte); reduccion = e.limMax; }
+  if (compromiso > 3 && e.glue && Number.isFinite(pre.p90)) { glue = { on: true, thr: r1(pre.p90 - 4), ratio: 2, att: 30, rel: 200, knee: 6, rms: true, auto: true, makeup: 0, scHpf: 100 }; glueGr = e.glueOpcional ? 0 : 2; pasos.push(e.glueOpcional ? 'compresión de bus 2:1 opcional, apagada por defecto (a igual sonoridad quitaba unos 2 LU de LRA sin mejorar el PLR)' : 'compresión de bus 2:1 (ataque 30 ms, liberación automática, detector RMS con paso alto lateral a 100 Hz), unos 2 dB en los pasajes fuertes'); }
+  // limMax es la caída máxima del PLR (pico verdadero − sonoridad) entre premáster y máster; con el pico en el techo,
+  // cada LU de más es 1 dB menos de PLR. «Banda» y «Denso» tienen además un PLR mínimo (GuitAIr, evaluación AlbumDB).
+  const plrTope = Number.isFinite(e.plrMin) ? Math.max(0, e.plrMin - (destino.techoDbtp - destino.lufs)) : 0;
+  // La reducción que cuenta para el presupuesto es la de los picos habituales (P99 por bloque de 100 ms), no la del golpe más
+  // fuerte; la reducción en el pico máximo se informa aparte.
+  const picoRef = Number.isFinite(pre.picoP99) ? Math.min(pre.truePeak, pre.picoP99) : pre.truePeak;
+  let ganancia = ev.necesaria + glueGr, reduccion = Math.max(0, pre.truePeak + ganancia - glueGr - techoInterno), habitual = Math.max(0, picoRef + ganancia - glueGr - techoInterno), alcanzable = destino.lufs, recorte = 0;
+  if (habitual > e.limMax || plrTope > 0) { recorte = Math.max(0, habitual - e.limMax, plrTope); ganancia -= recorte; alcanzable = r1(destino.lufs - recorte); reduccion = Math.max(0, reduccion - recorte); habitual = Math.max(0, habitual - recorte); }
   pasos.unshift(`ganancia de ${ganancia >= 0 ? '+' : ''}${fx(ganancia)} dB en el master`);
-  pasos.push(`limitador de pico verdadero con techo ${fx(destino.techoDbtp)} dBTP${reduccion > 0 ? `, hasta ${fx(reduccion)} dB de reducción en los picos` : ''}`);
+  pasos.push(`limitador de pico verdadero con techo ${fx(destino.techoDbtp)} dBTP${reduccion > 0 ? `, hasta ${fx(reduccion)} dB de reducción en el pico máximo${habitual < reduccion - .5 ? ` y ${fx(habitual)} dB en los picos habituales (P99)` : ''}` : ''}`);
   let tono = null;
   if (opciones.tono) { tono = { mid: -0.8, midf: 520, midq: .8, high: 1.1, highf: 4700 }; pasos.push('tono suave de AInstein: −0,8 dB en 520 Hz y +1,1 dB desde 4,7 kHz (BENZAI set-master-entrega.py)'); }
   const texto = ev.estado === 'comprobar_entrega' ? `La ganancia lineal alcanza ${fx(destino.lufs)} LUFS sin pasar ${fx(destino.techoDbtp)} dBTP.` :
     recorte > .05 ? `Para ${fx(destino.lufs)} LUFS harían falta ${fx(compromiso)} dB de reducción de picos. Con «${e.nombre}» propongo quedarse en ${fx(alcanzable)} LUFS y presentarte el compromiso (BENZAI: no aplastar sin aprobación).` :
       `Para ${fx(destino.lufs)} LUFS hacen falta ${fx(compromiso)} dB de control de picos.`;
-  return { estado: ev.estado, ganancia: r1(ganancia), glue, limitador: { on: true, techo: destino.techoDbtp }, reduccionPrevista: r1(reduccion), alcanzable, compromiso: r1(compromiso), tono, pasos, texto, ev };
+  return { estado: ev.estado, ganancia: r1(ganancia), glue, glueGr, glueOpcional: !!(glue && e.glueOpcional), limitador: { on: true, techo: destino.techoDbtp }, reduccionPrevista: r1(reduccion), reduccionHabitual: r1(habitual), alcanzable, compromiso: r1(compromiso), tono, pasos, texto, ev };
 }
 /** Comparación espectral con una referencia (dB por banda, positivo = la mezcla tiene más). */
 export function compararEspectro(mezcla, ref) { return mezcla.map((v, i) => r1(v - ref[i])); }
@@ -446,4 +526,41 @@ export function eqHaciaReferencia(dif) {
   if (Math.abs(mg) >= 2.5) { eq.mid = r1(clamp(-mg / 2, -1.5, 1.5)); eq.midf = 300; eq.midq = .8; notas.push(`medios graves ${mg > 0 ? '+' : ''}${fx(mg)} dB`); }
   const alto = (pr + br) / 2; if (Math.abs(alto) >= 2) { eq.high = r1(clamp(-alto / 2, -1.5, 1.5)); eq.highf = 5000; notas.push(`presencia y brillo ${alto > 0 ? '+' : ''}${fx(alto)} dB`); }
   return { eq, notas };
+}
+
+/** Siguiente ganancia del master en la verificación por render (GuitAIr).
+ *  historial: renders medidos [{vol, integrado, truePeak, lra, bus}] (vol = ganancia del master en dB, bus = compresor de
+ *  bus encendido); pre: premáster medido (limitador y bus apagados, master a 0 dB).
+ *  Antes se sumaba lo que faltaba con pendiente 1 y se paraba cuando una ESTIMACIÓN de la reducción del limitador
+ *  (pico del premáster + ganancia − 2 dB supuestos del bus − pico medido) tocaba el tope. La estimación no contaba la
+ *  sonoridad que quita el propio limitador (≈ 0,1–0,2 LU por dB de reducción, medido) y el lazo se paraba antes: el
+ *  máster CD/club quedaba en −12,2 LUFS, 0,9 LU por debajo de su propio compromiso.
+ *  Ahora el freno se MIDE en cada render: (1) caída del PLR frente al premáster ≤ limMax del estilo; (2) PLR ≥ plrMin;
+ *  (3) LRA ≥ LRA del premáster − lraCaida. Si (3) falla con el bus encendido, se propone apagar el bus (en AlbumDB el
+ *  bus a P90 − 4 dB quitó 2–3,5 LU de LRA sin bajar el PLR a igual sonoridad). La pendiente (LU por dB) es la medida. */
+export function siguienteGananciaMaster(historial, objetivo, pre, estilo) {
+  const e = ESTILOS[estilo] ?? ESTILOS.banda, u = historial.at(-1); if (!u) return { parar: true, motivo: 'sin_render' };
+  // La caída se mide con el pico robusto (P99 por bloque) si está; el PLR mínimo, con el pico verdadero.
+  const robusto = Number.isFinite(u.p99) && Number.isFinite(pre.picoP99);
+  const falta = objetivo - u.integrado, plr = u.truePeak - u.integrado, caida = robusto ? (pre.picoP99 - pre.integrado) - (u.p99 - u.integrado) : (pre.truePeak - pre.integrado) - plr;
+  const plrMin = e.plrMin ?? -Infinity, lraMin = Number.isFinite(e.lraCaida) && Number.isFinite(pre.lra) ? pre.lra - e.lraCaida : -Infinity;
+  const base = { falta, plr, caida, presupuesto: e.limMax, lraMin };
+  if (Number.isFinite(u.lra) && u.lra < lraMin - .05) {
+    if (u.bus) return { parar: false, quitarBus: true, vol: u.vol, motivo: 'lra_bus', ...base };
+    if (falta < .2) { const paso = clamp(-(lraMin - u.lra), -3, -.2); return { parar: false, vol: Math.round((u.vol + paso) * 10) / 10, paso, motivo: 'lra', ...base }; }
+  }
+  if (Math.abs(falta) <= .2) return { parar: true, motivo: 'objetivo', ...base };
+  let pendiente = 1;
+  const previo = historial.length >= 2 && historial.at(-2).bus === u.bus ? historial.at(-2) : null;
+  if (previo) { const dv = u.vol - previo.vol; if (Math.abs(dv) >= .05) pendiente = clamp((u.integrado - previo.integrado) / dv, .3, 1.2); }
+  else if (pre.integrado + u.vol - u.integrado > .5 && !u.bus) pendiente = .85;  // ya limita: rinde menos de 1 LU por dB
+  let sube = falta;
+  if (falta > 0) {
+    // Con el pico en el techo, cada LU de más baja el PLR 1 dB: lo que queda de presupuesto es lo que se puede subir.
+    sube = Math.min(falta, e.limMax - caida, plr - plrMin);
+    if (sube < .1) return { parar: true, motivo: e.limMax - caida < plr - plrMin ? 'presupuesto' : 'plr_minimo', ...base };
+  }
+  const paso = clamp(sube / pendiente, -8, 4);
+  if (Math.abs(paso) < .05) return { parar: true, motivo: 'paso_minimo', ...base };
+  return { parar: false, vol: Math.round((u.vol + paso) * 10) / 10, paso, pendiente, ...base };
 }

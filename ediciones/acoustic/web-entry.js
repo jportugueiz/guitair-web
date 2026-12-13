@@ -9,6 +9,6 @@ window.fetch=(input,init)=>{const url=typeof input==='string'?input:input?.url||
   return realFetch(input,init);};
 window.guitairWeb=true;
 window.desktopBridge=new WebBridge(bootstrap,edition);
-await import('./desktop-main.js?v=controls-40a');
+await import('./desktop-main.js?v=ain-50');
 
 await import('./amp-editor.js?v=controls-47');

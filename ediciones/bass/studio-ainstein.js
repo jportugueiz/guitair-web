@@ -3,9 +3,9 @@
 // faders, panorama, tira BENZAI (EQ + compresor), envíos, automatización, limpieza de clips y cadena del master.
 // Seguridad (igual que BENZAI): AInstein PROPONE con su motivo medido → el usuario PRUEBA (escucha antes/después) y
 // APRUEBA o DESCARTA → AInstein VERIFICA midiendo el render del programa completo. Cada aprobación es un paso de Ctrl+Z.
-import * as C from './studio-ainstein-core.js?v=ainstein-1';
+import * as C from './studio-ainstein-core.js?v=ain-50';
 import { saveAudio } from './studio-store.js?v=studio-pro-7';
-import { eqDefaults, compDefaults, formatDb } from './studio-benzai.js?v=studio-pro-7';
+import { eqDefaults, compDefaults, formatDb } from './studio-benzai.js?v=ain-50';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = v => Number.isFinite(v) ? v.toFixed(1).replace('.', ',').replace('-', '−') : '—';
@@ -37,7 +37,7 @@ function pie(t) { const f = dlg.querySelector('.ai-foot'); f.textContent = t; S.
 // ---------- medición en un Worker (el render largo no congela la interfaz) ----------
 let worker = null, pedidos = new Map(), nPedido = 0;
 function medir(chs, hz) {
-  try { worker ??= new Worker(new URL('./studio-ainstein-worker.js?v=ainstein-1', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { const p = pedidos.get(data.id); pedidos.delete(data.id); data.error ? p?.[1](new Error(data.error)) : p?.[0](data.medida); }; }
+  try { worker ??= new Worker(new URL('./studio-ainstein-worker.js?v=ain-50', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { const p = pedidos.get(data.id); pedidos.delete(data.id); data.error ? p?.[1](new Error(data.error)) : p?.[0](data.medida); }; }
   catch { return Promise.resolve(C.medirPrograma(chs, hz)); }
   const id = ++nPedido, copia = chs.map(c => Float32Array.from(c));
   return new Promise((ok, mal) => { pedidos.set(id, [ok, mal]); worker.postMessage({ id, chs: copia, hz }, copia.map(c => c.buffer)); });
@@ -100,20 +100,28 @@ function proponer() {
   // 1 niveles por función · BENZAI nivel_pista.py + objetivos de preparar_banda.py / heart-mezclar.py
   const niveles = [], pan = [];
   const grupos = {}; for (const p of activos) (grupos[p.papel] ??= []).push(p);
+  const objetivoDe = p => { const R = C.PAPELES[p.papel] ?? C.PAPELES.otro, enPar = (grupos[p.papel]?.length ?? 0) >= 2 && R.par; return enPar || !R.objetivoSola ? R.objetivo : R.objetivoSola; };
+  const medidas = new Map(activos.filter(p => !(p.papel === 'di' && amps.length)).map(p => [p, C.balanceDePartida(p.balance.obj, objetivoDe(p), Math.round(A.hz / 4))]));
+  const desplazamiento = C.desplazamientoComun([...medidas].map(([p, b]) => ({ objetivo: objetivoDe(p), ...b })));
   for (const p of activos) {
     if (p.papel === 'di' && amps.length) continue;
-    const R = C.PAPELES[p.papel] ?? C.PAPELES.otro, enPar = (grupos[p.papel]?.length ?? 0) >= 2 && R.par, objetivo = enPar || !R.objetivoSola ? R.objetivo : R.objetivoSola;
-    const b = C.balanceDePartida(p.balance.obj, objetivo, Math.round(A.hz / 4));
-    p.fader = b.db; niveles.push({ id: p.id, k: 'vol', v: b.db, txt: `${p.nombre} · ${R.nombre}: ${formatDb(b.db)} dB (objetivo ${f1(objetivo)} dBFS RMS, ${b.criterio}${Number.isFinite(b.p70) ? `, medido ${f1(b.p70)}` : ''}) · ${R.origen}` });
+    const R = C.PAPELES[p.papel] ?? C.PAPELES.otro, enPar = (grupos[p.papel]?.length ?? 0) >= 2 && R.par, objetivo = objetivoDe(p);
+    const b = C.aplicarDesplazamiento(medidas.get(p), objetivo, desplazamiento);
+    p.fader = b.db; niveles.push({ id: p.id, k: 'vol', v: b.db, txt: `${p.nombre} · ${R.nombre}: ${formatDb(b.db)} dB (objetivo ${f1(objetivo)} dBFS RMS, ${b.criterio}${Number.isFinite(b.p70) ? `, medido ${f1(b.p70)}` : ''}${desplazamiento > 0 && Number.isFinite(b.p70) ? `; todo ${f1(-desplazamiento)} dB para que ninguna pase de +3 sin romper el balance` : ''}) · ${R.origen}${desplazamiento > 0 && Number.isFinite(b.p70) ? ' + GuitAIr' : ''}` });
     // panorama: pares L/R de BENZAI (±0,8 eléctricas, ±0,75 acústicas); pista sola de guitarra a −0,25 y solista a +0,25 (GuitAIr)
-    let pv = R.pan;
-    if (enPar) { const lista = grupos[p.papel], i = lista.indexOf(p), lado = p.lado || (i % 2 ? 1 : -1); pv = lado * R.par; }
-    else if (C.esGuitarra(p.papel) && hayVoz && p.papel !== 'solista') pv = -.25;
-    else if (p.papel === 'solista') pv = .25;
-    pan.push({ id: p.id, k: 'pan', v: pv, txt: `${p.nombre}: ${Math.abs(pv) < .01 ? 'centro' : (pv < 0 ? 'L' : 'R') + Math.round(Math.abs(pv) * 100)}${enPar ? ' (par L/R · BENZAI)' : ''}` });
+    const pr_ = C.panoramaDe(p.papel, p, grupos[p.papel], hayVoz), pv = pr_.pan;
+    pan.push({ id: p.id, k: 'pan', v: pv, txt: `${p.nombre}: ${Math.abs(pv) < .01 ? 'centro' : (pv < 0 ? 'L' : 'R') + Math.round(Math.abs(pv) * 100)}${pr_.par ? ' (par L/R · BENZAI)' : pr_.motivo ? ` (${pr_.motivo})` : ''}` });
+  }
+  // Voz sobre el arreglo (GuitAIr): con muchas fuentes sostenidas (cuerdas, acústicas, bajo) el objetivo fijo de la voz
+  // (−23 dBFS RMS) la deja enterrada: en Heart (AlbumDB) la voz quedó 5–6,5 dB por debajo del máster profesional.
+  const vozArreglo = C.vozSobreArreglo(activos.filter(p => Number.isFinite(p.fader) && p.fader > -100).map(p => ({ id: p.id, voz: C.esVoz(p.papel), rms: p.balance.obj.rms, fader: p.fader })));
+  if (vozArreglo.subir > 0) {
+    for (const it of niveles) { const p = activos.find(q => q.id === it.id); if (p && C.esVoz(p.papel) && it.v > -100) { it.v = Math.round((it.v + vozArreglo.subir) * 10) / 10; p.fader = it.v; it.txt += ` · +${f1(vozArreglo.subir)} dB: en los pasajes con voz quedaba ${f1(-vozArreglo.ratio)} dB por debajo de la suma del arreglo (GuitAIr)`; } }
+    const exceso = Math.max(...niveles.filter(i => i.v > -100).map(i => i.v)) - 3;
+    if (exceso > 0) for (const it of niveles) if (it.v > -100) { it.v = Math.round((it.v - exceso) * 10) / 10; const p = activos.find(q => q.id === it.id); if (p) p.fader = it.v; }
   }
   props.push({ id: 'niveles', titulo: 'Niveles por función', desc: 'Faders de partida medidos sobre los pasajes tocados (percentil 70 del RMS cada 250 ms, ±15/+3 dB). Igual que BENZAI en Extraordinary y Heart.', items: [...diItems, ...niveles], tras: 'premaster' });
-  props.push({ id: 'pan', titulo: 'Panorama', desc: 'Voz, bajo, bombo y caja al centro; pares de guitarras abiertos.', items: pan });
+  props.push({ id: 'pan', titulo: 'Panorama', desc: 'Voz, bajo, bombo y caja al centro; pares de guitarras abiertos; cuerdas en la disposición de BENZAI (violines a la izquierda, viola y cello a la derecha).', items: pan });
   // 2 EQ y compresión por función (GuitAIr; BENZAI no ecualiza ni comprime pistas)
   const eqs = [], comps = [];
   for (const p of activos) {
@@ -247,7 +255,9 @@ async function prepararMaster(destKey = st.master?.dest ?? 'streaming', estilo =
     const items = [];
     if (plan.ganancia !== undefined) {
       items.push({ k: 'm.vol', v: plan.ganancia, on: true, txt: `Ganancia del master ${sg(plan.ganancia)} dB` });
-      items.push({ k: 'm.comp', v: plan.glue ? plan.glue : { on: false }, on: true, txt: plan.glue ? `Compresor de bus 2:1, umbral ${f1(plan.glue.thr)} dB (P90 de 400 ms − 4 dB), ataque 30 ms, liberación automática, paso alto lateral 100 Hz` : 'Compresor de bus apagado (no hace falta)' });
+      const txtBus = g => `Compresor de bus 2:1, umbral ${f1(g.thr)} dB (P90 de 400 ms − 4 dB), ataque 30 ms, liberación automática, paso alto lateral 100 Hz`;
+      if (plan.glueOpcional) items.push({ k: 'm.comp', v: { on: false }, on: true, txt: 'Compresor de bus apagado: a igual sonoridad quitaba unos 2 LU de LRA sin mejorar el PLR (medido con la cadena real)' }, { k: 'm.comp', v: plan.glue, on: false, txt: `Opcional · ${txtBus(plan.glue)}. Si lo marcas, la verificación reajusta la ganancia y lo retira si el LRA cae más de lo que permite el estilo` });
+      else items.push({ k: 'm.comp', v: plan.glue ? plan.glue : { on: false }, on: true, txt: plan.glue ? txtBus(plan.glue) : 'Compresor de bus apagado (no hace falta)' });
       items.push({ k: 'm.lim', v: d.techoDbtp, on: true, txt: `Limitador de pico verdadero BENZAI, techo ${f1(d.techoDbtp)} dBTP` });
       if (plan.tono) items.push({ k: 'm.eq', v: plan.tono, on: true, txt: 'Tono AInstein: −0,8 dB en 520 Hz (Q 0,8) y +1,1 dB en estante desde 4,7 kHz' });
     }
@@ -263,30 +273,50 @@ function aplicarMaster(it) {
   else if (it.k === 'm.lim') { P.limiter = true; P.ceiling = it.v; }
   else if (it.k === 'm.eq') P.masterEq = eqDefaults({ ...P.masterEq, on: true, ...it.v });
 }
-// Render del programa completo con la cadena real del master; hasta dos ajustes de ganancia (como BENZAI compararDinamica).
+// Render del programa completo con la cadena real del master; hasta cuatro ajustes de ganancia (como BENZAI compararDinamica).
 async function verificarMaster() {
+  const trial = st.prueba;
+  if (st.ocupado || !trial || trial.pr !== st.master?.prop || trial.vista !== 'despues') return;
+  const current = () => st.prueba === trial && trial.pr === st.master?.prop && trial.vista === 'despues';
   const M = st.master; if (!M) return; const d = C.DESTINOS[M.dest], e = C.ESTILOS[M.estilo];
   st.ocupado = true; pintar();
   try {
-    let post, vueltas = 0;
-    for (; vueltas < 3; vueltas++) {
+    M.verif = null; M.post = null;
+    let post, vueltas = 0, paso = null; const hist = [];
+    for (; vueltas < 5; vueltas++) {
       pie(`Renderizando el máster completo (${vueltas + 1})…`); await pausa();
-      const out = await S.render0(null, 0, fin()); post = await medirBuf(out); M.buf = out;
-      // Objetivo de la vuelta: el destino o, si se presentó un compromiso, la sonoridad alcanzable del plan.
-      const falta = (M.plan.alcanzable ?? d.lufs) - post.integrado, gr = estimarGr(M.pre, post, M.plan);
-      if (Math.abs(falta) <= .3 || (falta > 0 && gr >= e.limMax - .2) || vueltas === 2) break;
-      const paso = falta > 0 ? Math.min(falta, Math.max(0, e.limMax - gr)) : falta; if (Math.abs(paso) < .1) break;
-      S.P.masterVol = Math.round((S.P.masterVol + paso) * 10) / 10; S.setMaster();
+      if (!current()) return;
+      const out = await S.render0(null, 0, fin());
+      if (!current()) return;
+      post = await medirBuf(out);
+      if (!current()) return;
+      M.buf = out;
+      hist.push({ vol: S.P.masterVol, integrado: post.integrado, truePeak: post.truePeak, lra: post.lra, p99: post.picoP99, bus: !!S.P.masterComp?.on });
+      // Objetivo: el destino o, si se presentó un compromiso, la sonoridad alcanzable del plan. El freno se mide en el
+      // render (caída del PLR, PLR mínimo y LRA frente al premáster), no se estima.
+      paso = C.siguienteGananciaMaster(hist, M.plan.alcanzable ?? d.lufs, M.pre, M.estilo);
+      if (paso.parar || vueltas === 4) break;
+      if (paso.quitarBus) {
+        // El bus aplastaba la macrodinámica: se apaga, se devuelve la sonoridad que quitaba y se anota en la propuesta.
+        const quita = Math.max(0, M.pre.integrado + S.P.masterVol - post.integrado - .3);
+        S.P.masterComp = compDefaults({ ...S.P.masterComp, on: false }); S.P.masterVol = Math.round((S.P.masterVol - quita) * 10) / 10;
+        const ic = M.prop.items.find(i => i.k === 'm.comp'); if (ic) { ic.v = { on: false }; ic.txt = `Compresor de bus apagado: con él el LRA bajaba de ${f1(M.pre.lra)} a ${f1(post.lra)} LU (más de lo que permite el estilo)`; }
+      } else S.P.masterVol = paso.vol;
+      S.setMaster();
     }
     M.post = post; const okL = Math.abs(post.integrado - d.lufs) <= .5, okA = Math.abs(post.integrado - (M.plan.alcanzable ?? d.lufs)) <= .5, okT = post.truePeak <= d.techoDbtp + .05, okM = post.mono.estado !== 'revisar';
-    M.verif = { okL, okA, okT, okM, vueltas, texto: `${okL ? 'Sonoridad en objetivo' : okA ? 'Sonoridad en el compromiso propuesto' : 'Sonoridad fuera de objetivo'} (${f1(post.integrado)} LUFS para ${f1(d.lufs)}) · pico verdadero ${f1(post.truePeak)} dBTP ${okT ? '≤' : '>'} ${f1(d.techoDbtp)} · LRA ${f1(post.lra)} LU · mono ${okM ? 'sin indicio' : 'revisar en ' + f1(post.mono.inicio) + ' s'}` + (!okL && post.integrado < d.lufs ? `. El estilo «${e.nombre}» no permite más reducción sin aplastar: puedes aceptar ${f1(post.integrado)} LUFS o elegir otro estilo.` : '') };
+    M.verif = { okL, okA, okT, okM, vueltas, texto: `${okL ? 'Sonoridad en objetivo' : okA ? 'Sonoridad en el compromiso propuesto' : 'Sonoridad fuera de objetivo'} (${f1(post.integrado)} LUFS para ${f1(d.lufs)}) · pico verdadero ${f1(post.truePeak)} dBTP ${okT ? '≤' : '>'} ${f1(d.techoDbtp)} · LRA ${f1(post.lra)} LU · mono ${okM ? 'sin indicio' : 'revisar en ' + f1(post.mono.inicio) + ' s'}` + ` · PLR ${f1(post.truePeak - post.integrado)} dB (premáster ${f1(M.pre.truePeak - M.pre.integrado)}; el estilo permite bajar hasta ${f1(paso.presupuesto)} dB)` + (!okL && post.integrado < d.lufs ? (paso.parar ? `. El estilo «${e.nombre}» no permite más reducción sin aplastar: puedes aceptar ${f1(post.integrado)} LUFS o elegir otro estilo.` : `. Se agotaron los ${vueltas + 1} renders de verificación sin tocar ningún freno: pulsa «Verificar render» otra vez para seguir ajustando.`) : ''), historial: hist, freno: paso.motivo };
     const it = M.prop.items.find(i => i.k === 'm.vol'); if (it) it.v = S.P.masterVol;
     if (st.prueba?.pr === M.prop) st.prueba.despues = S.snapshot();
     pie(M.verif.texto);
+  } catch (error) {
+    if (current()) {
+      descartar(true);
+      M.post = M.verif = M.buf = null;
+      pie('No se pudo verificar el máster. Se restauró la mezcla anterior. ' + error.message);
+    }
   } finally { st.ocupado = false; pintar(); }
 }
-// Reducción del limitador en los picos: lo que el pico habría subido con la ganancia, menos lo que ya baja el bus (≈ 2 dB).
-const estimarGr = (pre, post, plan) => Math.max(0, (pre.truePeak + S.P.masterVol - (plan?.glue ? 2 : 0)) - post.truePeak);
 
 // ---------- escucha A/B a igual sonoridad (BENZAI: nivel común = mín(−18, ambos)) ----------
 async function prepararEscucha() {
@@ -351,9 +381,17 @@ function tarjeta(pr) {
   return `<div class="ai-card ${pr.aprobada ? 'done' : ''} ${enPrueba ? 'trial' : ''}" data-p="${pr.id}"><header><b>${esc(pr.titulo)}</b>${pr.aprobada ? '<small>aprobada</small>' : ''}</header><p>${esc(pr.desc)}</p>
     <ul>${pr.items.map((it, i) => `<li class="${it.info ? 'info' : ''}">${it.k ? `<input type="checkbox" data-i="${i}" ${it.on ? 'checked' : ''}>` : '·'} <span>${esc(it.txt)}${it.resultado ? ' · ' + esc(it.resultado) : ''}</span>${it.k === 'zumbido' ? `<span class="ai-esc"><button data-z="${i}" data-w="o">Original</button><button data-z="${i}" data-w="l">Limpia</button><button data-z="${i}" data-w="r">Ruido retirado</button></span>` : ''}</li>`).join('') || '<li class="info">Nada que proponer.</li>'}</ul>
     ${pr.verificacion ? `<p class="ai-ver ${pr.verificacion.ok ? 'ok' : 'warn'}">${esc(pr.verificacion.texto)}</p>` : ''}
-    ${sinCambios ? '' : `<div class="ai-btns">${enPrueba ? '' : `<button data-probar="${pr.id}" ${st.ocupado ? 'disabled' : ''}>Probar</button>`}${pr.id === 'master' && enPrueba ? '<button data-a="mver">Verificar render</button>' : ''}</div>`}</div>`;
+    ${sinCambios || (pr.aprobada && pr.id !== 'master') ? '' : `<div class="ai-btns">${enPrueba ? '' : `<button data-probar="${pr.id}" ${st.ocupado ? 'disabled' : ''}>Probar</button>`}${pr.id === 'master' && enPrueba ? '<button data-a="mver">Verificar render</button>' : ''}</div>`}</div>`;
 }
 function cablear() {
+  const p = st.prueba;
+  if (p?.pr.id === 'master') {
+    const disable = key => { const b = body.querySelector('[data-a="' + key + '"]'); if (b) b.disabled = true; };
+    if (st.ocupado) disable('alt');
+    if (st.ocupado || !st.master?.verif) disable('ok');
+    if (st.ocupado || p.vista !== 'despues') disable('mver');
+    disable('mprep');
+  }
   const on = (sel, f) => body.querySelectorAll(sel).forEach(e => e.onclick = ev => f(e, ev));
   on('[data-a="an"]', () => analizar()); on('[data-a="alt"]', () => alternar()); on('[data-a="no"]', () => descartar());
   on('[data-a="ok"]', () => st.prueba?.pr.id === 'master' ? aprobarMaster() : aprobar());
@@ -371,7 +409,7 @@ function probarMaster() {
   st.prueba = { pr: M.prop, antes, despues: S.snapshot(), vista: 'despues' }; M.post = null; M.verif = null;
   pie('Máster en prueba en la cadena del master. Midiendo el programa completo…'); pintar(); verificarMaster();
 }
-async function aprobarMaster() { const p = st.prueba; if (!p) return; if (p.vista !== 'despues') S.restore(S.clone(p.despues)); S.pushUndo(p.antes); st.prueba = null; p.pr.aprobada = Date.now(); pararPlayer(true); if (!st.master.post) await verificarMaster(); pie('Máster aprobado y verificado. Exporta con «Sonoridad final: Sin normalizar» para conservarlo tal cual.'); pintar(); }
+function aprobarMaster() { const p = st.prueba; if (!p || st.ocupado || !st.master?.verif || p.pr !== st.master.prop) return; if (p.vista !== 'despues') S.restore(S.clone(p.despues)); S.pushUndo(p.antes); st.prueba = null; p.pr.aprobada = Date.now(); pararPlayer(true); pie('Máster aprobado y verificado. Exporta con «Sonoridad final: Sin normalizar» para conservarlo tal cual.'); pintar(); }
 function escucharZumbido(pid, i, w) {
   const it = st.props.find(p => p.id === pid)?.items[i]; if (!it) return; const ctx = S.ac, b = it.z.buf;
   pararPlayer(true); if (S.UI.playing) S.stopPlay();

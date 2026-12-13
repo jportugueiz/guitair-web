@@ -5,7 +5,7 @@ let modP = null;
 export function benzaiModule() { return modP ??= fetch(here('./benzai-dsp.wasm?v=studio-pro-7')).then(r => { if (!r.ok) throw new Error('Falta benzai-dsp.wasm'); return r.arrayBuffer(); }).then(b => WebAssembly.compile(b)); }
 const loaded = new WeakMap();
 export async function loadBenzai(ctx) {
-  if (!loaded.has(ctx)) loaded.set(ctx, Promise.all([benzaiModule(), ctx.audioWorklet.addModule(here('./studio-dsp.js?v=studio-pro-7'))]).then(([m]) => (ctx.__bz = m)));
+  if (!loaded.has(ctx)) loaded.set(ctx, Promise.all([benzaiModule(), ctx.audioWorklet.addModule(here('./studio-dsp.js?v=ain-50'))]).then(([m]) => (ctx.__bz = m)));
   return loaded.get(ctx);
 }
 export const benzaiReady = ctx => !!ctx.__bz;
@@ -32,8 +32,8 @@ export function createStrip(ctx, eq, comp, trim = 0, ext = false) {
   n.setStrip(eq, comp, trim, ext, 0); n.kill = () => { try { n.disconnect(); } catch { } n.port.postMessage({ kill: 1 }); };
   return n;
 }
-export function createLimiter(ctx) {
-  const n = new AudioWorkletNode(ctx, 'benzai-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { module: ctx.__bz } });
+export function createLimiter(ctx, on = true, ceil = -1) {
+  const n = new AudioWorkletNode(ctx, 'benzai-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { module: ctx.__bz, on, ceil } });
   n.gr = 0; n.latency = Math.round(ctx.sampleRate * .0015) + 31; n.port.onmessage = e => { if ('gr' in e.data) n.gr = e.data.gr; if ('latency' in e.data) n.latency = e.data.latency; };
   n.set = (on, ceil) => n.port.postMessage({ on, ceil }); n.kill = () => { try { n.disconnect(); } catch { } n.port.postMessage({ kill: 1 }); }; return n;
 }

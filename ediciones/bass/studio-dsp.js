@@ -38,7 +38,11 @@ class BzStrip extends BzBase {
   }
 }
 class BzLimiter extends BzBase {
-  constructor(o) { super(o); this.lat = this.e.bz_lim_init(sampleRate); this.views(); this.on = 1; this.ceil = -1; this.gr = 1; this.n = 0; this.port.postMessage({ latency: this.lat }); }
+  constructor(o) {
+    super(o); this.lat = this.e.bz_lim_init(sampleRate); this.views();
+    // Encendido y techo iniciales por processorOptions: en un render sin conexión el primer bloque puede procesarse antes de
+    // que llegue el mensaje del puerto, y el máster salía con el techo por defecto (−1 dBTP) aunque el destino pidiera −0,3.
+    const po = o.processorOptions || {}; this.on = po.on === false ? 0 : 1; this.ceil = Number.isFinite(po.ceil) ? po.ceil : -1; this.gr = 1; this.n = 0; this.port.postMessage({ latency: this.lat }); }
   msg(d) { if ('on' in d) this.on = d.on ? 1 : 0; if ('ceil' in d) this.ceil = d.ceil; }
   process(inputs, outputs) {
     if (this.dead) return false;

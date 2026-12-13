@@ -9,13 +9,13 @@ import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio,
 import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=controls-40';
 import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-7';
 import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-7';
-import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=studio-pro-7';
-import * as A from './studio-auto.js?v=studio-pro-7';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=ain-50';
+import * as A from './studio-auto.js?v=ain-50';
 import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-7';
 import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-7';
 import { createAnalysis } from './studio-analysis.js?v=studio-pro-7';
 import { initPractice } from './studio-practice.js?v=studio-pro-7';
-import { initAInstein } from './studio-ainstein.js?v=ainstein-1';
+import { initAInstein } from './studio-ainstein.js?v=ain-50';
 installSkin();
 
 const $ = id => document.getElementById(id);
@@ -112,7 +112,7 @@ function setTrack(n, t, ctx, solo = soloSet()) {
 }
 function buildGraph(ctx, dest, live) {
   const G = { ctx, live }; G.bus = ctx.createGain(); G.mstripIn = ctx.createGain(); G.master = ctx.createGain(); G.out = ctx.createGain();
-  G.mstrip = createStrip(ctx, P.masterEq, P.masterComp); G.lim = createLimiter(ctx);
+  G.mstrip = createStrip(ctx, P.masterEq, P.masterComp); G.lim = createLimiter(ctx, P.limiter !== false, P.ceiling ?? -1);
   G.mfx = buildInserts(ctx, P.masterFx, G.bus, G.mstripIn, fxError); G.mstripIn.connect(G.mstrip, 0, 0);
   G.mstrip.connect(G.master).connect(G.lim).connect(G.out);
   if (live) {
