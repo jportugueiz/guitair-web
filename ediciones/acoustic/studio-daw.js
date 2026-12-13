@@ -10,7 +10,7 @@ import { listTakes, loadAudio, saveAudio, saveProject, loadProject, deleteAudio,
 import { CATALOG, newInsert, defaults as fxDefaults, buildInserts, communityLibrary, currentPedalboard, ampChoices } from './studio-plugins.js?v=controls-40';
 import { desktopToken, vst3List, vst3Editor, vst3Render } from './studio-vst3.js?v=studio-pro-7';
 import { knobLayers, installSkin } from './studio-skin.js?v=studio-pro-7';
-import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, eqResponseDb, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=ain-50';
+import { loadBenzai, createStrip, createLimiter, createFx, eqDefaults, compDefaults, dbToPos, posToDb, formatDb, dbGain, OFF_DB } from './studio-benzai.js?v=ain-50';
 import * as A from './studio-auto.js?v=ain-50';
 import { wavOf, flacOf, mp3Of } from './studio-codecs.js?v=studio-pro-7';
 import { drawWave, forget as forgetPeaks } from './studio-peaks.js?v=studio-pro-7';
@@ -102,8 +102,10 @@ function audible(t, solo = soloSet()) { const v = vcaOf(t); return !t.mute && !(
 // Valor efectivo de un destino: el del carril de automatización (modo distinto de Off) en la posición dada o el del modelo.
 function eff(t, key, base, at = UI.pos) { const lane = t.auto?.[key]; if (t.autoMode === 'off' || !A.has(lane) || UI.writing.has(t.id + key)) return base; const d = defOf(t, key); return d ? A.valueAt(d, lane, at) : base; }
 function defOf(t, key) { return A.targets(t, CATALOG, busesFor(t)).find(d => d.key === key); }
-function setTrack(n, t, ctx, solo = soloSet()) {
-  const k = ctx.currentTime, s = (p, v) => { if (!p.__auto) p.setTargetAtTime(v, k, .008); };
+// New GainNodes start at unity. Apply the session before the first sample
+// so even a disabled send cannot leak into reverb or delay during the ramp.
+function setTrack(n, t, ctx, solo = soloSet(), initial = false) {
+  const k = ctx.currentTime, s = (p, v) => { if (!p.__auto) { if (initial) p.value = v; else p.setTargetAtTime(v, k, .008); } };
   n.strip.setStrip({ ...t.eq, low: eff(t, 'eq.low', t.eq.low), mid: eff(t, 'eq.mid', t.eq.mid), hmid: eff(t, 'eq.hmid', t.eq.hmid), high: eff(t, 'eq.high', t.eq.high) }, { ...t.comp, thr: eff(t, 'comp.thr', t.comp.thr) }, 0, !!t.comp.sc);
   s(n.muteG.gain, audible(t, solo) ? 1 : 0); s(n.amute.gain, eff(t, 'mute', 0) >= .5 ? 0 : 1);
   s(n.pan.pan, eff(t, 'pan', t.pan)); s(n.fader.gain, dbGain(eff(t, 'vol', t.vol)));
@@ -134,11 +136,11 @@ function buildGraph(ctx, dest, live) {
     const key = t.comp.sc && G.tracks.get(t.comp.sc); if (key && key !== n) key.strip.connect(n.strip, 0, 1);
   }
   G.ready = Promise.all([G.mfx.ready, ...[...G.tracks.values()].map(n => n.fx.ready)]);
-  const solo = soloSet(); for (const n of G.tracks.values()) setTrack(n, n.t, ctx, solo);
-  setMaster(G, ctx); return G;
+  const solo = soloSet(); for (const n of G.tracks.values()) setTrack(n, n.t, ctx, solo, true);
+  setMaster(G, ctx, true); return G;
 }
-function setMaster(G, ctx) {
-  const k = ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, k, .008);
+function setMaster(G, ctx, initial = false) {
+  const k = ctx.currentTime, s = (p, v) => { if (initial) p.value = v; else p.setTargetAtTime(v, k, .008); };
   s(G.master.gain, dbGain(P.masterVol || 0)); G.lim.set(P.limiter !== false, P.ceiling ?? -1);
   G.mstrip.setStrip(P.masterEq, P.masterComp);
   s(G.revRet.gain, dbGain(P.revRet ?? 0)); s(G.dlyRet.gain, dbGain(P.dlyRet ?? 0));
@@ -893,7 +895,7 @@ function stripEditor(box, owner, eq, comp, color, onChange, t, an) {
       row('Agudos', eq.high, -15, 15, .5, ' dB', v => { eq.high = v; upd(); }, 'eq.high', t), row('Frec. agudos', eq.highf, 2000, 16000, 10, ' Hz', v => { eq.highf = v; upd(); }),
       chk('Paso bajo', eq.lpOn, v => { eq.lpOn = v; upd(); }), row('Frec. PB', eq.lp, 1000, 20000, 10, ' Hz', v => { eq.lp = v; upd(); }));
     const graph = createStudioEQ({
-      panel:d, eq, response:eqResponseDb, sampleRate:ac.sampleRate, analyser:an,
+      panel:d, eq, module:ac.__bz, sampleRate:ac.sampleRate, analyser:an,
       isPlaying:()=>UI.playing, commit
     });
     d.querySelector('header').after(graph.element);
