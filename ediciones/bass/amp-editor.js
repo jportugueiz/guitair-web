@@ -4,7 +4,7 @@ import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=contr
 import {mountToneFinder} from './tone-finder.js?v=tone-53';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
 import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=controls-40';
-import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
+import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
@@ -152,7 +152,7 @@ function schedulePreview(){
  if(bridge.makeAmpPreview){livePreview?.update(previewParams(store.params,edition));return;}
  if(playing){clearTimeout(replayTimer);replayTimer=setTimeout(protect(refreshRenderedTake),160);}
 }
-async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
+async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds,audition_level:previewParams(store.params,edition).amp_level_db});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
 async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value);
@@ -411,7 +411,7 @@ q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.dispatchEvent(new MouseEvent("click",{bubbles:true}));a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
 q('.ae-export').onclick=protect(async()=>{if(exporting||rec)return;exporting=true;q('.ae-export').disabled=true;
  try{await ensureAudio();const settings={...mic},title=currentName();status('Renderizando un minuto con el ajuste actual…');const buf=await getBuffer(60);
- download(await printMic(buf,settings),title+'-'+settings.model+'.wav');status('Toma de un minuto preparada.');}
+ download(await printMic(buf,settings,true),title+'-'+settings.model+'.wav');status('Toma de un minuto preparada.');}
  finally{exporting=false;q('.ae-export').disabled=false;}
 });
 q('.ae-rec').onclick=protect(async()=>{if(exporting)return;

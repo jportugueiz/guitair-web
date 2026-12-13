@@ -196,8 +196,17 @@ export function wavBlob(buffer){
  for(let i=0,o=44;i<frames;i++)for(const ch of data){v.setFloat32(o,ch[i],true);o+=4;}
  return new Blob([raw],{type:'audio/wav'});
 }
-export async function printMic(buffer,mic){
+export async function printMic(buffer,mic,protectExport=false){
  const ctx=new OfflineAudioContext(buffer.numberOfChannels,buffer.length,buffer.sampleRate);
  const source=ctx.createBufferSource();source.buffer=buffer;micChain(ctx,source,ctx.destination,mic);source.start();
- return wavBlob(await ctx.startRendering());
+ const result=await ctx.startRendering();
+ // One linked trim preserves dynamics and stereo balance after microphone EQ.
+ if(protectExport){
+  const channels=Array.from({length:result.numberOfChannels},(_,i)=>result.getChannelData(i));
+  let peak=0;
+  for(const data of channels)for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+  if(!Number.isFinite(peak))throw Error('La toma contiene muestras inválidas.');
+  if(peak>.93)for(const data of channels)for(let i=0;i<data.length;i++)data[i]*=.93/peak;
+ }
+ return wavBlob(result);
 }

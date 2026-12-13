@@ -163,6 +163,8 @@ export class WebBridge{
       const seconds=Number(args.seconds);
       if(seconds!==8&&seconds!==60)throw Error('La escucha admite 8 o 60 segundos.');
       const params={...window.guitairDesktop.store.params};
+      const level=args.audition_level;
+      if(Number.isFinite(level)&&level>=-24&&level<=6)params.amp_level_db=Math.min(params.amp_level_db,level);
       const render=this.renderQueue.then(()=>renderPreview(this,seconds,params));
       this.renderQueue=render.then(()=>{},()=>{});
       return temporaryUrl(await render);
