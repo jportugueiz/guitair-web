@@ -121,9 +121,9 @@
 #amp-editor .ae-sw-idle{opacity:.55}
 
 /* Formato del ampli: foto al doble de tamaño y, debajo, el panel de control a la mitad */
-#amp-editor .ae-full-cabinet{height:clamp(240px,62dvh,750px)}
+#amp-editor .ae-full-cabinet{height:clamp(168px,43.4dvh,525px)}
 @media(max-width:760px){#amp-editor .ae-full-cabinet{height:clamp(250px,48dvh,430px)}}
-#amp-editor .ae-panel{position:relative;flex:none;box-sizing:border-box;width:clamp(min(100%,380px),47%,680px);margin:clamp(10px,2vh,22px) auto 4px;padding:0;user-select:none;-webkit-user-select:none}
+#amp-editor .ae-panel{position:relative;flex:none;box-sizing:border-box;width:100%;max-width:100%;margin:clamp(10px,2vh,22px) auto 4px;padding:0;user-select:none;-webkit-user-select:none}
 #amp-editor .ae-panel[hidden]{display:none}
 #amp-editor .ae-panel>img{display:block;width:100%;height:100%;border-radius:4px;box-shadow:0 10px 24px #000a;pointer-events:none}
 #amp-editor .ae-pk{position:absolute;padding:0;border:0;border-radius:50%;background:transparent;cursor:ns-resize;touch-action:none}
@@ -136,3 +136,33 @@
 /* En los combos con tira de mandos (AC30, Bassman, Compact 60, AC-60) el panel nuevo sustituye a esa tira */
 #amp-editor .ae-with-deck .ae-stage{display:none}
 #amp-editor .ae-strip{position:sticky;top:0;align-self:start;max-height:calc(100dvh - 195px)}
+
+/* Panel con el mismo ancho que la foto; palancas, pulsadores, entradas, luces y VU del panel */
+#amp-editor .ae-panel-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:4px}
+#amp-editor .ae-pt,#amp-editor .ae-pp,#amp-editor .ae-pc{position:absolute;padding:0;border:0;background:transparent;cursor:pointer}
+#amp-editor .ae-pp,#amp-editor .ae-pc{border-radius:50%}
+#amp-editor .ae-pt-face{position:absolute;inset:0;background-repeat:no-repeat;transition:transform .12s}
+#amp-editor .ae-pt:hover,#amp-editor .ae-pt:focus-visible,#amp-editor .ae-pp:hover,#amp-editor .ae-pp:focus-visible,#amp-editor .ae-pc:hover,#amp-editor .ae-pc:focus-visible{outline:2px solid #b5f5ff;outline-offset:2px}
+#amp-editor .ae-pc-on{box-shadow:0 0 0 2px #e0b25a,0 0 10px #e0b25acc}
+#amp-editor .ae-pt:hover .ae-pk-tip,#amp-editor .ae-pt:focus-visible .ae-pk-tip,#amp-editor .ae-pp:hover .ae-pk-tip,#amp-editor .ae-pp:focus-visible .ae-pk-tip,#amp-editor .ae-pc:hover .ae-pk-tip,#amp-editor .ae-pc:focus-visible .ae-pk-tip{opacity:1}
+
+/* Bloque foto + panel al 70 % y a la izquierda; la columna derecha ocupa el resto (grupos en dos columnas si caben) */
+#amp-editor .ae-workbench{grid-template-columns:minmax(0,var(--ae-bay-w,60%)) minmax(280px,1fr)}
+#amp-editor .ae-bay{padding-left:20px;padding-right:20px}
+#amp-editor .ae-mount{justify-items:start}
+#amp-editor .ae-mount.ae-with-deck{align-items:flex-start}
+#amp-editor .ae-stage,#amp-editor .ae-panel{margin-left:0;margin-right:0}
+#amp-editor .ae-full-cabinet{max-width:100%}
+#amp-editor .ae-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-content:start;column-gap:24px}
+#amp-editor .ae-strip>*{min-width:0}
+@media(max-width:760px){#amp-editor .ae-workbench{display:block}}
+
+/* Pilotos-interruptor (Bright y Deep del DB 751) y columna de LED con la propia imagen */
+#amp-editor .ae-pl{position:absolute;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
+#amp-editor .ae-pl .ae-pt-face{border-radius:50%;transition:filter .15s}
+#amp-editor .ae-pl-off .ae-pt-face{filter:brightness(.38) saturate(.35)}
+#amp-editor .ae-pl:hover,#amp-editor .ae-pl:focus-visible{outline:2px solid #b5f5ff;outline-offset:2px}
+#amp-editor .ae-pl:hover .ae-pk-tip,#amp-editor .ae-pl:focus-visible .ae-pk-tip{opacity:1}
+#amp-editor .ae-pbar{position:absolute;pointer-events:none}
+#amp-editor .ae-pbar-dim{position:absolute;inset:0;background-repeat:no-repeat;filter:brightness(.3) saturate(.4)}
+#amp-editor .ae-pt .ae-pt-face{-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%)}

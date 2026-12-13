@@ -1,4 +1,4 @@
-// Interruptores y perillas propios de cada ampli en el editor (Twin Reverb AB763 y Bassman 5F6-A).
+// Interruptores y perillas propios de cada ampli en el editor (Twin Reverb AB763, Bassman 5F6-A y DB 751).
 // Cada control lleva una explicación corta. Las perillas se giran arrastrando en vertical
 // (Shift: ajuste fino) o con las flechas; se muestran en la escala 0–10 del panel original.
 export const AMP_SWITCHES={
@@ -9,6 +9,16 @@ export const AMP_SWITCHES={
   {kind:'knob',key:'twin_reverb',label:'Reverb',channel:['twin_channel',1],help:'Muelle Accutronics del propio Twin (canal Vibrato).'},
   {kind:'knob',key:'twin_speed',label:'Speed',channel:['twin_channel',1],help:'Velocidad del vibrato, de 3 a 11 Hz.'},
   {kind:'knob',key:'twin_intensity',label:'Intensity',channel:['twin_channel',1],help:'Profundidad del vibrato óptico; en 0 está apagado.'}
+ ]},
+ 13:{title:'DB 751 · interruptores del panel',controls:[
+  {kind:'switch',key:'amp_input_pad',label:'−6 dB',help:'Atenúa la entrada 6 dB para bajos de salida muy alta (activos).'},
+  {kind:'switch',key:'aguilar_bright',label:'Bright',help:'Realce amplio de 5 dB entre 5 y 7 kHz.'},
+  {kind:'switch',key:'aguilar_deep',label:'Deep',help:'Realce amplio de 5 dB en 30 Hz.'}
+ ]},
+ 25:{title:'DB 751 · interruptores del panel',controls:[
+  {kind:'switch',key:'amp_input_pad',label:'−6 dB',help:'Atenúa la entrada 6 dB para bajos de salida muy alta (activos).'},
+  {kind:'switch',key:'aguilar_bright',label:'Bright',help:'Realce amplio de 5 dB entre 5 y 7 kHz.'},
+  {kind:'switch',key:'aguilar_deep',label:'Deep',help:'Realce amplio de 5 dB en 30 Hz.'}
  ]},
  3:{title:'Bassman 5F6-A · canales',controls:[
   {kind:'choice',key:'bassman_channel',label:'Entrada',options:[[0,'Ajuste anterior'],[1,'Normal'],[2,'Bright'],[3,'Puenteados']],help:'Puenteados: los dos canales a la vez, mezclados con sus volúmenes.'},
