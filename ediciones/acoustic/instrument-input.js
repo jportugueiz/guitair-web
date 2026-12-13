@@ -4,10 +4,14 @@ const targets={
  acoustic:[[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
  bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
-const fashionTo4001=[8,7.7,6.5,-5.9,-1.1,-.2,0,0];
+// Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
+// (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
+// Validación cruzada por alturas 4,8/3,7 → 3,4/2,9 dB; tomas no usadas (otras dinámicas): 4,2 → 2,6 dB. Antes [8,7.7,6.5,-5.9,-1.1,-.2,0,0].
+const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
+ 15:"4001 · perfil medido con DI reales: Rickenbacker 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal Fender, 7,5 kΩ y 3,35 H.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
@@ -34,7 +38,7 @@ const voicings={
  9:[5.4,1.4,-2.9,3.5,-7.2,1.3,0.2,-0.6],
  11:[-3.6,-0.5,0.7,-2.2,6.0,-1.6,0.5,0.5],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
- 14:[0,-.1,-.2,-.1,.1,-1.5,.1,9],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
+ 14:[.8,.5,-1.7,-.4,2.4,2.8,1.5,.5],15:[1.1,1,.9,1.1,.3,1.7,-.5,-4],
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
 // D-18 (caoba) = D-28 (palo de rosa). Diferencial medido en tres fuentes (inst10): dos D-18 de 1936 y una
@@ -58,7 +62,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
-  '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Pastilla de puente, tocado con dedos. Error espectral en tres notas reservadas: 3,10 → 2,41 dB. Fuente Karoryfer. Referencia Project16.</small>'+
+  '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Para un bajo como el Fashionbass de Karoryfer (Killer KB, pastilla de mástil). Objetivo: 4001 de Project16, pastilla de puente, tocado con dedos. Medido en 9 notas; en tomas no usadas en el ajuste, el error espectral hasta 2,6 kHz baja de 6,9 dB (directo) a 2,6 dB.</small>'+
   '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
   '<label>Toma de referencia <input class="ii-target" type="file" accept="audio/*"></label>'+
   '<button class="ii-fit">Calibrar y comprobar</button><button class="ii-apply" disabled>Activar emulación calibrada</button>'+
