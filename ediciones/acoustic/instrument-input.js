@@ -15,7 +15,7 @@ const instrumentReference={
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater (KM 184, sonido acústico; no es la salida del previo ES2). Ganancias reajustadas para que los 8 picos solapados reproduzcan ese perfil por octavas: error en tomas acústicas reales no usadas en el ajuste 0,69 → 0,26 dB.",
  9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater: diferencia frente a la media de sus cuatro guitarras (D-28, J-45, SJ-200 y 814ce), dentro de ±1,5 dB. El grave (+1,4 dB en 63 Hz, −0,5 dB en 125 Hz) es compatible con los modos medidos en una J-45 de 1968 (90 y 180 Hz); por encima de 500 Hz no hay medida pública que lo confirme.",
- 7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 7:"D-28 · perfil espectral relativo (frente a la media de D-28, J-45, SJ-200 y 814ce) de la sesión microfoneada Sweetwater. Cuerpo contrastado con los modos publicados de la D-28 (102 y 204 Hz).",
  2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
  3:'Mástil · circuito Pure Vintage 59 y diferencia puente/mástil de una American Strat 2004 (EGFxSet).',
  4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque.",
@@ -26,11 +26,8 @@ const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
  4:[0,0,0,0,0,0,0,-6],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
- 7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[2.1,-1.6,0.2,0.2,-0.5,0.8,-1.2,-0.3],
- // 8 y 9: ganancias de los 8 picos (que se solapan) reajustadas para que la huella por octavas realizada
- // reproduzca el perfil Sweetwater, con ridge hacia las anteriores (λ = 0,3; GuitarSet 00–02 para ajustar,
- // 03–05 para verificar; método de inst11). Error realizado: J-45 0,30 → 0,12 dB; SJ-200 0,89 → 0,36 dB.
- 9:[5.3,1.3,-2.8,3.2,-6.9,1.1,0.2,-0.7],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
+ 7:[-3.6,0.6,1.9,-0.9,1.0,-0.1,0.6,0.6],8:[2.1,-1.6,0.2,0.2,-0.5,0.8,-1.2,-0.3],
+ 9:[5.3,1.3,-2.8,3.2,-6.9,1.1,0.2,-0.7],
  11:[-3.6,-0.5,0.7,-2.2,6.0,-1.6,0.5,0.5],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
  14:[0,-.1,-.2,-.1,.1,-1.5,.1,9],15:[-.6,.3,.8,1.9,2.7,1.8,-.5,-1.2],
