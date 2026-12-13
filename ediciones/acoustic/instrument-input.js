@@ -12,7 +12,7 @@ const instrumentReference={
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal Fender, 12 kΩ y 7 H.",
  10:"D-18 · base tonal compartida con la D-28. La comparación entre dos D-18 de 1936 y una D-28 de 1935 favoreció retirar la ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
- 9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
+ 9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater: diferencia frente a la media de sus cuatro guitarras (D-28, J-45, SJ-200 y 814ce), dentro de ±1,5 dB. El grave (+1,4 dB en 63 Hz, −0,5 dB en 125 Hz) es compatible con los modos medidos en una J-45 de 1968 (90 y 180 Hz); por encima de 500 Hz no hay medida pública que lo confirme.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
