@@ -1,5 +1,5 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=body-58';
+import {mountInputInstrument} from './instrument-input.js?v=voices-63';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
 import {mountToneFinder} from './tone-finder.js?v=acoustic-56';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
@@ -63,7 +63,7 @@ function param(role){
  if(!catalog.specs[key])throw Error('El motor no expone el control '+key+' de '+currentName());
  return {label,key,on,spec:catalog.specs[key]};
 }
-function setRaw(changes,label){apply(changes,label);refreshPower();schedulePreview();}
+function setRaw(changes,label){if(changes.amp_enabled&&store.params.bypass)changes={...changes,bypass:false};apply(changes,label);refreshPower();schedulePreview();}
 function setParam({key,on,label,spec},v){
  v=Number(Math.max(spec.min,Math.min(spec.max,spec.min+Math.round((v-spec.min)/spec.step)*spec.step)).toFixed(4));
  if(store.params[key]!==v){apply({...on&&{[on]:true},[key]:v},label);schedulePreview();}
@@ -274,13 +274,13 @@ async function model(id,change=true,center=change){
  if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
  if(change&&id!==store.params.amp_type){
   const [gain]=auditionLevels[edition]?.[id]||(edition==='acoustic'?[2,-6]:[6.5,0]);
-  apply({amp_type:id,amp_enabled:true,amp_gain:gain,...centeredLevels(id),...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
+  apply({amp_type:id,bypass:false,amp_enabled:true,amp_gain:gain,...centeredLevels(id),...(id===4&&!store.params.marshall_channel?{marshall_channel:1}:{})},'Abrir '+names[ids.indexOf(id)]);
  }
  if(center&&id===store.params.amp_type){
   const levels=centeredLevels(id);
   if(Object.keys(levels).some(k=>store.params[k]!==levels[k]))apply(levels,'Centrar volumen del amplificador');
  }
- type=id;if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
+ type=id;if(change)schedulePreview();if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
  pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
  const mount=stage.parentElement;
  mount.querySelector('.ae-full-cabinet')?.remove();
@@ -291,7 +291,7 @@ async function model(id,change=true,center=change){
  }
  const g=++imageGeneration;stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());
  if(assets[id]){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
- dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);panel.show(id,import.meta.url);panel.follow(mount.querySelector('.ae-full-cabinet')||stage);switches.show(id);schedulePreview();
+ dimension();gestures.clear();angles.clear();layout.k.forEach(attachDial);panel.show(id,import.meta.url);panel.follow(mount.querySelector('.ae-full-cabinet')||stage);switches.show(id);if(!change)schedulePreview();
 }
 function relayoutDials(){stage.querySelectorAll('.ae-dial').forEach(el=>el.remove());gestures.clear();angles.clear();(layout.k||[]).forEach(attachDial);panel.show(type,import.meta.url);}
 function rowsGeneric(){return [[78,112,16,'gain'],[180,112,16,'character'],[282,112,16,'master']];}
@@ -402,7 +402,7 @@ q('.ae-save').onclick=protect(async()=>{if(rec||exporting)throw Error('Termina l
  close();
 });
 q('.ae-model').onchange=protect(e=>model(Number(e.target.value)));
-q('.ae-power').onclick=protect(()=>{apply({amp_enabled:!store.params.amp_enabled},'Encendido del amplificador');refreshPower();schedulePreview();});
+q('.ae-power').onclick=protect(()=>{setRaw({amp_enabled:!store.params.amp_enabled},'Encendido del amplificador');});
 q('.ae-level').onchange=()=>{if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.03);};
 q('.ae-duration').onchange=()=>{if(playing)protect(play)();};
 q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
@@ -424,10 +424,12 @@ const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
 const instrumentButton=q('.ae-instruments');
 instrumentButton.textContent=edition==='bass'?'Elegir bajo':'Elegir guitarra';
 guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery();
-dialog.addEventListener('benzai-instrument-selected',e=>{
- guitars.textContent=instrumentButton.textContent=(edition==='bass'?'Bajos':'Guitarras')+' · '+e.detail.label;
- if(dialog.open)inputInstrument.openPanel();
-});
+function syncInstrumentLabel(){
+ const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+inputInstrument.activeLabel();
+ if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
+}
+store.subscribe(syncInstrumentLabel);
+syncInstrumentLabel();
 const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPlayback,playDemo:play,
  // Instantánea completa para que PROBAR sea reversible (parámetros + micrófono virtual del editor).
  getParams:()=>({...store.params,__mic:{...mic},__preset:q(".ae-preset").value}),

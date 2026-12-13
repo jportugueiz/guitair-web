@@ -139,7 +139,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    rememberActive();
    const profile=remembered.get(id)||{voice:id,gains:voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
-   if(Number(select.value)!==id){select.value=String(id);select.dispatchEvent(new Event('change'));}
+   if(Number(select.value)!==id){select.value=String(id);q('.ii-target').value='';show();}
    choose.textContent=label;gallery.close();
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
@@ -194,11 +194,12 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
   status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
- select.onchange=()=>{q('.ii-target').value='';show();};
+ select.onchange=()=>gallery.querySelector('[data-id="'+Number(select.value)+'"]')?.click();
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
  function commit(voice,gains,label){
   const changes={instrument_voice:voice};
   centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
+  if(voice&&store.params.bypass)changes.bypass=false;
   try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
  }
  q('.ii-bypass').onclick=useOriginal;
@@ -239,5 +240,10 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  }
  box.addEventListener('toggle',()=>{if(box.open)syncActiveTarget();});
  syncActiveTarget();
- return {openGallery,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
+ function activeLabel(){
+  const voice=Number(store.params.instrument_voice);
+  const id=voice===1?2:voice>16&&voice<=32?voice-16:voice;
+  return targets[edition].find(([key])=>key===id)?.[1]||'Original';
+ }
+ return {openGallery,activeLabel,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
 }
