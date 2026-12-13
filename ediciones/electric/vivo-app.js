@@ -384,6 +384,7 @@ async function main() {
     m.sections[m.sections.length - 2].flags = { repeatable: true };      // el último coro puede repetirse
     try { const cal = await (await fetch(new URL(`./assets/vivo/${name}.cal.json`, import.meta.url))).json(); if (cal?.templates) m.calibration = cal; } catch { /* sin calibración */ }
     setlist.upsert(m); if (!setlist.songs.find(s => s.id === 'demo-segunda')) { const m2 = JSON.parse(JSON.stringify(m)); m2.id = 'demo-segunda'; m2.title = 'Demo · segunda canción'; setlist.upsert(m2); }
+    try { const r = await fetch(new URL(`./assets/vivo/setlist-demo-${edition}.json`, import.meta.url)); if (r.ok) { const d = await r.json(); for (const s of d.songs || []) { try { validateMap(s); setlist.upsert(s); } catch { /* canción inválida */ } } } } catch { /* sin setlist demo */ }
     setlist.select(setlist.songs.findIndex(s => s.id === m.id));
   }
   activate(setlist.data.current);
