@@ -20,11 +20,11 @@ const instrumentReference={
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
- 2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3.',
+ 2:'Puente · TV Classic como referencia Filter’Tron moderna. Circuito nominal desde ProBucker 3. Contrastado con las curvas cargadas publicadas de dos Filter’Tron (200 kΩ y 470 pF, sin pico de resonancia): desviación de 1,1–1,4 dB. Sin DI de una 6120 de 1959.',
  3:'Mástil · circuito completo de la pastilla (Fender Pure Vintage 59: 5,8 kΩ y 2,2 H; potes de 250 kΩ) desde ProBucker 3. Contrastado con DI reales de IDMT (Stratocaster de mástil frente a humbucker y Les Paul, notas reservadas): error espectral sistemático 3,9–4,6 → 2,8–2,9 dB.',
  4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque. Pensado para fuentes de bobina simple: desde un humbucker (IDMT, Aristides → Les Paul) no mejora la entrada directa (2,3 → 2,7 dB).",
  5:'Puente · circuito completo de la pastilla (Fender Pure Vintage 52: 6,6 kΩ y 3,8 H; potes de 250 kΩ) desde ProBucker 3. Una fuente: FlameStudios, Les Paul de puente → Telecaster de puente, notas reservadas: 3,0 → 2,8 dB.',
- 6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Modelo eléctrico parcial; sin transferencia de caja validada."
+ 6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Contrastado con DI reales de la misma pastilla PAF de puente en una Les Paul (IDMT, humbucker → Les Paul, 41 notas reservadas): error espectral 2,3 → 1,6 dB. La caja semihueca no está validada."
 };
 const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
@@ -173,7 +173,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
  }
  q('.ii-bypass').onclick=useOriginal;
- q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
+ q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica con las pérdidas medidas de una Filter’Tron');
  q('.ii-tele-lp').onclick=()=>commit(4,teleBridgeToLesPaul,'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).');
  q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');
  async function read(file){
