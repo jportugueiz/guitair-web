@@ -30,3 +30,8 @@
 .ae-input-instrument .ae-mic-body [hidden]{display:none!important}
 @media(max-width:990px){.ii-gallery-grid:has([data-character]){grid-template-columns:repeat(4,minmax(0,1fr))}.ii-gallery-grid img{height:26dvh}}
 @media(max-width:600px){.ii-gallery-grid:has([data-character]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ii-gallery{overflow:auto;scrollbar-color:#415966 #090e12}
+.ii-gallery-grid{margin-bottom:14px}
+.ii-gallery>button{margin:10px 10px 2px 0}
+@media(min-width:991px){.ii-gallery-grid img{height:min(38dvh,240px)}}
