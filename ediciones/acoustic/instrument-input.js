@@ -1,4 +1,4 @@
-import {centers,calibrate} from './instrument-fit.js';
+import {centers,calibrate} from './instrument-fit.js?v=fit-39b';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
@@ -208,11 +208,12 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    status('Analizando archivos en este equipo…');
    const [source,target]=await Promise.all([read(q('.ii-source').files[0]),read(q('.ii-target').files[0])]);
    if(token!==request)return;
-   const fit=await calibrate(source,target);
+   const fit=await calibrate(source,target,edition==='acoustic');
    if(token!==request)return;
-   const improved=fit.after+.1<fit.before;
+   const improved=fit.accepted??(fit.after+.1<fit.before);
+   const detail=fit.fineBefore==null?'':'Tercios de octava '+fit.fineBefore.toFixed(2)+' → '+fit.fineAfter.toFixed(2)+' dB. ';
    result=improved?fit:null;q('.ii-apply').disabled=!improved;
-   status('Desviación espectral en la mitad reservada: '+fit.before.toFixed(2)+' → '+fit.after.toFixed(2)+' dB. '+(improved?'Calibración lista.':'Sin mejora suficiente para aplicar.'));
+   status('Desviación espectral en la mitad reservada: '+fit.before.toFixed(2)+' → '+fit.after.toFixed(2)+' dB. '+detail+(improved?'Calibración lista.':'Sin mejora suficiente para aplicar.'));
   }catch(err){if(token===request)status(err.message);}
  };
  q('.ii-apply').onclick=()=>{if(result)commit(Number(select.value),result.gains,'Activo · calibración personal de '+select.selectedOptions[0].textContent);};

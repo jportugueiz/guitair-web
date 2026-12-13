@@ -1,5 +1,5 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=controls-39';
+import {mountInputInstrument} from './instrument-input.js?v=controls-39b';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-39';
 import {mountToneFinder} from './tone-finder.js';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-39';

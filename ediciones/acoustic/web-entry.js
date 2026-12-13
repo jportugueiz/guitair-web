@@ -11,4 +11,4 @@ window.guitairWeb=true;
 window.desktopBridge=new WebBridge(bootstrap,edition);
 await import('./desktop-main.js?v=controls-39a');
 
-await import('./amp-editor.js?v=controls-39a');
+await import('./amp-editor.js?v=controls-39b');
