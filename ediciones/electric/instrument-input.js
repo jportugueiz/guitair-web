@@ -85,12 +85,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(![voicings[5],teleResidual].some(v=>v.every((g,i)=>Math.abs(g-gains[i])<.01)))return gains;
   return [0,1,2].includes(Number(source??0))?teleResidual:voicings[5];
  }
+ const powerBridge=v=>offsetBands(voicings[v],[0,-1,-2,-1,3,2,-1,-1]);
+ const matchesPower=(v,gains)=>[4,6].includes(v)&&powerBridge(v).every((g,i)=>Math.abs(g-gains[i])<.01);
  function factoryPAF(voice,gains,source=store.params.instrument_source){
   if(voice!==4&&voice!==6)return null;
   const base=voicings[voice];
   const single=offsetBands(base,pickupResiduals[2]);
   const bridge=voice===4?teleBridgeToLesPaul:offsetBands(base,pickupResiduals[3]);
-  const profiles=[base,single,bridge];
+  if(matchesPower(voice,gains)&&Number(source??0)===0)return gains;
+  const profiles=[base,single,bridge,powerBridge(voice)];
   if(voice===4)profiles.push(previousTeleLP);
   if(!profiles.some(v=>v.every((g,i)=>Math.abs(g-gains[i])<.01)))return null;
   return Number(source)===3?bridge:Number(source)===2?single:base;
@@ -127,6 +130,18 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const resume=document.createElement('button');resume.type='button';resume.hidden=true;
  resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
  gallery.append(signal,direct,resume,setup);
+ const powerButton=document.createElement('button');
+ powerButton.type='button';
+ if(edition==='electric')gallery.append(powerButton);
+ const usingPower=v=>matchesPower(v,centers.map(f=>store.params['instrument_'+f+'_db']));
+ powerButton.onclick=()=>{
+  const v=Number(store.params.instrument_voice);
+  if(![4,6].includes(v)||edition!=='electric')return;
+  const reset=usingPower(v);
+  if(commit(v,reset?voicings[v]:powerBridge(v),reset?'Perfil general · humbucker de puente':'Power Strat · humbucker de puente → PAF',{instrument_source:0})){
+   rememberActive();showSource();gallery.close();
+  }
+ };
  const settings=document.createElement('dialog');settings.className='ii-gallery';
  const done=document.createElement('button');done.type='button';done.textContent='Cerrar';settings.append(done);document.body.append(settings);
  done.onclick=()=>settings.close();
@@ -173,6 +188,12 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(previousProfile)resume.textContent='Reactivar '+(plain(previousProfile.voice)===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===plain(previousProfile.voice))?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
   signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[plain(voice)]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  powerButton.hidden=![4,6].includes(voice);
+  if(!powerButton.hidden){
+   const enabled=usingPower(voice);
+   powerButton.textContent=enabled?'Volver al perfil general de puente':'Entrada específica · Power Strat · humbucker de puente'+(voice===6?' (referencia PAF indirecta)':'');
+   if(enabled)signal.textContent='Activo · Power Strat → '+active;
+  }
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -210,6 +231,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===plain(active));
   const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
+  if(edition==='electric'&&usingPower(active)){status('Activo · Power Strat → '+current[1]);return;}
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
   status(plain(active)===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul desde Telecaster de puente · perfil medido con DI reales (FlameStudios)'+(Number(store.params.instrument_source)===3?'.':'. Solo es válido con el selector en «Telecaster de puente».'):measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
