@@ -46,26 +46,32 @@ export function mountStudio({ store, audio, notify }) {
   <p class="studio-hint">Se graban <b>dos pistas a la vez y sin pérdida</b>: tu guitarra limpia y el sonido de GuitAIr, en WAV de 24 bit. Los cambios de sonido quedan marcados solos. Las tomas se guardan en este navegador aunque cierres la página. Edítalas, mézclalas y ponles efectos en <b>ABRIR ESTUDIO ↗</b>.</p>
   <div class="studio-sessions-head"><h3>TUS GRABACIONES</h3><div><button id="studio-open" class="button primary" type="button">ABRIR ESTUDIO ↗</button></div></div>
   <div id="studio-sessions" class="studio-sessions"><p class="muted">Todavía no hay tomas.</p></div>`;
-  document.querySelector('.main-stage')?.append(panel);
+  // Keep the quick recorder's controls detached from the pedalboard.
   const $ = id => panel.querySelector('#' + id);
   const bar = document.createElement('div'); bar.id = 'studio-recbar'; bar.hidden = true;
   bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 18px;border-radius:999px;background:#2a0c10;border:2px solid #ff3b4e;box-shadow:0 10px 40px #000a;color:#fff;font:600 16px system-ui';
   bar.innerHTML = '<span style="width:12px;height:12px;border-radius:50%;background:#ff3b4e;box-shadow:0 0 12px #ff3b4e"></span><span>GRABANDO</span><strong id="studio-bar-time" style="font:700 20px ui-monospace,monospace;min-width:5ch">00:00</strong><button type="button" id="studio-bar-mark" style="padding:8px 12px;border-radius:999px;border:1px solid #ff9aa4;background:transparent;color:#fff;font:600 14px system-ui;cursor:pointer">★ MARCAR</button><button type="button" id="studio-bar-stop" style="padding:10px 18px;border-radius:999px;border:0;background:#ff3b4e;color:#fff;font:800 16px system-ui;cursor:pointer">■ DETENER</button>';
   document.body.append(bar);
-  const openStudio = id => { const w = window.open(new URL('./studio.html?v=ain-50' + (id ? '&take=' + encodeURIComponent(id) : ''), import.meta.url), 'guitair-studio', 'popup,width=1500,height=920'); if (!w) notify?.('El navegador bloqueó la ventana: permite ventanas emergentes para este sitio.', 'error'); else w.focus(); };
+  let studioWindow;
+  function show() {
+    if (studioWindow && !studioWindow.closed) { studioWindow.focus(); return; }
+    studioWindow = window.open(new URL('./studio.html?v=ain-50', import.meta.url), '_blank', 'popup,width=1500,height=920');
+    if (studioWindow) studioWindow.focus();
+    else notify?.('Permite ventanas emergentes para abrir Estudio.', 'error');
+  }
+  const openStudio = id => id ? window.open(new URL('./studio.html?v=ain-50&take='+encodeURIComponent(id),import.meta.url),'_blank','popup,width=1500,height=920') : show();
 
   const quick = document.createElement('button'); quick.type = 'button'; quick.id = 'studio-quick'; quick.className = 'studio-quick'; quick.title = 'Grabar show completo · G';
   quick.innerHTML = '<span class="studio-rec-dot"></span><span id="studio-quick-text">GRABAR</span>';
   (document.querySelector('.engine-options') || document.querySelector('.header-actions'))?.prepend(quick);
 
-  const show = () => {
-    window.guitairLiveWorkspace?.setView?.(false);
-    document.querySelectorAll('.console-tab').forEach(t => { const on = t.getAttribute('href') === '#studio-deck'; t.classList.toggle('selected', on); });
-    document.querySelectorAll('.workspace-selected').forEach(p => p.classList.remove('workspace-selected'));
-    document.body.classList.add('section-focus'); panel.classList.add('workspace-selected'); panel.scrollIntoView({ block: 'start' });
-  };
   const tabs = document.querySelector('.console-tabs');
-  if (tabs) { const a = document.createElement('a'); a.className = 'console-tab'; a.href = '#studio-deck'; a.textContent = '● ESTUDIO'; a.addEventListener('click', e => { e.preventDefault(); show(); }); tabs.append(a); }
+  if (tabs) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.id = 'studio-open'; button.className = 'console-tab';
+    button.textContent = '● ESTUDIO'; button.title = 'Abrir Estudio en otra ventana';
+    button.onclick = show; tabs.append(button);
+  }
   const menu = document.querySelector('#workspace-menu .workspace-menu-list');
   if (menu) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ESTUDIO DE GRABACIÓN'; b.addEventListener('click', () => { const m = document.getElementById('workspace-menu'); if (m) m.open = false; show(); }); menu.append(b); }
   if (location.hash === '#estudio') setTimeout(show, 300);
