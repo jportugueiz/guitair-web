@@ -4,6 +4,8 @@ const targets={
  acoustic:[[7,'Martin D-28'],[8,'Gibson J-45'],[9,'Gibson SJ-200'],[10,'Martin D-18'],[11,'Taylor 814ce']],
  bass:[[12,'Fender Precision Bass'],[13,'Fender Jazz Bass'],[14,'Music Man StingRay · 4 cuerdas'],[15,'Rickenbacker 4001'],[16,'Höfner 500/1']]
 };
+// Les Paul desde Telecaster de puente, medido con DI (FlameStudios, 45 notas reservadas): vale solo con el selector
+// de pastilla en «Telecaster de puente» (3,98 → 1,67 dB; sin él, 3,40). El botón y la tarjeta lo aplican con ese selector.
 const teleBridgeToLesPaul=[0,0,0,0,0,0,0,-6];
 // Voices 17–32 are the physical-circuit versions of 1–16 (pickup R, L and pots, from the
 // ProBucker 3 reference source) with the eight peaks as residual. Calibrations stay on 1–16.
@@ -26,13 +28,16 @@ const instrumentReference={
  7:"D-28 · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  2:'Puente · Filter’Tron con su curva medida: resonancia de 4,4 kHz y Q de 0,94 con la carga del 6120 (volúmenes de 500 kΩ, tono en posición neutra). Medidas publicadas de una Filter’Tron Gretsch de puente (4,46 kHz, −1,7 dB) y de una TV Jones Classic (4,36 kHz, +0,7 dB); entre ambas, ±0,4 dB de media. El perfil anterior de ocho bandas se desviaba de esa curva 1,6 dB de media y 5,2 dB como máximo. Sin DI del original: verificado contra la pastilla medida, no contra una grabación.',
  3:'Mástil · bobina Fender ’57/’62 medida: +5,0 dB en 4,25 kHz con 200 kΩ y 470 pF. Modelo: 5,6 kΩ, 1,98 H, 120 pF propios y pérdidas por corrientes de Foucault. Se aplica con la carga de la Strat (volumen y tono de 250 kΩ, 1 MΩ y 470 pF) desde ProBucker 3: pico de +2,6 dB en 3,9 kHz. Contraste independiente con una SSL-1 medida y con el circuito Strat de Meiser (GITEC): 1,0 dB de media (el RLC sin pérdidas anterior, 1,9 dB). Con DI reales de IDMT (tres fuentes → Strat de mástil, notas reservadas): 2,9, 2,9 y 1,9 dB, igual que antes. Solo mástil: el puente sin tono resuena más (+5 dB en 4,25 kHz).',
- 4:"Les Paul de puente · perfil medido con DI reales: −6 dB en 8 kHz. Mejora el espectro frente al perfil anterior en dos fuentes independientes (FlameStudios Telecaster → Les Paul y IDMT Stratocaster → Les Paul, ~1 dB en notas reservadas) sin cambiar el ataque. Pensado para fuentes de bobina simple: desde un humbucker (IDMT, Aristides → Les Paul) no mejora la entrada directa (2,3 → 2,7 dB).",
+ 4:"Les Paul de puente · PAF de 1959 con su carga real (potes de 500 kΩ, ampli de 1 MΩ y 470 pF). Las réplicas PAF medidas (Gibson 57 Classic, Seymour Duncan Antiquity y Pearly Gates de puente) resuenan en 2,50–2,64 kHz con +1,2 a +2,4 dB, casi donde el ProBucker 3 de referencia (2,6 kHz): la diferencia eléctrica es pequeña, +0,9 dB entre 3 y 4 kHz. Contrastado con DI reales en notas reservadas: desde humbucker (IDMT, Aristides → Les Paul) 2,32 dB con la entrada directa → 2,12 dB (el perfil anterior daba 2,51); desde Stratocaster, 2,66 dB. Con el selector en «Telecaster de puente» se aplica el perfil medido para esa pastilla.",
  5:'Puente · circuito completo de la pastilla (Fender Pure Vintage 52: 6,6 kΩ y 3,8 H; potes de 250 kΩ) desde ProBucker 3. Una fuente: FlameStudios, Les Paul de puente → Telecaster de puente, notas reservadas: 3,0 → 2,8 dB.',
  6:"ES-335 A30511, puente: 8,17 kΩ en el jack. Contrastado con DI reales de la misma pastilla PAF de puente en una Les Paul (IDMT, humbucker → Les Paul, 41 notas reservadas): error espectral 2,3 → 1,6 dB. La caja semihueca no está validada."
 };
 const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,0,0,0,0,0,0],
- 4:[0,0,0,0,0,0,0,-6],5:[0,0,0,0,0,0,0,0],
+ // 4 · PAF de puente de 1959 frente al ProBucker 3 con la carga de referencia (200 kΩ y 470 pF): curvas cargadas de réplicas
+ // medidas (57 Classic, Antiquity y Pearly Gates de puente; GuitarNutz2) sobre el pico del PB3 en 2,6 kHz. Parámetros elegidos
+ // dentro de lo medido con notas de entrenamiento de tres pares DI (inst04): L 4,8 H, Q 1,2, PB3 +1,8 dB. Error frente a la curva ≤ 0,15 dB.
+ 4:[0,0,0,0,0,.2,.9,.3],5:[0,0,0,0,0,0,0,0],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
@@ -49,7 +54,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  box.innerHTML='<summary>Instrumento de entrada</summary><div class="ae-mic-body">'+
   '<label class="ii-pickup">Tu pastilla <select class="ii-src"><option value="0">Humbucker de puente</option><option value="1">Humbucker de mástil</option><option value="2">Single coil (tipo Strat)</option><option value="3">Telecaster de puente</option><option value="4">P-90</option><option value="5">Activa (EMG y similares)</option></select></label><small class="ii-src-note"></small>'+
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
-  '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Ajuste experimental para pastilla de puente. Comparado en 45 notas DI reservadas de FlameStudios. Mejora el espectro; el ataque, medido con la señal previa a la pulsación, casi no cambia frente a la entrada directa. Una segunda fuente independiente (IDMT, Stratocaster → Les Paul, 42 notas reservadas) confirma la mejora del espectro.</small>'+
+  '<button type="button" class="ii-tele-lp" hidden>Uso una Telecaster de puente → Les Paul de puente</button><small class="ii-tele-note" hidden>Perfil medido para pastilla de puente de Telecaster (−6 dB en 8 kHz). Pone el selector de pastilla en «Telecaster de puente». En 45 notas DI reservadas de FlameStudios, la desviación espectral baja de 3,98 dB (entrada directa) a 1,67 dB; el ataque casi no cambia. Desde humbucker no conviene: usa la tarjeta Les Paul.</small>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
   '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Pastilla de puente, tocado con dedos. Error espectral en tres notas reservadas: 3,10 → 2,41 dB. Fuente Karoryfer. Referencia Project16.</small>'+
   '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
@@ -167,12 +172,12 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const current=targets[edition].find(([id])=>id===plain(active));
   const telePair=active===4&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-teleBridgeToLesPaul[i])<.01);
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
-  status(plain(active)===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul · perfil medido con DI reales (FlameStudios e IDMT).':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
+  status(plain(active)===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':telePair?'Activo · Les Paul desde Telecaster de puente · perfil medido con DI reales (FlameStudios)'+(Number(store.params.instrument_source)===3?'.':'. Solo es válido con el selector en «Telecaster de puente».'):measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
  select.onchange=()=>{q('.ii-target').value='';show();};
  for(const input of box.querySelectorAll('input'))input.onchange=()=>{clearResult();status('Archivos cambiados. Calibra para comprobarlos.');};
- function commit(voice,gains,label){
-  const changes={instrument_voice:voice};
+ function commit(voice,gains,label,extra){
+  const changes={...extra,instrument_voice:voice};
   centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
   try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
  }
