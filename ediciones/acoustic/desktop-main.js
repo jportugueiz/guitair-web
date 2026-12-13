@@ -516,13 +516,14 @@ function updateAudioStatus(status){
   if(error){$('#device-message').textContent=status.message;$('#device-message').hidden=false;}
 }
 const deviceDialog=$('#device-dialog'), deviceMessage=$('#device-message');
-let discovery=0;
+let discovery=0,awaitingDeviceGesture=false;
 function deviceNotice(text,loading=false){
   deviceMessage.textContent=text;
   deviceMessage.toggleAttribute('data-loading',loading);
   deviceMessage.hidden=!text;
 }
 async function refreshDevices(){
+  awaitingDeviceGesture=false;
   const ticket=++discovery;
   if(!navigator.mediaDevices?.getUserMedia){
     deviceNotice('Este navegador no ofrece entrada de audio. Abre el enlace HTTPS directamente en Chrome, Edge o Safari y permite el micrófono.');
@@ -546,35 +547,58 @@ async function refreshDevices(){
     if(ticket===discovery)deviceNotice(error.message+' Después pulsa «Actualizar dispositivos».');
   }
 }
-function openDevices(){
-  showDialog('device-dialog');
+function openDevices(direct=false){
+  if(window.guitairOpenDevices)window.guitairOpenDevices(deviceDialog);
+  else showDialog('device-dialog');
   deviceDialog.scrollTop=0;
   updateLatency();
-  refreshDevices();
+  // Following a shared URL must never trigger a microphone request on its own.
+  if(direct && navigator.mediaDevices?.getUserMedia){
+    awaitingDeviceGesture=true;
+    deviceNotice('Pulsa «Actualizar dispositivos» y permite el micrófono para elegir tu interfaz.',true);
+  }else refreshDevices();
 }
+function directDevices(){
+  if(location.hash!=='#device-dialog')return false;
+  openDevices(true);
+  // replaceState can leave :target active after the dialog closes.
+  deviceDialog.classList.add('device-managed');
+  try { history.replaceState(history.state,'',location.pathname+location.search); } catch {}
+  return true;
+}
+window.addEventListener('hashchange',directDevices);
 // An early click already opened the dialog. Never reopen one the user closed.
 window.addEventListener('guitair-console-ready',()=>{
   $('#device-start').disabled=false;
   $('#refresh-devices').disabled=false;
   deviceNotice('');
-  if(deviceDialog.open)openDevices();
+  if(!directDevices()&&deviceDialog.hasAttribute('open'))openDevices();
 },{once:true});
 deviceDialog.addEventListener('close',()=>{++discovery;});
-$('#device-button').addEventListener('click',openDevices);
+$('#device-button').addEventListener('click',event=>{
+  openDevices();
+  event.preventDefault();
+});
+$('#device-button').addEventListener('keydown',event=>{
+  if(event.key===' '){event.preventDefault();event.currentTarget.click();}
+});
 $('#refresh-devices').addEventListener('click',refreshDevices);
 async function startAudio(){
-  if(busyAudio)return;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;++discovery;deviceNotice('');
+  if(busyAudio)return;awaitingDeviceGesture=false;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;++discovery;deviceNotice('');
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
     await audio.start({inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value),latencyHint:$('#audio-latency').value});
-    updateLatency();deviceDialog.close();notify('Audio activo. Los medidores muestran la señal real.','success');
-  }catch(error){deviceNotice(error.message);showDialog('device-dialog');deviceDialog.scrollTop=0;}
+    updateLatency();
+    if(deviceDialog.classList.contains('device-overlay'))deviceDialog.querySelector('.device-exit').click();
+    else deviceDialog.close();
+    notify('Audio activo. Los medidores muestran la señal real.','success');
+  }catch(error){if(!deviceDialog.hasAttribute('open'))openDevices(true);deviceNotice(error.message);deviceDialog.scrollTop=0;}
   finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;}
 }
 $('#device-start').addEventListener('click',startAudio);
 $('#audio-button').addEventListener('click',async()=>{if(busyAudio)return;if(audio.running){await audio.stop();notify('Audio detenido. Tu sonido sigue guardado.');}else openDevices();});
-navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(deviceDialog.open&&!busyAudio&&window.guitairDesktop)refreshDevices();});
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(deviceDialog.hasAttribute('open')&&!awaitingDeviceGesture&&!busyAudio&&window.guitairDesktop)refreshDevices();});
 
 $('#save-preset').addEventListener('click',()=>{
   const form=$('#save-form'), current=store.currentPreset, select=form.elements.presetId;select.replaceChildren(new Option('Crear un nuevo preset',''));
@@ -655,6 +679,7 @@ document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();run(()=>event.shiftKey?store.redo():store.undo());return;}
   if(event.ctrlKey||event.metaKey)return;
   const key=event.key.toLowerCase();
+  if(event.defaultPrevented)return;
   if(key===' '){event.preventDefault();action('SoloToggle');}else if(key==='t')tapTempo();else if(key==='b')commit({bypass:!store.params.bypass},'Bypass');else if({r:'Record',p:'Play',o:'Overdub',s:'Stop'}[key])action({r:'Record',p:'Play',o:'Overdub',s:'Stop'}[key]);
 });
 
