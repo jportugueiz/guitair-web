@@ -166,3 +166,5 @@
 #amp-editor .ae-pbar{position:absolute;pointer-events:none}
 #amp-editor .ae-pbar-dim{position:absolute;inset:0;background-repeat:no-repeat;filter:brightness(.3) saturate(.4)}
 #amp-editor .ae-pt .ae-pt-face{-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%)}
+#amp-editor .ae-bay:has(>.ae-panel[data-amp-type="13"]:not([hidden])) .ae-stage,#amp-editor .ae-bay:has(>.ae-panel[data-amp-type="25"]:not([hidden])) .ae-stage{height:0!important;min-height:0!important;overflow:hidden;margin:0!important;box-shadow:none!important;border:0!important}
+#amp-editor .ae-bay:has(>.ae-panel[data-amp-type="13"]:not([hidden])) .ae-mount,#amp-editor .ae-bay:has(>.ae-panel[data-amp-type="25"]:not([hidden])) .ae-mount{flex:none;min-height:0;border:0;background:none;box-shadow:none}
