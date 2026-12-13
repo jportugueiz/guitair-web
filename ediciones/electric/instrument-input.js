@@ -2,7 +2,7 @@ import {centers,calibrate} from './instrument-fit.js';
 const targets={
  electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
- bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'Höfner 500/1']]
+ bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Les Paul desde Telecaster de puente, medido con DI (FlameStudios, 45 notas reservadas): vale solo con el selector
 // de pastilla en «Telecaster de puente» (3,98 → 1,67 dB; sin él, 3,40). El botón y la tarjeta lo aplican con ese selector.
