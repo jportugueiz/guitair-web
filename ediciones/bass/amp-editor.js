@@ -3,12 +3,12 @@ import {mountInputInstrument} from './instrument-input.js?v=voices-63';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
 import {mountToneFinder} from './tone-finder.js?v=bass-60';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
-import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=controls-40';
+import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=panel-65';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=controls-40',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=panel-65',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -76,8 +76,10 @@ function refreshPower(){q('.ae-power').textContent=store.params.amp_enabled?'Amp
 function dimension(){
  // Bloque foto + panel al 70 %, pegado a la izquierda; la columna derecha se queda con el resto del ancho.
  const bench=q('.ae-workbench'),room=(bench.clientWidth||innerWidth*.97)-Math.min(340,Math.max(240,innerWidth*.23))-2*Math.min(38,Math.max(14,innerWidth*.02))-16;
- const width=.7*Math.max(240,Math.min(room,(innerHeight*.66)*aspect*2,(bench.clientHeight||innerHeight)*.9*aspect));
- const cabinetWidth=Math.min(room,.7*Math.min(750,Math.max(240,innerHeight*.62))*1.5);
+ // En vista apilada el lateral está debajo y no resta ancho al ampli.
+ const mount=stage.parentElement,stacked=matchMedia('(max-width:760px)').matches;
+ const width=stacked&&mount.clientWidth?mount.clientWidth:.7*Math.max(240,Math.min(room,(innerHeight*.66)*aspect*2,(bench.clientHeight||innerHeight)*.9*aspect));
+ const cabinetWidth=stacked?width:Math.min(room,.7*Math.min(750,Math.max(240,innerHeight*.62))*1.5);
  dialog.style.setProperty('--ae-bay-w',Math.ceil((layout.cabinet?cabinetWidth:width)+40)+'px');
  stage.style.width=width+'px';stage.style.height=width/aspect+'px';
  canvas.width=Math.round(width*Math.min(2,devicePixelRatio));canvas.height=Math.round(width/aspect*Math.min(2,devicePixelRatio));

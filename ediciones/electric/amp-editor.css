@@ -308,3 +308,10 @@
 
 #amp-editor .ae-panel[data-amp-type="18"] [data-parameter="cab_enabled"]::after{content:'CAB';position:absolute;top:106%;left:50%;transform:translateX(-50%);font:700 10px system-ui;color:#dad6dd;text-shadow:0 1px 2px black}
 #amp-editor .ae-panel[data-amp-type="18"] [data-parameter="cab_enabled"][aria-checked=true]::after{color:#f3dcff;text-shadow:0 0 5px #c080ff}
+
+/* Narrow headers must fit the longest model name without clipping the selector. */
+@media(max-width:760px){
+ #amp-editor header>label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+ #amp-editor header select.ae-model{min-width:0;flex:1}
+ #amp-editor header button.ae-instruments{max-width:100%;overflow-wrap:anywhere}
+}

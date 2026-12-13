@@ -260,3 +260,10 @@
 #amp-editor header button.ae-instruments:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
 #amp-editor header button.ae-instruments:hover{filter:brightness(1.12)}
 @media(prefers-reduced-motion:reduce){#amp-editor .ae-pivot b i{transition:none}}
+
+/* Narrow headers must fit the longest model name without clipping the selector. */
+@media(max-width:760px){
+ #amp-editor header>label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+ #amp-editor header select.ae-model{min-width:0;flex:1}
+ #amp-editor header button.ae-instruments{max-width:100%;overflow-wrap:anywhere}
+}
