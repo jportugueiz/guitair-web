@@ -295,3 +295,15 @@
  #amp-editor header button.ae-instruments{padding:4px 9px;min-height:32px}
  #amp-editor footer .ae-preset{width:94px}
 }
+
+#amp-editor .ae-bay .ae-switches[data-model="6"]{padding:3px 5px;container-type:normal}
+#amp-editor .ae-bay [data-model="6"] h3{display:none}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-grid{grid-template-columns:1.6fr 1.18fr 1.18fr 1fr 1fr 1fr}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-grid>*{min-width:0;padding:3px;grid-column:auto}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-grid .ae-sw-switch{grid-template-columns:66px 1fr;gap:1px;min-height:106px}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-grid .ae-sw-switch span{font-size:10px;letter-spacing:0;overflow-wrap:anywhere}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-knob{gap:1px;justify-items:center;grid-template-columns:auto auto;align-items:center}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-knob:before{top:2px;width:76px;height:76px}
+#amp-editor .ae-bay [data-model="6"] .ae-mini-knob{width:64px;height:64px;margin:5px 0 7px}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-knob span{font-size:10px;letter-spacing:0}
+#amp-editor .ae-bay [data-model="6"] .ae-sw-knob output{padding:2px;min-width:25px;font-size:11px}
