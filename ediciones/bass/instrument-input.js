@@ -78,6 +78,25 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const resume=document.createElement('button');resume.type='button';resume.hidden=true;
  resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
  gallery.append(signal,direct,resume,setup);
+ // Opt-in transfers for known source instruments. Never infer a source from the selected target.
+ const bassPairs={
+  13:['500/1 → Jazz Bass',[-3.5,-2.1,5.2,4.6,7.4,5,-1.9,-3.5]],
+  14:['500/1 → StingRay',[-1.9,-3.3,5.2,5.9,6.1,-.9,-5.9,3]],
+  15:['Precision Bass o 4003 → 4001 de 1974',[-1.2,-2.1,4.6,1.8,-3.8,-4.2,-.7,2]]
+ };
+ const transfer=document.createElement('button'),standard=document.createElement('button');
+ transfer.type=standard.type='button';
+ standard.textContent='Volver al perfil general';
+ if(edition==='bass')gallery.append(transfer,standard);
+ function setTransfer(usePair){
+  const v=Number(store.params.instrument_voice);
+  if(edition!=='bass'||!bassPairs[v])return;
+  if(commit(v,usePair?bassPairs[v][1]:voicings[v],usePair?bassPairs[v][0]:'Perfil general')){
+   rememberActive();gallery.close();
+  }
+ }
+ transfer.onclick=()=>setTransfer(true);
+ standard.onclick=()=>setTransfer(false);
  const settings=document.createElement('dialog');settings.className='ii-gallery';
  const done=document.createElement('button');done.type='button';done.textContent='Cerrar';settings.append(done);document.body.append(settings);
  done.onclick=()=>settings.close();
@@ -123,6 +142,15 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
   signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  const pair=edition==='bass'&&bassPairs[voice];
+  transfer.hidden=standard.hidden=!pair;
+  if(pair){
+   const enabled=centers.every((f,i)=>Math.abs(store.params['instrument_'+f+'_db']-pair[1][i])<.01);
+   transfer.textContent='Entrada específica · '+pair[0];
+   transfer.setAttribute('aria-pressed',String(enabled));
+   standard.hidden=isVoicing;
+   if(enabled)signal.textContent='Activo · '+pair[0];
+  }
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -157,6 +185,10 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   q('.ii-description').textContent=Number(select.value)>=33?instrumentReference[select.value]:(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
+  const pair=edition==='bass'&&bassPairs[active];
+  if(pair&&centers.every((f,i)=>Math.abs(store.params['instrument_'+f+'_db']-pair[1][i])<.01)){
+   status('Activo · '+pair[0]);return;
+  }
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
   status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }

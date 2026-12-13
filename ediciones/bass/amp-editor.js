@@ -1,5 +1,5 @@
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=controls-45';
+import {mountInputInstrument} from './instrument-input.js?v=controls-46';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
 import {mountToneFinder} from './tone-finder.js?v=tone-5';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
@@ -146,7 +146,12 @@ const previewMax={
 };
 function previewParams(params,edition){
  const id=Number(params.amp_type), db=Number(params.amp_level_db);
- const top=previewMax[edition]?.[id];
+ // Solid Core has larger transients with simultaneous 500 Hz and 1 kHz boosts.
+ const midBoost=Math.min(Number(params.instrument_500_db)||0,Number(params.instrument_1000_db)||0);
+ const reserve=edition==='bass'&&id===28&&Number(params.instrument_voice)>0
+  ? Math.min(5,Math.max(0,(midBoost-2)*2)) : 0;
+ const ceiling=previewMax[edition]?.[id];
+ const top=ceiling===undefined?undefined:ceiling-reserve;
  if(!params.amp_enabled||params.bypass||top===undefined||!Number.isFinite(db))return params;
  const start=top<=-7?top-6:-9;
  if(db<=start)return params;
