@@ -13,7 +13,7 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 const instrumentReference={
  38:'Cinco cuerdas. Definición de graves y articulación de doble captador. Conserva las notas de tu bajo.',
  37:'Cuatro cuerdas. Bobina dividida, medios graves redondos y ataque amortiguado.',
- 13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal, 7,5 kΩ y 3,35 H. Contrastado con DI reales de una misma sesión (reamping.it: Jazz con ambas pastillas frente a Precision, 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 6,1–6,6 → 4,9–5,3 dB. Segunda fuente (Squier Jazz, Karoryfer CC0): 7,4 → 6,8 dB desde un bajo con pastilla de mástil; sin cambio desde uno de puente tocado con púa. En 4–8 kHz la Jazz queda de 10 a 17 dB por encima de los otros bajos: ahí mandan las cuerdas, la pulsación y las dos pastillas en paralelo.",
+ 13:"Jazz Bass · Perfil de dos pastillas en paralelo. Medios definidos y brillo centrado en 4 kHz. Ajustado con notas iguales de tomas directas y contrastado con una segunda grabación. El ataque depende de tus cuerdas y de la pulsación.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal, 12 kΩ y 7 H. Contrastado con DI reales de una misma sesión (reamping.it: Precision frente a Jazz, 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 2,6–3,6 → 1,9–2,7 dB. En 4–8 kHz el Precision queda de 1 a 13 dB por debajo según el bajo de comparación: ahí mandan las cuerdas y la pulsación más que la pastilla.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
  16:"500/1 · Pastilla de mástil, escala de 30″ y selector en Solo. Medios atenuados entre 250 Hz y 1 kHz tras comparar tres tomas de dedos y pulgar. El resultado depende del bajo de entrada. El perfil aproxima el timbre y conserva la articulación de tus cuerdas.",
@@ -38,7 +38,7 @@ const voicings={
  7:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],8:[1.6,-0.8,0.0,0.2,-0.2,0.5,-0.8,-0.4],
  9:[4.7,1.9,-1.5,1.3,-5.0,-0.3,0.0,-0.5],10:[-3.1,0.1,1.5,-0.5,0.7,0.0,0.5,0.5],
  11:[-3.2,-1.2,-0.0,-1.0,4.5,-0.2,0.3,0.4],
- 12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
+ 12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-1.4,-0.8,-0.1,-1.4,1.4,1.1,4.1,2.5],
  14:[0,-.1,-.2,-.1,.1,-1.5,.1,9],15:[1.1,1,.9,1.1,.3,1.7,-.5,-4],
  16:[3.3,2.6,-4.2,-6.7,-4.9,-4.5,-6.6,-2.5]
 };
