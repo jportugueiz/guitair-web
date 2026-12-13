@@ -305,3 +305,25 @@
 #amp-editor .ae-bay [data-model="6"] .ae-mini-knob{width:64px;height:64px;margin:5px 0 7px}
 #amp-editor .ae-bay [data-model="6"] .ae-sw-knob span{font-size:10px;letter-spacing:0}
 #amp-editor .ae-bay [data-model="6"] .ae-sw-knob output{padding:2px;min-width:25px;font-size:11px}
+
+/* Instrument selection. The lens has a dark bezel even on the cyan editor button. */
+.console-navigation .instrument-gallery-button[data-voice-state],
+#amp-editor header button.ae-instruments[data-voice-state] {
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+}
+button[data-voice-state]::before {
+ content:"";display:block;flex:none;width:12px;height:12px;border-radius:50%;
+ --lamp:#50616d;--halo:transparent;
+ background:radial-gradient(circle at 33% 24%,#ffffffce,transparent 24%),
+   radial-gradient(circle at 50% 45%,var(--lamp) 32%,#0008 110%),var(--lamp);
+ box-shadow:0 0 0 2px #09151d,0 1px 0 2.5px #ffffff8c,0 0 9px 2px var(--halo),inset 0 -1px 2px #0006;
+}
+button[data-voice-state="ready"]::before {--lamp:#20ff76;--halo:#0fff76b0}
+button[data-voice-state="pending"]::before {
+ --lamp:#ffb000;--halo:#ff9d00ee;animation:voice-pulse .4s ease-in-out infinite;
+}
+button[data-voice-state="error"]::before {--lamp:#ff3845;--halo:#ff243bba}
+@keyframes voice-pulse {0%,100%{filter:brightness(1.35)}50%{filter:brightness(.44)}}
+@media(prefers-reduced-motion:reduce){
+ button[data-voice-state="pending"]::before {animation:none}
+}

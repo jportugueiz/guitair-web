@@ -3,7 +3,7 @@ import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=voices82';
+import { PedalAudio } from './desktop-audio.js?v=led83';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -502,6 +502,7 @@ function updateLatency(){
   $('#render-quantum').textContent=l.quantumFrames?`${l.quantumFrames} frames · ${(1000*l.quantumFrames/(audio.context?.sampleRate||48000)).toFixed(2)} ms`:'Disponible al iniciar';
 }
 function updateAudioStatus(status){
+  window.dispatchEvent(new Event('guitair-audio-state'));
   const running=status.state==='running', error=status.state==='error';
   $('#engine-dot').className=`status-dot${running?' running':error?' error':''}`;$('#header-dot').className=`live-dot${running?' running':''}`;
   const labels={running:'Motor de audio activo',starting:'Preparando audio…',stopped:'Motor preparado',suspended:'Audio suspendido',interrupted:'Audio interrumpido',error:'Revisa tu conexión de audio'};

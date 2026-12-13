@@ -1,3 +1,4 @@
+import {instrumentLed,instrumentKey} from './instrument-led.js?v=led83';
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=voices82';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
@@ -8,7 +9,7 @@ import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.j
 if(!window.guitairDesktop)await new Promise(resolve=>window.addEventListener("guitair-console-ready",resolve,{once:true}));
 const api=window.guitairDesktop,bridge=window.desktopBridge;
 const {store,catalog}=api;
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=fit-74',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./amp-editor.css?v=led83',import.meta.url);document.head.append(css);
 const opener=document.createElement('button');opener.className='amp-open-editor';opener.textContent='Amplificadores';
 const guitars=document.createElement('button');guitars.type='button';guitars.textContent=bridge.bootstrap.instrument.id==='bass'?'Bajos':'Guitarras';
 opener.type='button';
@@ -121,7 +122,7 @@ function stopPlayback(){
  clearTimeout(replayTimer);request++;playing=false;
  if(activeVoice)fadeOutVoice(activeVoice,audio.currentTime);
  if(drySource){try{drySource.stop();}catch{}drySource.disconnect();drySource=null;}
- const oldBus=previewBus,oldStream=stream,oldPreview=livePreview;livePreview=null;
+ const oldBus=previewBus,oldStream=stream,oldPreview=livePreview;livePreview=null;refreshLed();
  if(oldStream)setTimeout(()=>{oldBus?.disconnect();oldStream.disconnect();oldPreview?.close();},160);
  previewBus=null;stream=null;activeVoice=null;source=null;previewLength=0;
  q('.ae-play').textContent='Escuchar toma real';if(dialog.open)status('Escucha detenida');
@@ -176,7 +177,7 @@ function schedulePreview(){
 }
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds,audition_level:previewParams(store.params,edition).amp_level_db});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
-async function play(){await ensureAudio();const generation=++request;playing=true;q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
+async function play(){await ensureAudio();const generation=++request;playing=true;refreshLed();q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value);
  try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di.wav?v=clean1')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
@@ -218,7 +219,7 @@ async function play(){await ensureAudio();const generation=++request;playing=tru
  next.onended=()=>{next.disconnect();level.disconnect();};
  next.start(start,next.loopStart+(start-previewEpoch)%seconds);
  fadeOutVoice(activeVoice,start);activeVoice={node:next,level};source=next;
- hasPreview=true;status('Toma real en bucle · '+seconds+' s');}
+ hasPreview=true;refreshLed();status('Toma real en bucle · '+seconds+' s');}
  catch(e){if(generation===request){if(!activeVoice)stopPlayback();throw e;}}
 }
 let originalMic={...micDefaults},loadedMicPreset;
@@ -510,14 +511,25 @@ q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
  const buf=await audio.decodeAudioData(await (await fetch(file.url)).arrayBuffer());download(file.micApplied?wavBlob(buf):await printMic(buf,mic),currentName()+'-toma.wav');status('Toma preparada.');
 });
 const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
- edition,store,apply:(changes,label)=>{apply(changes,label);schedulePreview();}
+ edition,store,apply
 });
 const instrumentButton=q('.ae-instruments');
+const refreshLed=instrumentLed([guitars,instrumentButton],()=>({
+ node:playing?livePreview?.node:api.audio.node,
+ loading:playing&&!livePreview,
+ params:store.params
+}));
 instrumentButton.textContent=edition==='bass'?'Elegir bajo':'Elegir guitarra';
 guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery();
+let heardInstrument;
 function syncInstrumentLabel(){
  const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+inputInstrument.activeLabel();
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
+ const signature=instrumentKey(store.params);
+ if(signature===heardInstrument)return;
+ heardInstrument=signature;
+ schedulePreview();
+ refreshLed();
 }
 store.subscribe(syncInstrumentLabel);
 syncInstrumentLabel();

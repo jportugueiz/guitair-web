@@ -111,7 +111,7 @@ export class WebBridge{
     if(!context.audioWorklet)throw Error('La escucha en vivo necesita AudioWorklet.');
     this.previewContexts??=new WeakMap();
     if(!this.previewContexts.has(context)){
-      const loaded=context.audioWorklet.addModule(asset('./worklet-202-or1.js')).catch(error=>{
+      const loaded=context.audioWorklet.addModule(asset('./worklet-208-led83.js')).catch(error=>{
         this.previewContexts.delete(context);
         throw error;
       });
