@@ -103,6 +103,38 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  const resume=document.createElement('button');resume.type='button';resume.hidden=true;
  resume.onclick=()=>{if(previousProfile&&commit(previousProfile.voice,previousProfile.gains,'Emulación activada'))gallery.close();};
  gallery.append(signal,direct,resume,setup);
+ // Optional capture-specific EQ. Preserve the general profile unless explicitly selected.
+ const acousticInputs={
+  7:[['Micrófono · GuitarSet',[-1.3,4.6,2.6,.6,1.3,-3.6,-3.2,-1.2]],['814ce microfoneada (experimental)',[-1.2,1.8,.9,.2,-.2,-.3,-.4,0]]],
+  8:[['Captador magnético · sin piezo',[-.6,.5,.4,-2.4,-.5,-.5,.1,1.2]]],
+  9:[['Captador magnético · sin piezo',[1.4,4.4,-2.2,.5,-5.8,-.5,.6,2.1]]],
+  11:[['Micrófono · GuitarSet',[-2.1,2.9,2.3,-1.4,4.9,-4.7,-2.1,-.8]]]
+ };
+ const capture=document.createElement('div');
+ if(edition==='acoustic')gallery.append(capture);
+ function selectedCapture(v){
+  return edition==='acoustic'&&acousticInputs[v]?.find(([,g])=>centers.every((f,i)=>Math.abs(store.params['instrument_'+f+'_db']-g[i])<.01));
+ }
+ function showCapture(v,label){
+  capture.replaceChildren();
+  const options=acousticInputs[v];
+  if(!options)return;
+  const selected=selectedCapture(v);
+  if(selected)signal.textContent='Activo · '+selected[0]+' → '+label;
+  const choices=options.slice();
+  if(!isDesignVoice(v))choices.push(['Volver al perfil general',voicings[v]]);
+  for(const choice of choices){
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=(options.includes(choice)?'Entrada específica · ':'')+choice[0];
+   button.setAttribute('aria-pressed',String(selected===choice));
+   button.onclick=()=>{
+    if(Number(store.params.instrument_voice)!==v)return;
+    if(commit(v,choice[1],choice[0]+' · '+label)){rememberActive();gallery.close();}
+   };
+   capture.append(button);
+  }
+ }
  const settings=document.createElement('dialog');settings.className='ii-gallery';
  const done=document.createElement('button');done.type='button';done.textContent='Cerrar';settings.append(done);document.body.append(settings);
  done.onclick=()=>settings.close();
@@ -148,6 +180,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
   signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  if(edition==='acoustic')showCapture(voice,active);
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
@@ -182,6 +215,8 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   q('.ii-description').textContent=Number(select.value)>=33?instrumentReference[select.value]:(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
+  const inputProfile=selectedCapture(active);
+  if(inputProfile){status('Activo · '+inputProfile[0]+' → '+current[1]);return;}
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
   status(active===1?'Activo · transferencia eléctrica experimental de pastilla de puente.':measuredPair?'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.':current?(isDesignVoice(active)?'Perfil tonal de diseño · ':'Calibración de usuario · ')+current[1]: 'Entrada directa · referencia de fábrica sin validar.');
  }
