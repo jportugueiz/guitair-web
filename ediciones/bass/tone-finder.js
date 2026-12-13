@@ -82,7 +82,7 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   for(const w of data.warnings){const p=document.createElement('p');p.className='tf-warn';p.textContent='Aviso: '+w.text;warn.append(p);}
   if(data.mixture&&data.mode!=='mix'){const p=document.createElement('p');p.className='tf-warn';p.textContent='El fragmento parece una mezcla densa: la confianza baja. Si puedes, elige un pasaje donde la guitarra o el bajo suenen solos.';warn.append(p);}
   if(data.mode==='mix'){const p=document.createElement('p');p.className='tf-warn';p.textContent='Con una canción completa la estimación es menos segura que con la guitarra sola. Después, calibra el preset con tu guitarra (abajo).';warn.append(p);}
-  msg(`Listo en ${fmt(data.ms/1000)} s. Pulsa PROBAR para oír cada opción en la pedalera a igual volumen; CARGAR la deja aplicada para guardarla como preset. El parecido es una estimación: tu instrumento y tu forma de tocar también cuentan.`);
+  msg(`Listo en ${fmt(data.ms/1000)} s. Pulsa PROBAR para oír cada opción con el nivel compensado. CARGAR la deja aplicada para guardarla como preset. El parecido es una estimación: tu instrumento y tu forma de tocar también cuentan.`);
   const sc=data.options.map(o=>o.score);
   if(sc.length>1&&Math.abs(sc[0]-sc[1])<=2){const p=document.createElement('p');p.className='tf-same';p.textContent=sc.length>2&&Math.abs(sc[0]-sc[2])<=2?'Las tres opciones suenan prácticamente igual con este fragmento: elige por el carácter (cómo responde al tocar fuerte o suave).':'Las opciones 1 y 2 suenan prácticamente igual con este fragmento: elige por el carácter (cómo responde al tocar fuerte o suave).';warn.append(p);}
   const list=el('.tf-results');list.replaceChildren();
@@ -152,12 +152,12 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   async probe(i){const o=results?.options[i];if(!o)throw Error('No hay una opción '+(i+1)+'.');
    return guard(async()=>{player.pause();stopAB();
     if(probing<0)snapshot=getParams?.()||null;
-    await apply(o.id,o.params,filename,{probe:true});probing=i;mark();publish();
+    await apply(o.id,snapshot?{...o.params,input_gain_db:snapshot.input_gain_db}:o.params,filename,{probe:true});probing=i;mark();publish();
     try{await playDemo();}catch{}
-    msg(`Probando la opción ${i+1} (${o.name}) a igual volumen que tu sonido. Pulsa «Volver al sonido original» para deshacer.`);});},
+    msg(`Probando la opción ${i+1} (${o.name}) con el nivel compensado. Pulsa «Volver al sonido original» para deshacer.`);});},
   async restore(){if(probing<0||!snapshot)return;return guard(async()=>{await restore(snapshot);probing=-1;snapshot=null;mark();publish();try{await playDemo();}catch{}msg('Has vuelto a tu sonido original.');});},
   async load(i){const o=results?.options[i];if(!o)throw Error('No hay una opción '+(i+1)+'.');
-   return guard(async()=>{player.pause();stopAB();await apply(o.id,o.params,filename,{probe:false});probing=-1;snapshot=null;mark();publish();
+   return guard(async()=>{player.pause();stopAB();await apply(o.id,snapshot?{...o.params,input_gain_db:snapshot.input_gain_db}:o.params,filename,{probe:false});probing=-1;snapshot=null;mark();publish();
     msg(`Opción ${i+1} cargada: ${o.name}. Ya puedes guardarla como preset con «Guardar y cerrar».`);});},
   get probing(){return probing;},
   get calibrated(){return calibrated;},
@@ -182,5 +182,5 @@ export function mountToneFinder(parent,{edition,ids,names={},apply,stopDemo,play
   g[0].gain.value=k[0];g[1].gain.value=0;src.forEach(s=>s.start());ab={i,btn,src,g,k,side:0};btn.textContent='Oyendo A: referencia · pulsa para B';
  }
  publish();
- return {close(){player.pause();stopAB();if(worker){reset();msg('Análisis detenido.');}},api};
+ return {close(){probing=-1;snapshot=null;mark();player.pause();stopAB();if(worker){reset();msg('Análisis detenido.');}},api};
 }

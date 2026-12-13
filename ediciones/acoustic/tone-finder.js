@@ -1,13 +1,23 @@
-export function mountToneFinder(parent,{edition,ids,apply,stopDemo,playDemo}){
+export function mountToneFinder(parent,{edition,ids,apply,getParams,restore,stopDemo,playDemo}){
  const box=document.createElement('details');box.className='tone-find';
  box.innerHTML=`<summary>Buscar sonido por audio</summary><p>Elige un fragmento donde se escuche bien el instrumento. Comparamos su timbre con configuraciones medidas en esta pedalera.</p>
  <div class="ae-tools"><label>Archivo de referencia <input type="file" accept=".wav,.mp3,.mp2,.mpe,.mpeg,.mpg,.m4a,.ogg,.flac,audio/*"></label>
  <label>Desde <input class="tf-start" type="number" min="0" step=".1" value="0"> s</label><label>Duración <select class="tf-length"><option>4</option><option selected>8</option><option>16</option><option>30</option></select> s</label>
- <button class="tf-analyze" disabled>Analizar fragmento</button></div><audio controls preload="none" hidden></audio><p class="tf-status" role="status"></p><div class="tf-results"></div>`;
+ <button class="tf-analyze" disabled>Analizar fragmento</button></div><audio controls preload="none" hidden></audio><p class="tf-status" role="status"></p><button type="button" hidden class="tf-original">Volver al sonido original</button><div class="tf-results"></div>`;
  parent.insertAdjacentElement('beforebegin',box);
  const el=s=>box.querySelector(s),msg=v=>el('.tf-status').textContent=v;
  let buffer=null,url='',worker=null,token=0,filename='',retained=null;
- const player=el('audio');
+ const player=el('audio'),back=el('.tf-original');
+ let snapshot=null;
+ back.onclick=async()=>{
+  if(!snapshot)return;
+  const buttons=[back,...el('.tf-results').querySelectorAll('button')];
+  buttons.forEach(v=>v.disabled=true);
+  try{
+   player.pause();stopDemo();await restore(snapshot);snapshot=null;back.hidden=true;
+   msg('Has vuelto a tu sonido original.');await playDemo();
+  }catch(e){msg(e.message);}finally{buttons.forEach(v=>v.disabled=false);}
+ };
  player.addEventListener('play',()=>stopDemo());
  player.addEventListener('timeupdate',()=>{if(player.currentTime>=Number(el('.tf-start').value)+Number(el('.tf-length').value))player.pause();});
  function reset(){token++;worker?.terminate();worker=null;el('.tf-results').replaceChildren();el('.tf-analyze').disabled=!buffer;}
@@ -50,10 +60,10 @@ export function mountToneFinder(parent,{edition,ids,apply,stopDemo,playDemo}){
      button.textContent='Escuchar '+letter;
      button.setAttribute('aria-label',button.textContent+' · '+m.name);
      button.onclick=async()=>{
-      const buttons=Array.from(el('.tf-results').querySelectorAll('button'));
+      const buttons=[back,...el('.tf-results').querySelectorAll('button')];
       buttons.forEach(v=>v.disabled=true);
       try{
-       player.pause();stopDemo();await apply(m.id,p,filename);await playDemo();
+       player.pause();stopDemo();snapshot??=getParams();back.hidden=false;await apply(m.id,p,filename);await playDemo();
        msg('Escuchando '+m.name+' · ajuste '+letter+' con la toma real de la pedalera.');
       }catch(e){msg(e.message);}finally{buttons.forEach(v=>v.disabled=false);}
      };
@@ -65,5 +75,5 @@ export function mountToneFinder(parent,{edition,ids,apply,stopDemo,playDemo}){
   };
   w.postMessage({samples,edition,ids},[samples.buffer]);
  };
- return {close(){el('audio').pause();if(worker){reset();msg('Análisis detenido.');}}};
+ return {close(){snapshot=null;back.hidden=true;el('audio').pause();if(worker){reset();msg('Análisis detenido.');}}};
 }

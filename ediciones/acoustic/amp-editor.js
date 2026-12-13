@@ -1,7 +1,7 @@
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=controls-47';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=controls-40';
-import {mountToneFinder} from './tone-finder.js';
+import {mountToneFinder} from './tone-finder.js?v=tone-53';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
 import {mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=controls-40';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=mic-2';
@@ -449,12 +449,29 @@ dialog.addEventListener('benzai-instrument-selected',e=>{
  guitars.textContent=instrumentButton.textContent=(edition==='bass'?'Bajos':'Guitarras')+' · '+e.detail.label;
  if(dialog.open)inputInstrument.openPanel();
 });
-const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPlayback,playDemo:play,apply:async(id,recipe,name)=>{
- const params=Object.fromEntries(Object.entries(recipe).filter(([key])=>catalog.specs[key]));
- // Reset optional amp circuit switches to the same defaults used for the reference render.
- for(const key of Object.keys(catalog.specs)){
-  if(/^(orange_|amp_eq3_|svt_|b15_|marshall_|vox_|aguilar_|roland_|fishman_|twin_|bassman_)/.test(key))params[key]=catalog.specs[key].default;
+const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPlayback,playDemo:play,
+ // Instantánea completa para que PROBAR sea reversible (parámetros + micrófono virtual del editor).
+ getParams:()=>({...store.params,__mic:{...mic},__preset:q(".ae-preset").value}),
+ restore:async values=>{
+  const {__mic,__preset,...rest}=values;
+  const params=Object.fromEntries(Object.entries(rest).filter(([key])=>catalog.specs[key]&&key!=='output_gain_db'));
+  apply(params,'Buscar sonido · volver al sonido original');
+  if(__mic){mic={...__mic};updateMic();}
+  await model(params.amp_type,false);q(".ae-preset").value=__preset;
+ },
+ apply:async(id,recipe,name)=>{
+ // Audition the proposed chain without stacking the previous pedal effects.
+ // Keep the instrument, output trim, tuner and performance controls.
+ const params={};
+ for(const [key,spec] of Object.entries(catalog.specs)){
+  if(/^(orange_|amp_eq3_|svt_|b15_|marshall_|vox_|aguilar_|roland_|fishman_|twin_|bassman_|notch_|delay_|reverb_|mod_)/.test(key)||
+     ['order','fx_routing','amp_input_pad','low_hz','mid_hz','high_hz','mid_q'].includes(key))params[key]=spec.default;
+  if(key.endsWith('_enabled')&&!['metro_enabled','tuner_enabled'].includes(key))params[key]=false;
  }
+ for(const [key,value] of Object.entries(recipe)){
+  if(catalog.specs[key]&&key!=='output_gain_db'&&!(key==='input_gain_db'&&value===0&&edition==='acoustic'))params[key]=value;
+ }
+ params.bypass=false;
  apply(params,'Buscar sonido · '+name);
  mic={...micDefaults};updateMic();await model(id,false);q('.ae-preset').value=(name+' · '+currentName()).slice(0,78);
 }});
