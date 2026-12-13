@@ -409,7 +409,7 @@ q('.ae-play').onclick=protect(()=>playing?stopPlayback():play());
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.dispatchEvent(new MouseEvent("click",{bubbles:true}));a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
 q('.ae-export').onclick=protect(async()=>{if(exporting||rec)return;exporting=true;q('.ae-export').disabled=true;
  try{await ensureAudio();const settings={...mic},title=currentName();status('Renderizando un minuto con el ajuste actual…');const buf=await getBuffer(60);
- download(await printMic(buf,settings,true),title+'-'+settings.model+'.wav');status('Toma de un minuto preparada.');}
+ download(await printMic(buf,settings,true),title+'-'+(profiles[settings.model]?.name||settings.model).replace(/[\\/:*?"<>|]/g,'-')+'.wav');status('Toma de un minuto preparada.');}
  finally{exporting=false;q('.ae-export').disabled=false;}
 });
 q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
