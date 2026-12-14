@@ -66,8 +66,13 @@ export class PedalAudio {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) throw new Error('Tu navegador no admite Web Audio.');
       // Usar la frecuencia real del dispositivo (p. ej. Scarlett a 44,1 kHz en el Mac). Forzar otra puede dejar la entrada muda en Safari.
-      let context;
-      try { context = new Context({ latencyHint }); } catch { context = new Context({ sampleRate: rate, latencyHint }); }
+      // Keep automatic negotiation by default. A user-selected engine rate is explicit.
+      const fixed=options.rate!=null
+      let context=new Context(fixed?{sampleRate:rate,latencyHint}:{latencyHint})
+      if(fixed&&context.sampleRate!==rate){
+        await context.close()
+        throw Error('El navegador no aceptó la frecuencia elegida. Prueba Automática.')
+      }
       if (![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
       this.context = context;
       await context.suspend();
@@ -83,7 +88,7 @@ export class PedalAudio {
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       const constraints = { audio: {
         deviceId: inputId ? { exact: inputId } : undefined,
-        channelCount: { ideal: 2 },
+        channelCount: { ideal: 2 }, ...(fixed?{sampleRate:{ideal:rate}}:{}),
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       }};
       const stream = this.stream = demoUrl ? null : await navigator.mediaDevices.getUserMedia(constraints);
@@ -157,6 +162,7 @@ export class PedalAudio {
       let message = error?.message || 'No se pudo iniciar el audio.';
       if (error?.name === 'NotAllowedError') message = 'Permiso de micrófono denegado. Autorízalo en el navegador y vuelve a iniciar.';
       if (error?.name === 'NotFoundError') message = 'No se encontró una entrada de audio. Conecta tu interfaz y vuelve a iniciar.';
+      if (error?.name === 'NotSupportedError' && options.rate!=null) message='El navegador no pudo usar la frecuencia seleccionada. Prueba Automática.';
       if (error?.name === 'NotReadableError') message = 'La entrada está ocupada o no puede abrirse. Revisa la interfaz y otras aplicaciones.';
       this.status('error', message);
       throw new Error(message, { cause: error });

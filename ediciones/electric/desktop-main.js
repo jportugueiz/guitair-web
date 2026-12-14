@@ -1,4 +1,4 @@
-import {inputCheck} from './input-check.js?v=fx92';
+import {inputCheck} from './input-check.js?v=fx93';
 import {setupRouting} from './fx-routing.js?v=fx91';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
@@ -7,7 +7,7 @@ import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx91';
+import { PedalAudio } from './desktop-audio.js?v=fx93';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -689,7 +689,7 @@ async function startAudio(){
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
-    await audio.start({pair:$('#fx-pair').value,inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value),latencyHint:$('#audio-latency').value});
+    await audio.start({pair:$('#fx-pair').value,inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value)||undefined,latencyHint:$('#audio-latency').value});
     updateLatency();
     if(deviceDialog.classList.contains('device-overlay'))deviceDialog.querySelector('.device-exit').click();
     else deviceDialog.close();

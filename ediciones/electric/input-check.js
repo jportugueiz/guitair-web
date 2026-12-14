@@ -17,6 +17,16 @@ export function inputCheck(audio,refresh){
     probe.textContent=title();use.hidden=true
     show('Toca durante la cuenta. Mide antes de los efectos, sin grabar ni enviar audio.')
   }
+  const rates=document.createElement('p')
+  rates.style.cssText='color:#b0d7ef;margin:6px 0 0;font-size:12px'
+  box.append(rates)
+  function updateRates(){
+    const hz=audio.inputInfo?.sampleRate
+    rates.textContent=audio.running&&!audio.demoMode?'Audio activo · Entrada '+(hz?hz+' Hz':'sin frecuencia informada')+' · Motor '+audio.context.sampleRate+' Hz':''
+    rates.hidden=!rates.textContent
+  }
+  window.addEventListener('guitair-audio-state',updateRates)
+  new MutationObserver(updateRates).observe(dialog,{attributes:true,attributeFilter:['open']})
   reset()
   let task=null
   const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
@@ -41,8 +51,9 @@ export function inputCheck(audio,refresh){
   probe.onclick=async()=>{
     if(task){cancel();return}
     const j=task={locks:[]}
+    const rate=Number($('audio-rate').value)
     use.hidden=true;probe.textContent='Cancelar prueba'
-    for(const el of [input,channel,$('device-start'),$('refresh-devices')]){
+    for(const el of [input,channel,$('audio-rate'),$('device-start'),$('refresh-devices')]){
       j.locks.push([el,el.disabled]);el.disabled=true
     }
     const valid=()=>task===j&&dialog.hasAttribute('open')
@@ -50,7 +61,7 @@ export function inputCheck(audio,refresh){
     j.timeout=setTimeout(()=>fail('E0 · No se pudo iniciar la medición a tiempo. Comprueba el aviso de permiso del navegador.'),30000)
     try{
       show('Abriendo entrada…')
-      j.ctx=new AudioContext()
+      j.ctx=new AudioContext(rate?{sampleRate:rate}:{})
       await j.ctx.resume()
       if(!valid())return
       if(targeted&&!input.value){
@@ -67,7 +78,7 @@ export function inputCheck(audio,refresh){
       const id=input.value
       const same=audio.running&&!audio.demoMode&&audio.stream&&(id===audio.requestedIn||id&&audio.inputInfo?.deviceId===id)
       j.owned=!same
-      const stream=same?audio.stream:await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+      const stream=same?audio.stream:await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,channelCount:{ideal:2},...(rate?{sampleRate:{ideal:rate}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
       if(!valid()){if(j.owned)stop(stream);return}
       j.stream=stream
       const track=stream.getAudioTracks()[0],info=track.getSettings?.()||{}
@@ -91,7 +102,7 @@ export function inputCheck(audio,refresh){
           return meters[i].peak=p
         })
         const remaining=5-(ctx.currentTime-start)
-        const levels=name+' · C1 '+db(l)+(info.channelCount===1?' · mono':' · C2 '+db(r))
+        const levels=name+' · Entrada '+(info.sampleRate?info.sampleRate+' Hz':'sin frecuencia informada')+' · Prueba '+ctx.sampleRate+' Hz · C1 '+db(l)+(info.channelCount===1?' · mono':' · C2 '+db(r))
         if(remaining>0){show('Toca ahora · '+Math.ceil(remaining)+' s · '+levels);return}
         if(track.muted||!track.enabled){fail('E5 · El navegador indica entrada silenciada · '+levels);return}
         const best=Math.max(l,r)
