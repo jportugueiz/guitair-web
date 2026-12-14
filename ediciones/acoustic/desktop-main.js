@@ -1,9 +1,12 @@
+import {setupRouting} from './fx-routing.js?v=fx90';
+import {fxPanel} from './fx-panel.js?v=fx90';
+let fxDetails;
 import {createLedEQ} from './led-eq.js?v=eq81';
 import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=led83';
+import { PedalAudio } from './desktop-audio.js?v=fx90';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -258,7 +261,7 @@ function renderChain() {
     }).join('');
     card.querySelector('.effect-bottom').before(knobs);
     knobs.querySelectorAll('input').forEach(range=>range.addEventListener('change',()=>commit({[range.dataset.hardwareKey]:Number(range.value)},catalog.specs[range.dataset.hardwareKey].label)));
-    card.querySelector('.effect-main').addEventListener('click',()=>selectGroup(effect.name));
+    card.querySelector('.effect-main').addEventListener('click',()=>fxDetails.open(effect.name));
     card.querySelector('.effect-toggle').disabled=store.concert;
     decoratePedal(card,id,params,catalog,commit);
     card.querySelector('.effect-toggle').addEventListener('click',()=>commit(id===0&&enabled?{eq_enabled:false,eq8_enabled:false}:{[effect.enable]:!store.params[effect.enable]},effect.name));
@@ -270,7 +273,7 @@ function renderChain() {
     card.querySelector('.order-prev').addEventListener('click',()=>move(-1));card.querySelector('.order-next').addEventListener('click',()=>move(1));chain.append(card);
   });
   hardware?.mount(chain);
-  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>{window.guitairLiveWorkspace?.setView(false);selectGroup(name);},hardware,format:formatHardwareValue});
+  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>['Drive','Wah','Cabina','Pitch / octavador'].includes(name)?fxDetails.open(name):(window.guitairLiveWorkspace?.setView(false),selectGroup(name)),hardware,format:formatHardwareValue});
   const restore=focusId?document.getElementById(focusId):focusKey?[...chain.querySelectorAll('[data-focus-key]')].find(button=>button.dataset.focusKey===focusKey):null;
   if(restore&&restore!==focused&&chain.contains(restore))restore.focus({preventScroll:true});
   $('.chain-route>span:nth-of-type(2)').textContent=params.order.map(i=>['EQ','COMP','MOD','DELAY','REVERB'][i]).join(' · ');
@@ -307,7 +310,7 @@ else window.addEventListener('resize',alignEqScale);
 document.fonts?.ready.then(alignEqScale);
 $('#graphic-eq-toggle').addEventListener('click',()=>commit({eq8_enabled:!store.params.eq8_enabled},'EQ gráfico de 8 bandas'));
 $('#graphic-eq-reset').addEventListener('click',()=>commit(Object.fromEntries(EQ_FREQUENCIES.flatMap(frequency=>[[`eq8_${frequency}_db`,0],[`eq8_${frequency}_type`,0]])),'Restablecer EQ gráfico'));
-$('#legacy-eq-button').addEventListener('click',()=>selectGroup('Ecualizador'));
+$('#legacy-eq-button').addEventListener('click',()=>{const dlg=$('#fx-details');if(dlg?.open){dlg.addEventListener('close',()=>fxDetails.open('Ecualizador'),{once:true});dlg.close();}else fxDetails.open('Ecualizador');});
 $('#metro-toggle').addEventListener('click',()=>commit({metro_enabled:!store.params.metro_enabled},'Metrónomo'));
 $('#metro-settings').addEventListener('click',()=>selectGroup('Metrónomo'));
 $('#metro-tempo').addEventListener('change',event=>commit({bpm:Number(event.target.value)},'Tempo del metrónomo'));
@@ -455,8 +458,8 @@ function pedalEdit(key,value,p){
   }
   return changes;
 }
-const pedalStage=key=>GROUPS.Ecualizador.includes(key)?'eq':key.split('_')[0];
-const pedalKey=key=>GROUPS.Ecualizador.includes(key)||/^(saturation|pitch|wah|cab|mod|comp|delay|reverb)_/.test(key);
+const pedalStage=key=>key.startsWith('eq8_')?'eq8':GROUPS.Ecualizador.includes(key)?'eq':key.split('_')[0];
+const pedalKey=key=>key.startsWith('eq8_')||GROUPS.Ecualizador.includes(key)||/^(saturation|pitch|wah|cab|mod|comp|delay|reverb)_/.test(key);
 // Stream edits without replacing the DOM under the pointer. 'change' commits once.
 document.addEventListener('input',event=>{
   const el=event.target;
@@ -641,11 +644,11 @@ async function startAudio(){
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
-    await audio.start({inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value),latencyHint:$('#audio-latency').value});
+    await audio.start({pair:$('#fx-pair').value,inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value),latencyHint:$('#audio-latency').value});
     updateLatency();
     if(deviceDialog.classList.contains('device-overlay'))deviceDialog.querySelector('.device-exit').click();
     else deviceDialog.close();
-    notify('Audio activo. Los medidores muestran la señal real.','success');
+    notify(audio.outputNote||'Audio activo. Los medidores muestran la señal real.',audio.outputNote?'warning':'success');
   }catch(error){if(!deviceDialog.hasAttribute('open'))openDevices(true);deviceNotice(error.message);deviceDialog.scrollTop=0;}
   finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;}
 }
@@ -750,7 +753,18 @@ async function initialize(){
     mountDemoAccess();mountDemo({store,audio,catalog,notify,soundcheck});
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
-    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();try{window.guitairStudio=mountStudio({store,audio,notify});}catch(e){window.guitairStudioError=String(e);notify('Estudio no disponible: '+e.message,'error');}
+    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
+    fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);
+    $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
+      e.preventDefault();e.stopImmediatePropagation();fxDetails.open('EQ8');
+    },true);
+    $('a[href="#effect-chain"]').addEventListener('click',e=>{
+      e.preventDefault();window.guitairLiveWorkspace.setView(true);$('[data-bank="space"]').click();
+    });
+    $('a[href="#performance-deck"]').addEventListener('click',e=>{
+      e.preventDefault();window.guitairLiveWorkspace.setView(true);$('[data-bank="guitar"]').click();
+    });
+    try{window.guitairStudio=mountStudio({store,audio,notify});}catch(e){window.guitairStudioError=String(e);notify('Estudio no disponible: '+e.message,'error');}
     assistant.learn({getContext:()=>({params:store.params,concert:store.concert,running:audio.running,demo:audio.demoMode,solo:Boolean(metrics?.solo),preset:store.currentPreset?.name,section:store.currentPreset?.hierarchy.section,native:metrics||{},confirmed:Boolean(metrics)&&!audio._connectionFailed})}).then(sg=>{
       ainsteinLibrary=sg;window.guitairAInstein=sg;const panel=mountKnowledgePanel({sg,notify});
       voicePanel=mountNativeVoice({store,audio,propose,approveProposal:approvePendingProposal,cancelProposal:cancelPendingProposal,query:panel.query,notify});

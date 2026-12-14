@@ -1,3 +1,4 @@
+import {routeOutput} from './fx-routing.js?v=fx90';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
 import {PedalAudio as BrowserAudio} from './audio.js?v=led83';
@@ -24,15 +25,18 @@ export class PedalAudio extends BrowserAudio{
   connectOutput(node,ctx){
     this.ampOutput=ctx.createGain();
     this.appliedCabinetMic=this.cabinetMic();this.updateAmpMic=micChain(ctx,node,this.ampOutput,this.micSettings());
-    this.ampOutput.connect(ctx.destination);
+    this.monitor=ctx.createGain();this.ampOutput.connect(this.monitor);
+    if(this.outputNote&&this.pair==='78')throw Error(this.outputNote)
+    routeOutput(ctx,this.monitor,this.pair);
   }
   async stop(){
+    this.monitor?.disconnect();this.monitor=null;
     this.ampOutput?.disconnect();
     this.ampOutput=null;this.updateAmpMic=null;
     await super.stop();
   }
   async start(options={}){
-    this.outputNote='';await super.start(options);
+    this.outputNote='';this.pair=options.pair||'stereo';await super.start(options);
     const i=this.inputInfo,rate=this.context?.sampleRate;
     // Se muestra en la barra del motor: qué interfaz, cuántos canales y a qué frecuencia entró de verdad.
     this.nativeStatus={backend:i?`${i.label||'Entrada'} · ${i.channelCount||'?'} canal(es) · ${(rate/1000).toLocaleString('es')} kHz${this.outputNote?' · '+this.outputNote:''}`:'Web Audio'};
