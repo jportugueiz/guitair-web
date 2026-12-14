@@ -1,6 +1,6 @@
 import {captureError,openInput,stopTracks} from './capture-io.js?v=fx94'
 // Measure only the selected capture stream. No recorder, DSP or audible path.
-export function inputCheck(audio,refresh){
+export function inputCheck(audio,refresh,startAudio){
   const $=id=>document.getElementById(id)
   const dialog=$('device-dialog'),input=$('input-device'),channel=$('input-channel')
   const box=document.createElement('section')
@@ -12,6 +12,10 @@ export function inputCheck(audio,refresh){
   document.head.append(css)
   const probe=$('input-probe'),result=$('input-result'),use=$('input-use')
   const targeted=new URLSearchParams(location.search).get('entrada')==='1818'
+  const direct=document.createElement('button')
+  direct.id='input-direct';direct.type='button';direct.className='button primary'
+  direct.textContent='Conectar C1 a 7/8'
+  if(targeted){probe.before(direct);probe.className='button subtle'}
   const title=()=>targeted&&!input.value?'Probar PreSonus 1/2 · 5 s':'Probar entrada · 5 s'
   const show=(s,error=false)=>{box.toggleAttribute('data-error',error);result.textContent=s}
   const reset=()=>{
@@ -39,6 +43,7 @@ export function inputCheck(audio,refresh){
     j.ctx?.close().catch(()=>{})
     for(const [el,value] of j.locks)el.disabled=value
     probe.textContent=title()
+    direct.disabled=false
   }
   function cancel(){
     if(task){end(task);reset()}
@@ -49,13 +54,17 @@ export function inputCheck(audio,refresh){
   window.addEventListener('pagehide',cancel)
   const db=n=>n===0?'silencio':Math.round(20*Math.log10(n))+' dB'
   const available=o=>/audiobox|1818|presonus/i.test(o.text)&&o.value&&!o.disabled
-  probe.onclick=async()=>{
+  probe.onclick=()=>measure(false)
+  direct.onclick=()=>measure(true)
+  async function measure(connect){
     if(task){cancel();return}
     if(audio.starting||audio.stopping){show('Espera a que termine de iniciar o detenerse el audio.');return}
+    if(connect&&audio.running){show('Detén el audio activo antes de conectar la PreSonus.',true);return}
+    direct.disabled=true
     const j=task={locks:[],controller:new AbortController()}
     const rate=Number($('audio-rate').value)
     use.hidden=true;probe.textContent='Cancelar prueba'
-    for(const el of [input,channel,$('audio-rate'),$('device-start'),$('refresh-devices')]){
+    for(const el of [input,channel,$('audio-rate'),$('device-start'),$('refresh-devices'),$('output-device'),$('fx-pair'),$('audio-latency')]){
       j.locks.push([el,el.disabled]);el.disabled=true
     }
     const valid=()=>task===j&&dialog.hasAttribute('open')
@@ -66,13 +75,13 @@ export function inputCheck(audio,refresh){
       // Start from the click, but never wait for the output to open before
       // requesting the input. Chromium can analyze without any speaker device.
       const Context=window.AudioContext||window.webkitAudioContext
-      const opts=rate?{sampleRate:rate}:{}
+      const opts={latencyHint:$('audio-latency').value,...(rate?{sampleRate:rate}:{})}
       if('setSinkId' in Context.prototype){
         try{j.ctx=new Context({...opts,sinkId:{type:'none'}})}catch{}
       }
       j.ctx??=new Context(opts)
       j.ctx.resume().catch(()=>{})
-      if(targeted&&!input.value){
+      if(targeted&&(!input.value||connect)){
         if(!await refresh({signal,step})||!valid()){fail('E8 · Se interrumpió la búsqueda de entradas. Vuelve a probar.');return}
         const devices=[...input.options].filter(available)
         const first=devices.filter(o=>/\b1\s*[/&+,\-–]\s*2\b/.test(o.text))
@@ -82,10 +91,17 @@ export function inputCheck(audio,refresh){
           return
         }
         input.value=match.value
+        if(connect){
+          const outs=[...$('output-device').options].filter(o=>available(o)&&/\b7\s*[/&+,\-–]\s*8\b/.test(o.text))
+          if(outs.length!==1){fail('E11 · No se identificó una salida PreSonus 7/8 única. Revisa la lista de salidas.');return}
+          $('output-device').value=outs[0].value
+          $('fx-pair').value='stereo'
+          channel.value='0'
+        }
       }
       if(input.selectedOptions[0]?.disabled){fail('E2 · La entrada está desconectada. Actualiza la lista.');return}
       const id=input.value
-      const same=audio.running&&!audio.demoMode&&audio.stream&&(id===audio.requestedIn||id&&audio.inputInfo?.deviceId===id)
+      const same=!connect&&audio.running&&!audio.demoMode&&audio.stream&&(id===audio.requestedIn||id&&audio.inputInfo?.deviceId===id)
       j.owned=!same
       const stream=same?audio.stream:await openInput({audio:{deviceId:id?{exact:id}:undefined,channelCount:{ideal:2},...(rate?{sampleRate:{ideal:rate}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}},{signal,step,name:input.selectedOptions[0]?.text})
       if(!valid()){if(j.owned)stop(stream);return}
@@ -122,11 +138,28 @@ export function inputCheck(audio,refresh){
         })
         const remaining=5-(now-start)
         const levels=name+' · Entrada '+(info.sampleRate?info.sampleRate+' Hz':'sin frecuencia informada')+' · Prueba '+ctx.sampleRate+' Hz · C1 '+db(l)+(info.channelCount===1?' · mono':' · C2 '+db(r))
+        if(connect&&l>.003&&now-start>=.25&&!track.muted&&track.enabled){
+          clearInterval(j.timer)
+          source.disconnect(split);split.disconnect();silent.disconnect()
+          step('Canal 1 '+db(l)+' · sigue tocando mientras se conecta el motor…')
+          const liveInput={ctx,stream,source,id,signal,step,accept(){
+            j.owned=false;j.source=null;j.ctx=null;end(j)
+            show('Canal 1 verificado · salida 7/8')
+          }}
+          // Ownership transfers only on successful startup. Cancel, close
+          // or failure releases the input, including during a delayed start.
+          startAudio({liveInput}).then(ok=>{
+            if(!ok&&task===j)fail('No se pudo completar la conexión. Revisa el aviso de arriba.')
+          }).catch(e=>fail(captureError(e)))
+          return
+        }
         if(remaining>0){show('Toca ahora · '+Math.ceil(remaining)+' s · '+levels);return}
         if(track.muted||!track.enabled){fail('E5 · El navegador indica entrada silenciada · '+levels);return}
-        const best=Math.max(l,r)
+        if(connect&&r>.003&&l<=.003){fail('Señal solo en canal 2. Usa «Probar entrada» para seleccionar ese canal.');return}
+        const best=connect?l:Math.max(l,r)
         if(best<.0001){fail('E6 · Sin señal antes de los efectos · '+levels);return}
         if(best<.003){fail('E7 · Nivel muy bajo. Revisa el volumen del instrumento y la ganancia de entrada · '+levels);return}
+        if(connect){fail('E7 · Señal insuficiente en el canal 1.');return}
         const c=info.channelCount===1||l>=r?0:1
         end(j)
         show('Señal detectada · '+levels+' · Comprueba que responde al tocar.')

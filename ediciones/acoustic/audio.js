@@ -54,14 +54,23 @@ export class PedalAudio {
       // Usar la frecuencia real del dispositivo (p. ej. Scarlett a 44,1 kHz en el Mac). Forzar otra puede dejar la entrada muda en Safari.
       // Keep automatic negotiation by default. A user-selected engine rate is explicit.
       const fixed=options.rate!=null
-      let context=new Context(fixed?{sampleRate:rate,latencyHint}:{latencyHint})
+      const live=options.liveInput
+      // The explicit PreSonus connection transfers the very same source,
+      // stream and running clock used to measure the input. No second open.
+      let context=live?.ctx??new Context(fixed?{sampleRate:rate,latencyHint}:{latencyHint})
       if(fixed&&context.sampleRate!==rate){
         await context.close()
         throw Error('El navegador no aceptó la frecuencia elegida. Prueba Automática.')
       }
-      if (![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
+      if (!live && ![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
       this.context = context;
-      await bounded(context.suspend(),8000,'E10 · El motor no pudo preparar la salida de audio.');
+      if(live){
+        this.stream=live.stream;
+        const track=this.stream.getAudioTracks()[0];
+        const actual=track?.getSettings?.().deviceId;
+        if(live.id!==inputId||(actual&&actual!==inputId)||track?.readyState!=='live'||!track.enabled||track.muted)
+          throw Error('E4 · La entrada cambió o se desconectó al iniciar el motor.');
+      }else await bounded(context.suspend(),8000,'E10 · El motor no pudo preparar la salida de audio.');
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
@@ -78,7 +87,7 @@ export class PedalAudio {
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       }};
       const capture=this.captureController=new AbortController();
-      const stream = demoUrl ? null : await openInput(constraints,{signal:capture.signal});
+      const stream = demoUrl ? null : live?.stream??await openInput(constraints,{signal:capture.signal});
       if (this.epoch !== epoch) { stream?.getTracks().forEach(t => t.stop()); throw new Error('Inicio de audio cancelado.'); }
       this.stream=stream;
       let demoBuffer = null;
@@ -88,7 +97,18 @@ export class PedalAudio {
         demoBuffer = await context.decodeAudioData(await response.arrayBuffer());
       }
       if (this.epoch !== epoch) { stream?.getTracks().forEach(track => track.stop()); throw new Error('Inicio de audio cancelado.'); }
-      if (outputId && outputId !== 'default') {
+      if(live){
+        // A named 7/8 endpoint is already a stereo pair. Never fall back
+        // silently to the system speakers or remap it to channels 7/8 again.
+        if(!outputId||!context.setSinkId)throw Error('E11 · Para elegir la salida 7/8 directamente abre el enlace en Chrome o Edge.');
+        try{
+          await bounded(context.setSinkId(outputId),6000,'E11 · La salida 7/8 no respondió.',live.signal);
+          if('sinkId' in context && context.sinkId!==outputId)throw Error('Salida incorrecta');
+        }catch(error){
+          if(live.signal.aborted)throw error;
+          throw Error('E11 · El navegador no pudo activar la salida 7/8. Comprueba la salida de Windows.');
+        }
+      }else if (outputId && outputId !== 'default') {
         if (context.setSinkId) { try { await bounded(context.setSinkId(outputId),8000,'E11 · La selección de salida no respondió.'); } catch (e) { if(e.message?.startsWith('E11'))throw e; this.outputNote = 'No se pudo elegir esa salida; suena por la salida del sistema.'; } }
         else this.outputNote = 'Este navegador usa la salida del sistema: elige tu interfaz en Ajustes del Sistema › Sonido › Salida.';
       }
@@ -100,6 +120,8 @@ export class PedalAudio {
         channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
         processorOptions: { module, channel, params: this.params },
       });
+      let markReady,blocks=0,peakIn=0,peakOut=0
+      const flowing=live&&new Promise(resolve=>{markReady=resolve})
       const ready = new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('El motor de audio no respondió.')), 20000);
         this.cancelReady = () => { clearTimeout(timeout); reject(new Error('Inicio de audio cancelado.')); };
@@ -107,6 +129,14 @@ export class PedalAudio {
           if(data.type==='loop-rpc'){const pending=this.loopRequests.get(data.id);if(pending){this.loopRequests.delete(data.id);clearTimeout(pending.timer);data.error?pending.reject(new Error(data.error)):pending.resolve(data.result);}}
           if (data.type === 'ready') { clearTimeout(timeout); this.cancelReady = null; resolve(); }
           if (data.type === 'metrics') {
+            if(markReady){
+              blocks++
+              peakIn=Math.max(peakIn,data.metrics.input_peak||0)
+              peakOut=Math.max(peakOut,data.metrics.output_peak||0)
+              if(blocks>=2&&peakIn>.001&&peakOut>.0001){
+                markReady();markReady=null
+              }
+            }
             if(data.metrics.render_quantum_frames)this.latency.quantumFrames=data.metrics.render_quantum_frames;
             this.onMetrics?.({ ...data.metrics, baseLatencyMs: this.latency.baseMs,
               outputLatencyMs: this.latency.outputMs });
@@ -120,7 +150,7 @@ export class PedalAudio {
       });
       await ready;
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
-      this.source = demoBuffer ? context.createBufferSource() : context.createMediaStreamSource(stream);
+      this.source = demoBuffer ? context.createBufferSource() : live?.source??context.createMediaStreamSource(stream);
       this.demoMode = Boolean(demoBuffer);
       if (demoBuffer) { this.source.buffer = demoBuffer; this.source.loop = true; this.source.loopStart = Math.max(0, Math.min(demoBuffer.duration || 0, Number(options.demoLoopStart) || 0)); }
       this.inputChannel = channel;
@@ -131,13 +161,21 @@ export class PedalAudio {
       });
       context.onstatechange = () => {
         if (this.stopping || this.epoch !== epoch) return;
+        if (this.starting && live) return;
         if (context.state === 'running') this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
         else if (context.state === 'suspended' || context.state === 'interrupted') {
           this.status(context.state, 'Audio interrumpido. Pulsa Iniciar para reconectar.');
         }
       };
-      await bounded(context.resume(),8000,'E10 · No arrancó el reloj del motor. Comprueba la salida de audio seleccionada.');
+      if(context.state!=='running')await bounded(context.resume(),8000,'E10 · No arrancó el reloj del motor. Comprueba la salida de audio seleccionada.');
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      if(live){
+        live.step('Toca ahora · comprobando el canal 1 y la salida del motor…')
+        await bounded(flowing,8000,()=>blocks<2?'E12 · La salida 7/8 se abrió pero el motor no está recibiendo bloques de audio.':
+          peakIn<=.001?'E13 · La entrada funcionó en la prueba pero el motor no recibió una nota. Toca mientras se conecta.':
+          'E14 · El motor recibe el canal 1 pero no genera señal de salida. Revisa el afinador, la puerta y el volumen.',live.signal)
+        if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.')
+      }
       if (demoBuffer) this.source.start();
       const base = Number.isFinite(context.baseLatency) ? context.baseLatency * 1000 : null;
       const output = Number.isFinite(context.outputLatency) ? context.outputLatency * 1000 : null;

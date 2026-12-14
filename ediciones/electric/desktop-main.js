@@ -1,5 +1,5 @@
 import {captureError} from './capture-io.js?v=fx94';
-import {inputCheck} from './input-check.js?v=fx94';
+import {inputCheck} from './input-check.js?v=fx95';
 import {setupRouting} from './fx-routing.js?v=fx91';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
@@ -8,7 +8,7 @@ import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx94';
+import { PedalAudio } from './desktop-audio.js?v=fx95';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -655,7 +655,7 @@ function openDevices(direct=false){
   if(direct && navigator.mediaDevices?.getUserMedia){
     awaitingDeviceGesture=true;
     deviceNotice(new URLSearchParams(location.search).get('entrada')==='1818'
-      ?'Pulsa «Probar PreSonus 1/2» y toca cuando empiece la cuenta.'
+      ?'Para tocar en vivo, baja los audífonos y pulsa «Conectar C1 a 7/8». Toca hasta que se abra la pedalera.'
       :'Pulsa «Actualizar dispositivos» y permite el micrófono para elegir tu interfaz.');
   }else refreshDevices();
 }
@@ -684,7 +684,7 @@ $('#device-button').addEventListener('keydown',event=>{
   if(event.key===' '){event.preventDefault();event.currentTarget.click();}
 });
 $('#refresh-devices').addEventListener('click',refreshDevices);
-async function startAudio(){
+async function startAudio({liveInput}={}){
   if(busyAudio)return;
   if(['#input-device','#output-device'].some(k=>$(k).selectedOptions[0]?.disabled)){
     deviceNotice('El dispositivo elegido se desconectó. Actualiza la lista y vuelve a elegirlo.');return;
@@ -693,12 +693,20 @@ async function startAudio(){
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
-    await audio.start({pair:$('#fx-pair').value,inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value)||undefined,latencyHint:$('#audio-latency').value});
+    await audio.start({liveInput,pair:$('#fx-pair').value,inputId:$('#input-device').value,outputId:$('#output-device').value,channel:Number($('#input-channel').value),rate:Number($('#audio-rate').value)||undefined,latencyHint:$('#audio-latency').value});
+    if(liveInput?.signal.aborted){await audio.stop();return false}
+    liveInput?.accept()
     updateLatency();
     if(deviceDialog.classList.contains('device-overlay'))deviceDialog.querySelector('.device-exit').click();
     else deviceDialog.close();
     notify(audio.outputNote||'Audio activo. Los medidores muestran la señal real.',audio.outputNote?'warning':'success');
-  }catch(error){if(!deviceDialog.hasAttribute('open'))openDevices(true);deviceNotice(error.message);deviceDialog.scrollTop=0;}
+    return true;
+  }catch(error){
+    if(liveInput?.signal.aborted)return false;
+    if(!deviceDialog.hasAttribute('open'))openDevices(true);
+    deviceNotice(error.message);deviceDialog.scrollTop=0;
+    return false;
+  }
   finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;window.dispatchEvent(new Event('guitair-audio-state'));}
 }
 $('#device-start').addEventListener('click',startAudio);
@@ -836,7 +844,7 @@ async function initialize(){
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
     mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
-    fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices);
+    fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices,startAudio);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
       e.preventDefault();e.stopImmediatePropagation();fxDetails.open('EQ8');
     },true);
