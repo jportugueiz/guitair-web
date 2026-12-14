@@ -1,8 +1,12 @@
+import {bypassPedals} from './lab-pedales/rack.js?v=fx98'
+import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=fx98'
+import {ampLevel} from '../amp-levels.js?v=fx98'
+const edition=document.documentElement.dataset.edition
 import {bounded,stopTracks} from './capture-io.js?v=fx94';
 import {routeOutput} from './fx-routing.js?v=fx91';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=fx97';
+import {PedalAudio as BrowserAudio} from './audio.js?v=fx98';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{onMetrics?.(m);window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));},onStatus});
@@ -23,6 +27,8 @@ export class PedalAudio extends BrowserAudio{
   set(params,options){
     if(this.touchProfile)params={...params,...this.touchProfile.values};
     const res=super.set(params,options);this.lastParams=this.params;
+    tempo(this.params);bypassPedals(this.params.bypass)
+    if(this.ampOutput)this.ampOutput.gain.setTargetAtTime(ampLevel(this.params,edition),this.context.currentTime,.018)
     const c=this.cabinetMic();if(c!==this.appliedCabinetMic){this.appliedCabinetMic=c;this.updateAmpMic?.(this.micSettings());}
     return res;
   }
@@ -30,10 +36,12 @@ export class PedalAudio extends BrowserAudio{
     this.ampMic={...micDefaults,...value};delete this.ampMic.capturedWith;
     this.updateAmpMic?.(this.micSettings());
   }
-  connectOutput(node,ctx,live){
+  async connectOutput(node,ctx,live){
     this.ampOutput=ctx.createGain();
     this.appliedCabinetMic=this.cabinetMic();this.updateAmpMic=micChain(ctx,node,this.ampOutput,this.micSettings());
-    this.monitor=ctx.createGain();this.ampOutput.connect(this.monitor);
+    this.monitor=ctx.createGain();this.ampOutput.gain.value=ampLevel(this.params,edition)
+    await connectOrbit(ctx,this.ampOutput,this.monitor)
+    if(ctx!==this.context)throw Error('Audio detenido')
     if(this.outputNote&&this.pair==='78')throw Error(this.outputNote)
     if(!live){routeOutput(ctx,this.monitor,this.pair);return}
     // Keep a zero-gain connection to the original clock. Only the processed
@@ -71,6 +79,7 @@ export class PedalAudio extends BrowserAudio{
     if(player){player.onerror=null;player.pause();player.srcObject=null}
     stopTracks(this.playbackBus?.stream);this.playbackBus=null
     this.silentClock?.disconnect();this.silentClock=null
+    stopOrbit()
     this.monitor?.disconnect();this.monitor=null;
     this.ampOutput?.disconnect();
     this.ampOutput=null;this.updateAmpMic=null;

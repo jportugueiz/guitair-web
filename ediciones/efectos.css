@@ -1,0 +1,55 @@
+#app .guitar-bank-controls{overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap!important;scrollbar-width:thin;scrollbar-color:#427486 #02060a}
+#app .guitar-bank-controls button{flex-shrink:0;white-space:nowrap}
+#app #orbit-open{color:#e0bcff!important;border-color:#9a68d5!important;background:linear-gradient(#38264a,#170e27)!important}
+#app #orbit-open[aria-pressed=true]{box-shadow:inset 0 0 18px #964affb0!important}
+#app #pedals-open{border-color:#dcac62!important;color:#ffce91!important}
+#fx-details #fx-controls{background:linear-gradient(110deg,#090c10aa,#0e131abe),url(./metal98.png) center/140% 175%}
+#fx-details #fx-controls .hw-rot{filter:drop-shadow(0 4px 4px #000)}
+#orbit{width:fit-content;max-width:98vw;max-height:96dvh;padding:0;overflow:auto;box-sizing:border-box;margin:auto;border-radius:18px;border:1px solid #514866;color:#f7f6fb;background:linear-gradient(120deg,#08090c,#181421);box-shadow:0 20px 80px #000c;scrollbar-color:#64547d #0a0a14}
+#orbit[open]{display:grid;grid-template-columns:minmax(0,auto) minmax(220px,290px);align-items:center}
+#orbit::backdrop,#pedals-panel::backdrop{background:#000b;backdrop-filter:blur(6px)}
+#orbit #orb-pedal{position:relative;aspect-ratio:388/534;width:min(56vw,68dvh,590px);background:url(./black-4.png) right bottom / 395.876289% 191.7603% no-repeat;isolation:isolate}
+#orbit #orb-params label,#orbit #orb-pedal button{position:absolute;width:21%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;margin:0;padding:0}
+#orbit #orb-params i{position:absolute;inset:18.09%;border-radius:50%;background:url(./black-4.png) no-repeat;background-size:2953.84615% 1969.23077%;transform:rotate(var(--turn));pointer-events:none}
+#orbit #orb-params i:after{content:"";display:block;position:absolute;width:6%;height:36%;left:47%;top:1%;background:#fff8e8;box-shadow:0 0 5px #db9d45;border-radius:2px}
+#orbit.lit #orb-params i:after{box-shadow:0 0 5px #69e4ff,0 0 12px #05edff}
+#orbit #orb-params input{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;touch-action:none;cursor:ns-resize;margin:0}
+#orbit #orb-params label:focus-within,#orbit #orb-pedal button:focus-visible{outline:2px solid #80efff;outline-offset:2px}
+#orbit #orb-pedal button{top:78.1%;border:none;box-shadow:none;min-height:0;font-size:0;background:none;cursor:pointer;transition:filter .15s}
+#orbit #orb-pedal button:disabled{cursor:default}
+#orbit #orb-active{left:25.26%}
+#orbit #orb-hold{left:74.48%}
+#orbit #orb-pedal button:after{content:"";position:absolute;inset:27%;border-radius:50%;transition:box-shadow .1s}
+#orbit #orb-pedal button:active:not(:disabled):after{box-shadow:inset 0 4px 14px #000d}
+#orbit #orb-pedal button[aria-pressed=true]:after{box-shadow:0 0 3px 1px #fff,0 0 9px 4px #9564ff,0 0 25px 3px #9250ff,inset 0 3px 7px #000a}
+#orbit #orb-pedal:after{content:"";position:absolute;left:30%;top:54%;width:39%;height:16%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#050523b0,#02020a2a 67%,transparent 70%);transition:opacity .25s}
+#orbit.lit #orb-pedal:after{background:radial-gradient(ellipse,#ba66ff66,#587cff33 50%,transparent 70%);filter:drop-shadow(0 0 12px #9b30ff);mix-blend-mode:screen}
+#orbit #orb-panel{padding:clamp(12px,2vw,24px);text-align:left;background:linear-gradient(125deg,#171720ed,#080810ee),url(./metal98.png) center/cover;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.8dvh,18px)}
+#orbit header,#orbit #orb-values label,#orbit #orb-indicators{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#orbit small{font:700 11px ui-monospace,monospace;letter-spacing:.1em;color:#bfafce}
+#orbit h2{font-size:clamp(22px,3vw,36px);letter-spacing:.13em;line-height:1;margin:0}
+#orbit output{font:600 15px ui-monospace,monospace;color:#87f2ff}
+#orbit #orb-values label{padding:clamp(3px,1dvh,9px) 0;border-bottom:1px solid #ffffff1c;font-size:14px;color:#d9d3eb;cursor:pointer}
+#orbit #orb-values label.selected{color:white;text-shadow:0 0 9px #d756ff}
+#orbit #orb-indicators{justify-content:flex-start;gap:20px;font:700 12px ui-monospace,monospace;letter-spacing:.1em}
+#orbit #orb-indicators span:before{display:inline-block;content:"";width:9px;height:9px;margin-right:8px;border-radius:50%;background:#40404b}
+#orbit.lit #orb-indicators span:first-child:before,#orbit.holding #orb-indicators span:last-child:before{background:white;box-shadow:0 0 5px 2px #9952ff,0 0 14px 4px #895aff}
+#orbit #orb-reset,#orbit #orb-close{background:linear-gradient(#302d3f,#111119);color:white;font-weight:650;border-radius:8px;border:1px solid #646673;min-height:34px;box-shadow:0 3px 6px #000;font-size:13px;padding:6px 10px;cursor:pointer}
+#orbit #orb-reset{margin-top:auto}
+#orbit p{margin:0;font-size:13px;color:#def8ff;line-height:1.38}
+#orbit #orb-tips{color:#a7a6b6;font-size:12px}
+@media(max-width:600px) and (orientation:portrait){
+ #orbit[open]{display:block;width:96vw}
+ #orbit #orb-pedal{width:100%}
+ #orbit #orb-values{display:flex;flex-wrap:wrap;gap:8px}
+ #orbit #orb-values label{flex:1 0 90px}
+ #orbit #orb-close{position:absolute;right:5px;top:4px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #orbit[open]{align-items:start}
+ #orbit #orb-pedal{position:sticky;top:0}
+ #orbit #orb-panel{gap:5px;padding:9px}
+ #orbit #orb-values label{padding:2px 0}
+}
+@media(max-height:800px){#app .effect-chain .effect-card[data-pedal]{padding-block:8px!important}}
+@media(max-width:1100px){#app .effect-chain .effect-card[data-pedal]{padding-inline:6%!important}}

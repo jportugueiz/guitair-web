@@ -1,0 +1,79 @@
+/* GuitAIr Studio · Black Edition — sólo acabados, sin variar geometría ni hit testing. */
+:root {
+ --acc:#38e2ff; --lime:#6aeaff; --orange:#57d7ff; --ok:#7af2ff; --rec:#ff415d;
+ --bg:#050709; --panel:#0b0e10; --panel2:#101419; --line:#202730; --line2:#333f49;
+ --grain:repeating-linear-gradient(0deg,#fff0 0 1px,#ffffff05 1px 2px,#0002 2px 3px,#fff0 3px 5px,#0001 5px 6px);
+ --alloy:var(--grain),linear-gradient(108deg,#fff0 4%,#fff1 27%,#fff0 55%,#0003 80%,#ffffff09),
+   linear-gradient(#21262c,#101318 55%,#0b0d10);
+ --rim:inset 0 1px #fafcff4a,inset 1px 0 #829bad38,inset -1px 0 #9baab41a,inset 0 -2px #000b,0 2px 5px #000a;
+ --keyface:linear-gradient(115deg,#ffffff08,#fff0 44%,#080b1044),
+   linear-gradient(#373e45,#22272d 12%,#161b20 79%,#0d1015 88%,#080a0d);
+ --glass:linear-gradient(116deg,#fff0 15%,#e4fcff0d 32%,#fff0 34%),
+   linear-gradient(#12232d,#0b151d 46%,#050c10 47%,#06151c);
+ --socket:inset 0 2px 5px #000e,inset 0 0 0 1px #010304,0 1px 0 #bccfdf55,0 -1px 0 #000;
+}
+.bar,.tools2,.btabs,.console-head,#arrange .corner,.strip,.strip.master,.fx,.ai-panel>header {
+ background:var(--alloy); box-shadow:var(--rim); border-color:#010305
+}
+.browser,.inspector,.strips,dialog,.ai-panel {
+ background:var(--grain),linear-gradient(100deg,#11161b,#0b0e12 47%,#0e1115);
+}
+.strips{box-shadow:inset 0 4px 12px #000d}
+dialog[open]{box-shadow:var(--rim),0 20px 88px #000e}
+#arrange .thead{background:var(--alloy);box-shadow:var(--rim),4px 0 8px #0008}
+#arrange .lane.sel .thead,.strip.sel{
+ box-shadow:inset 0 0 0 1px #54e2ff,inset 0 0 14px #00cfff20,0 0 8px #00cfff2b!important
+}
+.lcd,.strip .route,.strip .db,.chip.lufs,.analysis,.eq-console canvas {
+ background:var(--glass);box-shadow:var(--socket);border-color:#000;border-radius:6px
+}
+.lcd :is(b,input,select),.strip .db,.mreadout b,.pr-score b,.row output{
+ color:#adf7ff;text-shadow:0 0 3px #13ddff80,0 0 12px #00bfff66
+}
+.lcd small{color:#94b7c6}
+body button:not(.on,.primary,.item,.amode,.rec,.play),.transport :is(.rec,.play):not(.on) {
+ background:var(--keyface);box-shadow:var(--rim);border-color:#030508;text-shadow:0 1px 2px #000
+}
+body button.primary,body button.on:not(.rec,.r),.strip .ins.ab button.on.ref {
+ background:linear-gradient(#204151,#091a24 62%,#103241);border-color:#44cef2;color:#e8fdff;
+ text-shadow:0 0 5px #00ccffb3;box-shadow:inset 0 1px #ffffff44,inset 0 -2px #16c5ea,0 0 9px #00cfff42
+}
+body button:enabled:hover{border-color:#6bdbf9;filter:brightness(1.15)}
+body button:enabled:active{box-shadow:var(--socket)}
+body button:focus-visible{outline:2px solid #8fefff;outline-offset:1px}
+.transport #t-rec,.tb.r{color:var(--rec)}
+.transport #t-rec.on,body button.tb.r.on {
+ color:#fff;background:linear-gradient(#a62541,#50091c);border-color:var(--rec);
+ box-shadow:inset 0 1px #ffbac2,0 0 10px #ff204588
+}
+.strip .amode:is(.read,.touch,.latch){color:var(--acc);border-color:#3d718b}
+.strip .ins button.sc{box-shadow:inset 0 -2px var(--acc)}
+#cursor,.pr-map i.g{box-shadow:0 0 8px #26d5ff80}
+.hmeter{box-shadow:var(--socket)}
+.hmeter i{
+ background:repeating-linear-gradient(90deg,transparent 0 4px,#031015 4px 5px),
+ linear-gradient(90deg,#009efd,#70faff 84%,var(--rec) 85%);box-shadow:0 0 6px #00ceff80
+}
+.strip .bzfader .cap{
+ border-radius:4px;
+ background:linear-gradient(90deg,#1b2127,#dce5ee 5%,#fff0 10% 87%,#16202bb0 93%,#aab7c1 98%,#192028),
+ linear-gradient(#ecf3fc,#75808c 5%,#39414a 12%,#6e7985 29%,#d3d9df 42%,#151d27 46% 54%,#d4dfe7 58%,#535e69 76%,#292f38 90%,#9eabb8 94%,#13171c);
+ box-shadow:0 1px 1px #000,inset 0 0 0 1px #0008;filter:drop-shadow(0 4px 3px #000d)
+}
+.bzfader .cap::after{background:white;box-shadow:0 0 2px 1px #4df4ff,0 0 8px #00baff}
+.bzfader .scale span{color:#b2c3cc}
+.bzfader .slot{box-shadow:var(--socket)}
+
+
+/* studio-skin.js inserta sus reglas al cargar. Mantener la escala absoluta de los medidores. */
+.bar .lcd {background:var(--glass)!important;box-shadow:var(--socket)!important}
+.strips .strip,.strips .strip.master{background:var(--alloy)!important;border-color:#010306!important;box-shadow:var(--rim)}
+.strips .strip.master>.cap{background:#57eaff!important;box-shadow:0 0 8px #00cfff}
+body .vm,body .vm i {
+ --segments:repeating-linear-gradient(0deg,transparent 0 3px,#06070a 3px 5px) bottom/100% 100cqh;
+ background:var(--segments),linear-gradient(0deg,#0b2331 0 64%,#103a43 64% 84%,#31151e 84%) bottom/100% 100cqh!important
+}
+body .vm i{
+ background:var(--segments),linear-gradient(0deg,#008fff,#00e0fc 64%,#b6ffff 84%,#ff3953 84%) bottom/100% 100cqh!important;
+ box-shadow:0 0 8px #00deff66
+}

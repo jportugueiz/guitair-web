@@ -1,3 +1,6 @@
+import {blackCards} from '../black.js?v=fx98';import {mountExtras} from '../extra-black.js?v=fx98';
+import {mountPedals} from './lab-pedales/rack.js?v=fx98';
+import {mountOrbit} from '../orbita.js?v=fx98';
 import {captureError} from './capture-io.js?v=fx94';
 import {inputCheck} from './input-check.js?v=fx96';
 import {setupRouting} from './fx-routing.js?v=fx91';
@@ -8,7 +11,7 @@ import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx97';
+import { PedalAudio } from './desktop-audio.js?v=fx98';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -275,7 +278,7 @@ function renderChain() {
     card.querySelector('.order-prev').addEventListener('click',()=>move(-1));card.querySelector('.order-next').addEventListener('click',()=>move(1));chain.append(card);
   });
   hardware?.mount(chain);
-  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>['Drive','Wah','Cabina','Pitch / octavador'].includes(name)?fxDetails.open(name):(window.guitairLiveWorkspace?.setView(false),selectGroup(name)),hardware,format:formatHardwareValue});
+  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>['Drive','Wah','Cabina','Pitch / octavador'].includes(name)?fxDetails.open(name):(window.guitairLiveWorkspace?.setView(false),selectGroup(name)),hardware,format:formatHardwareValue});blackCards(params);
   const restore=focusId?document.getElementById(focusId):focusKey?[...chain.querySelectorAll('[data-focus-key]')].find(button=>button.dataset.focusKey===focusKey):null;
   if(restore&&restore!==focused&&chain.contains(restore))restore.focus({preventScroll:true});
   $('.chain-route>span:nth-of-type(2)').textContent=params.order.map(i=>['EQ','COMP','MOD','DELAY','REVERB'][i]).join(' · ');
@@ -838,12 +841,12 @@ async function initialize(){
     assistant=new AInsteinPedalera(store);audio.set(store.params);
     selectedPreset=store.currentPreset?.id||store.listPresets()[0]?.id||null;selectedVersion=store.currentPreset?.version||1;
     master31=mountMaster31({commit});createGraphicEQ();createInspector();hardware=createHardwareControls(catalog);store.subscribe(render);render();clearMetrics();
-    mountPedalTake();
+    mountPedalTake();mountPedals();
     const soundcheck=mountSoundcheck({store,audio,notify});
     mountDemoAccess();mountDemo({store,audio,catalog,notify,soundcheck});
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
-    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
+    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();mountOrbit();
     fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices,startAudio);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
       e.preventDefault();
@@ -867,7 +870,7 @@ async function initialize(){
     if(store.recoveryWarning)notify(store.recoveryWarning,'error');else if(store.persistenceWarning)notify(store.persistenceWarning,'error');
     applyEdition(window.desktopBridge.bootstrap.instrument);
     if(window.desktopBridge.bootstrap.notice)notify(window.desktopBridge.bootstrap.notice,window.desktopBridge.bootstrap.notice_kind||'error');
-    window.guitairDesktop={store,audio,catalog,render,selectGroup};
+    window.guitairDesktop={store,audio,catalog,render,selectGroup};mountExtras();
     // El probador es opcional. Si falta, la pedalera física sigue operativa.
     import('../../telefono/probador.js?v=fx97').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
       .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));

@@ -1,0 +1,44 @@
+body.guitair-live #app#app {
+ --bevel:inset 0 1px #ffffff64,inset 1px 0 #82939a66,inset -1px -2px 3px #020304,0 2px 3px #000;
+ --steel:linear-gradient(115deg,#fff1,transparent 43%,#fff1 72%,transparent),repeating-linear-gradient(#ffffff06 0 1px,transparent 1px 3px),linear-gradient(#252a30,#121518 65%,#080a0c);
+ & .effect-chain{background:#060708!important;gap:clamp(6px,1vw,18px)!important}
+ & .effect-card[data-pedal]{
+  padding:clamp(12px,1.4vw,24px) 6% 12px!important;background:#11151a url(black-shell.png) center/100% 100% no-repeat!important;
+  border-radius:16px!important;box-shadow:var(--bevel)!important;--effect-color:#33dfff!important;
+  &::before,&::after,& .pedal-brand,& .effect-card-top,& .effect-subtitle{display:none!important}
+  & .effect-knobs{order:-3;flex:1 1 88px!important;min-height:76px!important;align-items:center!important;margin:0!important}
+  & .hw-rot{--hw-accent:#00e6ff!important}
+  & .hw-arc{--hw-accent:#00e6ff!important}
+  & .quick-parameter label{color:#dfe9ee!important;letter-spacing:.05em!important}
+  & .effect-main{justify-content:center!important;flex:0 1 74px!important;margin:0!important;padding:0!important;min-height:56px!important}
+  & .effect-name{display:block!important;width:91%;font:italic 900 clamp(16px,1.6vw,28px)/1.35 Arial,sans-serif!important;color:#dce5eb!important;background:var(--steel)!important;box-shadow:var(--bevel)!important;border:1px solid #636971;border-radius:8px;letter-spacing:.08em;text-shadow:0 2px 2px black!important}
+  & .effect-main:hover .effect-name{color:#50efff!important;border-color:#46ddfc}
+  & .effect-value{margin:0!important;padding:2px!important;color:#b9efff!important;line-height:16px!important;min-height:16px!important;background:none!important;border:0!important;box-shadow:none!important}
+  & .effect-bottom{background:none!important;box-shadow:none!important;border:0!important;min-height:65px!important;flex:1 1 80px!important;position:relative;display:flex!important;justify-content:center!important;align-items:center!important;padding:0!important}
+  & .effect-toggle{display:flex!important;flex-direction:column!important;gap:6px!important;justify-content:center!important;align-items:center!important;font-size:0!important;line-height:0!important;background:none!important;box-shadow:none!important;border:0!important;width:56%!important;height:100%!important;padding:0!important}
+  & .effect-toggle::before,& .effect-toggle::after{content:''!important;display:block!important;position:static!important;transform:none!important;border-radius:50%!important;flex-shrink:0}
+  & .effect-toggle::before{width:16px!important;height:16px!important;background:radial-gradient(circle at 32% 22%,#b9d3df,#213039 25%,#071116 60%,#20353b)!important;box-shadow:0 0 0 2px #757e86,0 2px 4px 3px #000!important}
+  & .effect-toggle[aria-pressed=true]::before{background:radial-gradient(circle at 35% 25%,white,#7fffff 21%,#00cafb 55%,#0052cd 80%)!important;box-shadow:0 0 0 2px #93c7dd,0 0 12px 3px #00beff!important}
+  & .effect-toggle::after{width:clamp(32px,4.6vh,50px)!important;aspect-ratio:1;height:auto!important;background:radial-gradient(transparent 42%,#101214 46%,#000 50%,transparent 55%),conic-gradient(#aaa,#fff,#515458,#121418,#c5c5c5,#fff,#45494c,#bbb)!important;box-shadow:inset 0 2px 2px #fff,inset 0 -3px 4px #111,0 3px 0 #060708,0 6px 6px #000!important}
+  & .effect-toggle:active::after{transform:translateY(3px)!important}
+  & .effect-order{position:absolute!important;inset:auto 0 6px!important;display:flex!important;justify-content:space-between!important;pointer-events:none}
+  & .effect-order button{pointer-events:auto}
+ }
+ & #live-dock button{background:var(--steel)!important;box-shadow:var(--bevel)!important;border:1px solid #515962!important;border-radius:9px!important}
+ & #live-dock button:is(:active,[aria-pressed=true],.active){border-color:#50f6ff!important;box-shadow:inset 0 0 18px #00dfff99,0 0 7px #00dfff66!important;color:#83ffff!important}
+}
+body.guitair-live #app#app .effect-card[data-pedal]{
+ gap:2px!important;padding:clamp(27px,4.7vh,52px) 7% 18px!important;
+ & .effect-knobs{padding:0!important;min-height:80px!important;flex:1 0 82px!important}
+ & .quick-parameter{gap:0!important;height:auto!important}
+ & .quick-parameter .point-fader{height:clamp(44px,6.9vh,68px)!important;min-height:0!important;margin:0!important}
+ & .quick-parameter .hw-rot{width:min(90%,5.4vh)!important;height:auto!important;aspect-ratio:1}
+ & .hw-cap{filter:grayscale(1) brightness(1.3)}
+ & .effect-toggle::before{order:-1!important}
+ & .effect-main{flex:0 0 55px!important}
+ & .effect-name{font-size:clamp(14px,1.3vw,24px)!important;font-style:italic!important}
+ & .effect-order{left:10%!important;right:10%!important;width:auto!important}
+ & .effect-bottom{flex:1 0 63px!important}
+}
+body.guitair-live #app#app .guitar-bank-controls button{color:#bcf5ff!important;border-color:#406071!important;background:var(--steel)!important;box-shadow:var(--bevel)!important}
+body.guitair-live #app#app .guitar-bank-controls button[aria-pressed=true]{box-shadow:inset 0 0 14px #00caff60!important;border-color:#30e8ff!important}

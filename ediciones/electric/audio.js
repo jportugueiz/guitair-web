@@ -1,3 +1,4 @@
+import {wirePedals,disconnectPedals} from './lab-pedales/rack.js?v=fx98';
 import {listDevices,openInput,bounded} from './capture-io.js?v=fx94';
 import {BapSpectrum} from './vendor/bap/spectrum.js';
 const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
@@ -157,8 +158,11 @@ export class PedalAudio {
       this.demoMode = Boolean(demoBuffer);
       if (demoBuffer) { this.source.buffer = demoBuffer; this.source.loop = true; this.source.loopStart = Math.max(0, Math.min(demoBuffer.duration || 0, Number(options.demoLoopStart) || 0)); }
       this.inputChannel = channel;
-      this.sourceGain=context.createGain();this.source.connect(this.sourceGain).connect(node);
-      this.connectOutput(node,context,live);
+      this.sourceGain=context.createGain();this.source.connect(this.sourceGain);
+      await wirePedals(context,this.sourceGain,node,channel);
+      if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.');
+      await this.connectOutput(node,context,live);
+      if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.');
       live?.detachMeters();
       for (const track of stream?.getAudioTracks() || []) track.addEventListener('ended', () => {
         if (!this.stopping && this.epoch === epoch) this.fail('La entrada de audio se desconectó.');
@@ -229,7 +233,7 @@ export class PedalAudio {
     }
     try { this.source?.stop?.(); } catch { /* A source may already have ended. */ }
     this.source?.disconnect();
-    this.sourceGain?.disconnect();this.sourceGain=null;
+    disconnectPedals();this.sourceGain?.disconnect();this.sourceGain=null;
     this.stream?.getTracks().forEach(track => track.stop());
     this.node = this.source = this.stream = null;
     this.demoMode = false;
