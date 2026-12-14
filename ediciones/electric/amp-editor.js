@@ -35,6 +35,8 @@ for(const [id,profile] of Object.entries(profiles))q('[data-m=model]').add(new O
 const choices=catalog.specs.amp_type,edition=bridge.bootstrap.instrument.id;
 const sourceIds=choices.choice_ids||[0,1,2,...({electric:[26,27],bass:[28],acoustic:[29]}[edition])];
 const sourceNames=choices.choices||['Clean','Crunch','Lead',...({electric:['Dynamic Drive E2','Dynamic Drive E4m'],bass:['Solid Core'],acoustic:['Natural Body']}[edition])];
+const classic=id=>id===1||id===2;
+const supported=id=>classic(id)||ids.includes(id);
 const ids=sourceIds.filter(id=>id!==1&&id!==2);
 const names=ids.map(id=>sourceNames[sourceIds.indexOf(id)]);
 ids.forEach((id,i)=>q('.ae-model').add(new Option(names[i],id)));
@@ -80,7 +82,7 @@ function setParam({key,on,label,spec,encode},v){
 function apply(changes,label){if(store.concert)throw Error('Sal del modo concierto para ajustar el amplificador.');
  for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);}
 function protect(fn){return async (...args)=>{try{await fn(...args);}catch(e){status(e.message||String(e));}};}
-function currentName(){return names[ids.indexOf(type)];}
+function currentName(){return classic(type)?(type===1?'Crunch · preset':'Lead · preset'):names[ids.indexOf(type)];}
 function refreshPower(){q('.ae-power').textContent=store.params.amp_enabled?'Amplificador encendido':'Amplificador apagado';q('.ae-power').setAttribute('aria-pressed',String(store.params.amp_enabled));}
 function dimension(){
  const bench=q('.ae-workbench'),bay=q('.ae-bay'),mount=stage.parentElement;
@@ -180,7 +182,7 @@ function schedulePreview(){
 }
 async function getBuffer(seconds){const a=await bridge.call('amp_preview',{seconds,audition_level:previewParams(store.params,edition).amp_level_db});const r=await fetch(a.url);if(!r.ok)throw Error('No se pudo leer la toma.');return audio.decodeAudioData(await r.arrayBuffer());}
 async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resume();}
-async function play(){comparison?.stop();await ensureAudio();const generation=++request;playing=true;refreshLed();q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
+async function play(){comparison?.stop();if(api.audio.demoMode&&document.querySelector('#pedal-take[aria-pressed="true"]'))await api.audio.stop();await ensureAudio();const generation=++request;playing=true;refreshLed();q('.ae-play').textContent='Detener escucha';status('Procesando la toma con el ampli…');
  const seconds=Number(q('.ae-duration').value);
  try{const [buf,di]=await Promise.all([bridge.makeAmpPreview?null:getBuffer(seconds),dryBuffer||audio.decodeAudioData(await(await fetch('./assets/amp-editor/'+edition+'-di-78.wav')).arrayBuffer())]);dryBuffer=di;if(request!==generation||!dialog.open)return;
  if(bridge.makeAmpPreview&&!livePreview){
@@ -344,13 +346,7 @@ function centeredLevels(id){
  if(id===6){put('twin_speed',0);put('twin_intensity',0);put('twin_reverb',0);}
  if(id===10)put('roland_space',false);
  if(roles.has('blend'))put('cab_mix',0);
- // Dry start. Leave delay times, filter frequencies, routing and the
- // selected instrument alone. The levels and enables control wet sound.
- for(const k of ['pitch','delay','mod','reverb','reverb_fdn','wah','comp','saturation','gate','ir']){
-  put(k+'_enabled',false);put(k+'_mix',0);
- }
- for(const k of ['pitch_semitones','reverb_shimmer','delay_feedback','delay_mod','mod_feedback',
-                 'solo_delay_mix','solo_boost_db','solo_presence_db'])put(k,0);
+ // Changing the amp must not erase the separate pedal chain.
  return out;
 }
 // Quick selector and inspector use exactly the same initial state as the editor.
@@ -365,7 +361,7 @@ api.ampControls={
 };
 api.render();
 async function model(id,change=true,center=change){
- if(!ids.includes(id))throw Error('Este modelo pertenece a otra pedalera.');
+ if(!supported(id))throw Error('Este modelo pertenece a otra pedalera.');
  if(store.concert&&id!==store.params.amp_type)throw Error('Sal del modo concierto para cambiar de amplificador.');
  if(center&&!store.concert){
   const levels=api.ampControls.start(id);
@@ -376,8 +372,13 @@ async function model(id,change=true,center=change){
   const diff=Object.fromEntries(Object.entries(levels).filter(([k,v])=>current[k]!==v));
   if(Object.keys(diff).length)apply(diff,'Abrir '+names[ids.indexOf(id)]);
  }
- type=id;if(change)schedulePreview();if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
- pic=null;layout=layouts[assets[id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
+ type=id;
+ q('.ae-model [data-legacy]')?.remove();
+ if(classic(id)){
+  const entry=new Option(currentName(),String(id));entry.dataset.legacy='';q('.ae-model').add(entry);
+ }
+ if(change)schedulePreview();if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);q('.ae-model').value=id;refreshPower();if(!initialPreset||initialPreset.origin==='factory')q('.ae-preset').value=currentName()+' · Mi ajuste';
+ pic=null;layout=layouts[assets[classic(id)?0:id]]||{k:rowsGeneric(),lights:[[318,36,4,4]],meters:[[180,49,70,29,'out']]};
  const mount=stage.parentElement;
  mount.querySelector('.ae-full-cabinet')?.remove();
  mount.classList.toggle('ae-with-deck',Boolean(layout.cabinet));
@@ -386,7 +387,7 @@ async function model(id,change=true,center=change){
   cabinet.src=new URL(layout.cabinet,import.meta.url);mount.insertBefore(cabinet,stage);
  }
  const g=++imageGeneration;stage.querySelectorAll('.ae-dial,.ae-pulsar-toggle').forEach(el=>el.remove());
- if(assets[id]){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
+ if(assets[id]||classic(id)){const i=new Image();i.src=new URL(layout.file||'./assets/benzai-amps/'+assets[id]+'.webp',import.meta.url);await i.decode();if(g!==imageGeneration)return;pic=i;aspect=i.naturalWidth/i.naturalHeight;}else aspect=2.7;
  stage.querySelectorAll('.ae-pulsar-toggle').forEach(el=>el.remove());
  if(id===18)for(const [x,y,,,key] of layout.toggles){
   const b=document.createElement('button'),name=key==='cab_enabled'?'Simulación de pantalla':'Encendido';
@@ -475,14 +476,14 @@ async function chooseReplacement(){
  picker.showModal();return choice;
 }
 async function open(wanted){
- if(!dialog.open&&!ids.includes(wanted)&&!ids.includes(store.params.amp_type)){
+ if(!dialog.open&&!supported(wanted)&&!supported(store.params.amp_type)){
   wanted=await chooseReplacement();if(wanted===null)return;
  }
  if(dialog.open){if(ids.includes(wanted)&&type!==wanted)await model(wanted);return;}original={...store.params};touched=new Set();initialPreset=store.currentPreset;
  originalMic={...(api.audio.ampMic||micDefaults)};mic={...originalMic};updateMic();status('Arrastra verticalmente · Shift para ajuste fino · Flechas para un paso');q('output').textContent='';
  q('.ae-preset').value=initialPreset?.name||'';dialog.showModal();
- const selected=ids.includes(wanted)?wanted:store.params.amp_type;
- await model(selected,selected!==store.params.amp_type,true);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
+ const selected=supported(wanted)?wanted:store.params.amp_type;
+ await model(selected,selected!==store.params.amp_type,selected!==store.params.amp_type);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
  const gen=++micGeneration;
  if(initialPreset)try{const data=await bridge.call('amp_preset_mic',{id:initialPreset.id,version:initialPreset.version});if(data&&gen===micGeneration&&dialog.open){mic=data;updateMic();}}catch(e){status(e.message);}
 }
@@ -552,7 +553,7 @@ function syncInstrumentLabel(){
  const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+inputInstrument.activeLabel();
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
  const id=store.params.amp_type;
- if(dialog.open&&type!==id&&ids.includes(id))queueMicrotask(()=>{
+ if(dialog.open&&type!==id&&supported(id))queueMicrotask(()=>{
   if(dialog.open&&type!==id&&store.params.amp_type===id)protect(()=>model(id,false))();
  });
  const signature=instrumentKey(store.params);

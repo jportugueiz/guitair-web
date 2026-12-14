@@ -33,7 +33,8 @@ export function renderGuitarModules({params,catalog,locked,commit,edit,hardware,
   const choices=catalog.specs[mod.type]?.choices ?? mod.choices;
   const ids=catalog.specs[mod.type]?.choice_ids;
   const value=Number(params[mod.type]), choiceIndex=ids?ids.indexOf(value):value;
-  const lcd=document.createElement('span');lcd.className='effect-value';lcd.textContent=choices?choices[choiceIndex]:`${params.pitch_semitones>0?'+':''}${params.pitch_semitones} st · ${Math.round(params.pitch_mix*100)}%`;
+  const legacy=mod.type==='amp_type'&&[1,2].includes(value)?(value===1?'Crunch · preset':'Lead · preset'):null;
+  const lcd=document.createElement('span');lcd.className='effect-value';lcd.textContent=choices?legacy||choices[choiceIndex]:`${params.pitch_semitones>0?'+':''}${params.pitch_semitones} st · ${Math.round(params.pitch_mix*100)}%`;
   const face=mod.type==='amp_type'?ampFace(value,true):null;
   if(face){
    card.dataset.ampModel=face.dataset.ampModel;card.style.setProperty('--amp-accent',face.style.getPropertyValue('--amp-accent'));
@@ -46,6 +47,7 @@ export function renderGuitarModules({params,catalog,locked,commit,edit,hardware,
   if(choices){
    const select=document.createElement('select');select.className='guitar-type';select.id='quick-type-'+mod.type;select.setAttribute('aria-label','Tipo de '+mod.name);select.disabled=locked;
    choices.forEach((label,i)=>{const option=new Option(label,String(ids?.[i]??i));option.selected=i===choiceIndex;select.add(option);});
+   if(legacy)select.add(new Option(legacy,String(value),true,true));
    select.addEventListener('change',()=>commit({[mod.type]:mod.type==='wah_auto'?select.value==='1':Number(select.value)},mod.name));card.append(select);
   }
   const knobs=document.createElement('div');knobs.className='effect-knobs';

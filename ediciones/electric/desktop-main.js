@@ -1,6 +1,6 @@
 import {createLedEQ} from './led-eq.js?v=eq81';
 import {mountMaster31} from './master-geq31.js?v=eq81';
-import {renderGuitarModules} from './guitar-modules.js';
+import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
 import { PedalAudio } from './desktop-audio.js?v=led83';
@@ -199,12 +199,15 @@ function renderLibrary() {
       const button=document.createElement('button');button.type='button';button.className=`preset-button${selectedPreset===preset.id?' active':''}`;button.setAttribute('aria-pressed',String(selectedPreset===preset.id));
       const editionName=(window.desktopBridge.bootstrap.instrument?.name||'Acústica').toLocaleUpperCase('es');
       button.innerHTML=`<span class="preset-index">${String(index).padStart(2,'0')}</span><span class="preset-button-content"><strong>${escape(preset.name)}</strong><small>${escape(origin==='factory'?`${editionName} · FÁBRICA`:`${preset.hierarchy.song} · v${preset.version}`)}</small></span>${preset.verified?`<span class="preset-check" title="Verificado">${icon('check-circle')}</span>`:''}`;
-      button.addEventListener('click',()=>{selectedPreset=preset.id;selectedVersion=preset.version;renderLibrary();});
-      button.addEventListener('dblclick',()=>loadSelected());wrap.append(button);
+      button.addEventListener('click',()=>{
+        selectedVersion=selectedPreset===preset.id ? selectedVersion??preset.version : preset.version;
+        selectedPreset=preset.id;
+        loadSelected();
+      });wrap.append(button);
       if(preset.id===selectedPreset&&preset.versions.length>1){
         const label=document.createElement('label');label.className='version-label';label.style.cssText='display:flex;justify-content:flex-end;gap:6px;align-items:center;font-size:8px;color:#7c90a7;margin:-3px 8px 7px';label.textContent='Versión';
         const select=document.createElement('select');select.className='version-picker';select.setAttribute('aria-label',`Versión de ${preset.name}`);
-        preset.versions.forEach(v=>{const option=new Option(`v${v}`,String(v));option.selected=v===(selectedVersion??preset.version);select.add(option);});select.addEventListener('change',()=>selectedVersion=Number(select.value));label.append(select);wrap.append(label);
+        preset.versions.forEach(v=>{const option=new Option(`v${v}`,String(v));option.selected=v===(selectedVersion??preset.version);select.add(option);});select.addEventListener('change',()=>{selectedVersion=Number(select.value);loadSelected();});label.append(select);wrap.append(label);
       }
       list.append(wrap);
     }
@@ -217,7 +220,22 @@ function renderLibrary() {
   hint.classList.toggle('library-warning',store.persistence!=='local');
   hint.innerHTML=store.persistence==='local'?'<span class="small-dot"></span> Tus presets se guardan dentro de GuitAIr.':'Almacenamiento no disponible. Exporta tus presets antes de cerrar.';
 }
-function loadSelected(){if(!selectedPreset)return;run(()=>{store.loadPreset(selectedPreset,selectedVersion);notify('Sonido cargado.','success');closeMobilePanel('library');});}
+function loadSelected(){
+  if(!selectedPreset)return;
+  const previous=store.currentPreset;
+  try{
+    store.loadPreset(selectedPreset,selectedVersion);
+    const preset=store.currentPreset,p=store.params;
+    if(p.saturation_enabled||p.wah_enabled||p.pitch_enabled||[1,2].includes(p.amp_type)){
+      $('[data-bank="guitar"]')?.click();
+    }
+    notify(preset.name+(audio.running?' · Activo':' · Listo. Inicia audio o pulsa «Probar toma real».'),'success');
+    closeMobilePanel('library');
+  }catch(error){
+    selectedPreset=previous?.id;selectedVersion=previous?.version;
+    renderLibrary();notify(error.message,'error');
+  }
+}
 $('#preset-search').addEventListener('input',renderLibrary);
 $('#load-preset').addEventListener('click',loadSelected);
 $('#verify-preset').addEventListener('click',()=>run(()=>{store.markVerified(selectedPreset,selectedVersion,true);notify('Preset marcado como verificado para tu prueba de sonido.','success');}));
@@ -347,6 +365,13 @@ function updateInspector(){
     if(key==='order')continue;
     const input=$(`#param-${key}`),number=$(`#number-${key}`);if(!input)continue;
     if(input.tagName==='SELECT'){
+      if(key==='amp_type'){
+        input.querySelector('[data-legacy]')?.remove();
+        if([1,2].includes(params.amp_type)){
+          const opt=new Option(params.amp_type===1?'Crunch · preset':'Lead · preset',params.amp_type);
+          opt.dataset.legacy='';input.add(opt);
+        }
+      }
       const value=String(typeof params[key]==='boolean'?Number(params[key]):params[key]);
       if(![...input.options].some(option=>option.value===value)&&key==='delay_beats'){
         input.querySelector('[data-custom]')?.remove();const option=new Option(`${Number(params[key]).toLocaleString('es',{maximumFractionDigits:4})} negras · personalizado`,value);option.dataset.custom='true';input.add(option);
@@ -418,11 +443,39 @@ function updateInspector(){
     $(`[data-frequency="${frequency}"]`).classList.toggle('is-cut',cut);
   });
 }
+// Only a manual edit activates a pedal. Presets and explicit OFF stay exact.
+function pedalEdit(key,value,p){
+  const stage=key.split('_')[0], changes={[key]:value};
+  if(key===stage+'_enabled'&&!value)return changes;
+  changes[stage+'_enabled']=true;
+  if(stage==='pitch'){
+    if(key!=='pitch_mix'&&!p.pitch_mix)changes.pitch_mix=.35;
+    if(key!=='pitch_semitones'&&!p.pitch_semitones)changes.pitch_semitones=-12;
+  }
+  if(stage==='wah'&&key!=='wah_mix'&&!p.wah_mix)changes.wah_mix=1;
+  if(stage==='cab'&&key!=='cab_mix'&&!p.cab_mix)changes.cab_mix=1;
+  return changes;
+}
+const pedalKey=key=>/^(saturation|pitch|wah|cab)_/.test(key);
+// Stream edits without replacing the DOM under the pointer. 'change' commits once.
+document.addEventListener('input',event=>{
+  const el=event.target;
+  if(!store||store.concert||!audio.running||el.type!=='range')return;
+  const key=el.dataset.hardwareKey||el.id.replace(/^param-/,'');
+  if(!pedalKey(key)||!catalog.specs[key])return;
+  const p=store.params,v=Number(el.value);
+  audio.set(v===p[key]?p:{...p,...pedalEdit(key,v,p)});
+});
 function commit(changes,reason){
   return run(()=>{
     if(Object.keys(changes).length===1 && Object.hasOwn(changes,'amp_type')){
       const setup=window.guitairDesktop?.ampControls?.start(changes.amp_type);
       if(setup)changes={...setup,...changes};
+    }
+    const keys=Object.keys(changes);
+    if(keys.length===1&&pedalKey(keys[0])){
+      changes=pedalEdit(keys[0],changes[keys[0]],store.params);
+      if(store.params.bypass)notify('BYPASS activo. Desactívalo para escuchar los efectos.');
     }
     return store.apply(changes,reason);
   });
@@ -501,13 +554,41 @@ function updateLatency(){
   $('#latency-value').textContent=l.totalEstimatedMs===null?(audio.running?'No informada por este controlador':'Disponible al iniciar'):`${l.totalEstimatedMs.toFixed(1)} ms declarados`;
   $('#render-quantum').textContent=l.quantumFrames?`${l.quantumFrames} frames · ${(1000*l.quantumFrames/(audio.context?.sampleRate||48000)).toFixed(2)} ms`:'Disponible al iniciar';
 }
+// Play a real DI through the pedalboard's live processor without opening an input.
+let pedalTake=false;
+function mountPedalTake(){
+  const button=document.createElement('button');
+  button.id='pedal-take';button.type='button';button.className='button subtle';
+  $('[data-bank="guitar"]').after(button);
+  function sync(){
+    const active=pedalTake&&audio.demoMode&&audio.running;
+    button.textContent=active?'Detener toma':'Probar toma real';
+    button.setAttribute('aria-pressed',String(!!active));
+    button.disabled=busyAudio||audio.starting||!!(audio.running&&!active);
+    button.title=button.disabled?'Detén el audio antes de probar la toma':'Guitarra eléctrica · 60 s en bucle por los pedales actuales';
+  }
+  window.addEventListener('guitair-audio-state',()=>queueMicrotask(sync));
+  button.onclick=async()=>{
+    if(busyAudio||audio.starting)return;
+    if(pedalTake&&audio.demoMode){await audio.stop();return;}
+    if(audio.running)return;
+    busyAudio=pedalTake=true;sync();button.textContent='Preparando toma…';
+    try{
+      audio.set(store.params);
+      await audio.start({demoUrl:'./assets/amp-editor/electric-di-78.wav',channel:0});
+    }catch(error){pedalTake=false;notify(error.message,'error');}
+    finally{busyAudio=false;sync();}
+  };
+  sync();
+}
 function updateAudioStatus(status){
+  if(status.state==='stopped'&&!audio.starting)pedalTake=false;
   window.dispatchEvent(new Event('guitair-audio-state'));
   const running=status.state==='running', error=status.state==='error';
   $('#engine-dot').className=`status-dot${running?' running':error?' error':''}`;$('#header-dot').className=`live-dot${running?' running':''}`;
   const labels={running:'Motor de audio activo',starting:'Preparando audio…',stopped:'Motor preparado',suspended:'Audio suspendido',interrupted:'Audio interrumpido',error:'Revisa tu conexión de audio'};
   $('#engine-status').textContent=labels[status.state]||status.message;
-  $('#engine-detail').textContent=running?(audio.demoMode?'DEMO · guitarra generada → DSP C++ real':'C++ nativo · '+(audio.nativeStatus?.backend||'preparado')):status.state==='stopped'?'C++ nativo · audio sin iniciar':status.message;
+  $('#engine-detail').textContent=running?(audio.demoMode?(pedalTake?'Toma real · guitarra eléctrica · 60 s':'DEMO · guitarra generada → DSP C++ real'):'C++ nativo · '+(audio.nativeStatus?.backend||'preparado')):status.state==='stopped'?'C++ nativo · audio sin iniciar':status.message;
   $('#header-status').textContent=running?'CADA NOTA, EN SU LUGAR':(window.desktopBridge.bootstrap.instrument?.id==='bass'?'BAJO':'GUITARRA')+' · MOTOR NATIVO';
   $('#audio-button').innerHTML=`${icon(running?'stop':'play')}${running?'Detener audio':'Iniciar audio'}`;
   $('#audio-button').disabled=status.state==='starting';
@@ -594,7 +675,7 @@ async function startAudio(){
     else deviceDialog.close();
     notify('Audio activo. Los medidores muestran la señal real.','success');
   }catch(error){if(!deviceDialog.hasAttribute('open'))openDevices(true);deviceNotice(error.message);deviceDialog.scrollTop=0;}
-  finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;}
+  finally{busyAudio=false;$('#device-start').disabled=false;$('#audio-button').disabled=false;window.dispatchEvent(new Event('guitair-audio-state'));}
 }
 $('#device-start').addEventListener('click',startAudio);
 $('#audio-button').addEventListener('click',async()=>{if(busyAudio)return;if(audio.running){await audio.stop();notify('Audio detenido. Tu sonido sigue guardado.');}else openDevices();});
@@ -725,6 +806,7 @@ async function initialize(){
     assistant=new AInsteinPedalera(store);audio.set(store.params);
     selectedPreset=store.currentPreset?.id||store.listPresets()[0]?.id||null;selectedVersion=store.currentPreset?.version||1;
     master31=mountMaster31({commit});createGraphicEQ();createInspector();hardware=createHardwareControls(catalog);store.subscribe(render);render();clearMetrics();
+    mountPedalTake();
     const soundcheck=mountSoundcheck({store,audio,notify});
     mountDemoAccess();mountDemo({store,audio,catalog,notify,soundcheck});
     mountNativePluginLab({store,notify});
