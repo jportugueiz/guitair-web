@@ -1,3 +1,4 @@
+import {listDevices,openInput,bounded} from './capture-io.js?v=fx94';
 import {BapSpectrum} from './vendor/bap/spectrum.js';
 const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
 const normalizeAction = name => String(name).replace(/[_ -]/g, '').toLowerCase();
@@ -22,23 +23,8 @@ export class PedalAudio {
   get running() { return this.context?.state === 'running' && Boolean(this.node); }
   status(state, message) { this.onStatus?.({ state, message }); }
 
-  static async devices() {
-    if (!navigator.mediaDevices?.enumerateDevices) return { inputs: [], outputs: [] };
-    let all = await navigator.mediaDevices.enumerateDevices();
-    // Safari y Chrome ocultan nombres (y en Safari las interfaces) hasta conceder el permiso de entrada.
-    if (!all.some(d => d.kind === 'audioinput' && d.label) && navigator.mediaDevices.getUserMedia) {
-      try {
-        const probe = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        probe.getTracks().forEach(t => t.stop());
-        all = await navigator.mediaDevices.enumerateDevices();
-      } catch (e) { throw new Error('Permite el acceso a la entrada de audio en el navegador para ver tu interfaz (Safari: Ajustes del sitio › Micrófono).'); }
-    }
-    const inputs = all.filter(d => d.kind === 'audioinput'), outputs = all.filter(d => d.kind === 'audiooutput');
-    // Safari no lista salidas: se usa la salida del sistema (Ajustes del Sistema › Sonido › Salida).
-    if (!outputs.length) outputs.push({ deviceId: '', label: 'Salida del sistema (elígela en Ajustes › Sonido)', kind: 'audiooutput' });
-    return { inputs, outputs };
-  }
-  devices() { return PedalAudio.devices(); }
+  static devices(options) { return listDevices(options); }
+  devices(options) { return PedalAudio.devices(options); }
 
   async start(options = {}) {
     if (this.starting) throw new Error('El audio se está iniciando.');
@@ -75,7 +61,7 @@ export class PedalAudio {
       }
       if (![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
       this.context = context;
-      await context.suspend();
+      await bounded(context.suspend(),8000,'E10 · El motor no pudo preparar la salida de audio.');
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
@@ -91,7 +77,10 @@ export class PedalAudio {
         channelCount: { ideal: 2 }, ...(fixed?{sampleRate:{ideal:rate}}:{}),
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       }};
-      const stream = this.stream = demoUrl ? null : await navigator.mediaDevices.getUserMedia(constraints);
+      const capture=this.captureController=new AbortController();
+      const stream = demoUrl ? null : await openInput(constraints,{signal:capture.signal});
+      if (this.epoch !== epoch) { stream?.getTracks().forEach(t => t.stop()); throw new Error('Inicio de audio cancelado.'); }
+      this.stream=stream;
       let demoBuffer = null;
       if (demoUrl) {
         const response = await fetch(demoUrl);
@@ -100,7 +89,7 @@ export class PedalAudio {
       }
       if (this.epoch !== epoch) { stream?.getTracks().forEach(track => track.stop()); throw new Error('Inicio de audio cancelado.'); }
       if (outputId && outputId !== 'default') {
-        if (context.setSinkId) { try { await context.setSinkId(outputId); } catch { this.outputNote = 'No se pudo elegir esa salida; suena por la salida del sistema.'; } }
+        if (context.setSinkId) { try { await bounded(context.setSinkId(outputId),8000,'E11 · La selección de salida no respondió.'); } catch (e) { if(e.message?.startsWith('E11'))throw e; this.outputNote = 'No se pudo elegir esa salida; suena por la salida del sistema.'; } }
         else this.outputNote = 'Este navegador usa la salida del sistema: elige tu interfaz en Ajustes del Sistema › Sonido › Salida.';
       }
       const track = stream?.getAudioTracks()[0];
@@ -147,7 +136,7 @@ export class PedalAudio {
           this.status(context.state, 'Audio interrumpido. Pulsa Iniciar para reconectar.');
         }
       };
-      await context.resume();
+      await bounded(context.resume(),8000,'E10 · No arrancó el reloj del motor. Comprueba la salida de audio seleccionada.');
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       if (demoBuffer) this.source.start();
       const base = Number.isFinite(context.baseLatency) ? context.baseLatency * 1000 : null;
@@ -175,6 +164,7 @@ export class PedalAudio {
     for(const p of this.loopRequests.values()){clearTimeout(p.timer);p.reject(new Error('El audio se detuvo durante la transferencia.'));}this.loopRequests.clear();
     this.soundcheckTap?.close();
     this.stopping = true;
+    this.captureController?.abort();this.captureController=null;
     ++this.epoch;
     const context = this.context;
     this.cancelReady?.();

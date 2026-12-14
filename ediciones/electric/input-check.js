@@ -1,3 +1,4 @@
+import {captureError,openInput,stopTracks} from './capture-io.js?v=fx94'
 // Measure only the selected capture stream. No recorder, DSP or audible path.
 export function inputCheck(audio,refresh){
   const $=id=>document.getElementById(id)
@@ -29,10 +30,10 @@ export function inputCheck(audio,refresh){
   new MutationObserver(updateRates).observe(dialog,{attributes:true,attributeFilter:['open']})
   reset()
   let task=null
-  const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
+  const stop=stopTracks
   function end(j){
     if(!j||task!==j)return
-    task=null;clearInterval(j.timer);clearTimeout(j.timeout)
+    task=null;clearInterval(j.timer);j.controller.abort()
     if(j.owned)stop(j.stream)
     j.source?.disconnect()
     j.ctx?.close().catch(()=>{})
@@ -50,7 +51,8 @@ export function inputCheck(audio,refresh){
   const available=o=>/audiobox|1818|presonus/i.test(o.text)&&o.value&&!o.disabled
   probe.onclick=async()=>{
     if(task){cancel();return}
-    const j=task={locks:[]}
+    if(audio.starting||audio.stopping){show('Espera a que termine de iniciar o detenerse el audio.');return}
+    const j=task={locks:[],controller:new AbortController()}
     const rate=Number($('audio-rate').value)
     use.hidden=true;probe.textContent='Cancelar prueba'
     for(const el of [input,channel,$('audio-rate'),$('device-start'),$('refresh-devices')]){
@@ -58,14 +60,20 @@ export function inputCheck(audio,refresh){
     }
     const valid=()=>task===j&&dialog.hasAttribute('open')
     const fail=msg=>{if(task===j){end(j);show(msg,true)}}
-    j.timeout=setTimeout(()=>fail('E0 · No se pudo iniciar la medición a tiempo. Comprueba el aviso de permiso del navegador.'),30000)
+    const step=s=>{if(valid())show(s)}
+    const signal=j.controller.signal
     try{
-      show('Abriendo entrada…')
-      j.ctx=new AudioContext(rate?{sampleRate:rate}:{})
-      await j.ctx.resume()
-      if(!valid())return
+      // Start from the click, but never wait for the output to open before
+      // requesting the input. Chromium can analyze without any speaker device.
+      const Context=window.AudioContext||window.webkitAudioContext
+      const opts=rate?{sampleRate:rate}:{}
+      if('setSinkId' in Context.prototype){
+        try{j.ctx=new Context({...opts,sinkId:{type:'none'}})}catch{}
+      }
+      j.ctx??=new Context(opts)
+      j.ctx.resume().catch(()=>{})
       if(targeted&&!input.value){
-        if(!await refresh()||!valid()){fail('E1 · No pude listar las entradas. Consulta el aviso de permiso de arriba.');return}
+        if(!await refresh({signal,step})||!valid()){fail('E8 · Se interrumpió la búsqueda de entradas. Vuelve a probar.');return}
         const devices=[...input.options].filter(available)
         const first=devices.filter(o=>/\b1\s*[/&+,\-–]\s*2\b/.test(o.text))
         const match=first.length===1?first[0]:devices.length===1&&!/\b\d+\s*[/&+,\-–]\s*\d+\b/.test(devices[0].text)?devices[0]:null
@@ -75,10 +83,11 @@ export function inputCheck(audio,refresh){
         }
         input.value=match.value
       }
+      if(input.selectedOptions[0]?.disabled){fail('E2 · La entrada está desconectada. Actualiza la lista.');return}
       const id=input.value
       const same=audio.running&&!audio.demoMode&&audio.stream&&(id===audio.requestedIn||id&&audio.inputInfo?.deviceId===id)
       j.owned=!same
-      const stream=same?audio.stream:await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,channelCount:{ideal:2},...(rate?{sampleRate:{ideal:rate}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+      const stream=same?audio.stream:await openInput({audio:{deviceId:id?{exact:id}:undefined,channelCount:{ideal:2},...(rate?{sampleRate:{ideal:rate}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false}},{signal,step,name:input.selectedOptions[0]?.text})
       if(!valid()){if(j.owned)stop(stream);return}
       j.stream=stream
       const track=stream.getAudioTracks()[0],info=track.getSettings?.()||{}
@@ -91,17 +100,27 @@ export function inputCheck(audio,refresh){
         const a=ctx.createAnalyser();a.fftSize=8192;split.connect(a,i);a.connect(silent)
         return {a,buf:new Float32Array(a.fftSize),peak:0}
       })
-      const start=ctx.currentTime
+      // Time the measurement only once audio is available. Detect a stopped
+      // audio clock with wall time, independently of any pending resume().
+      step('Entrada abierta · '+name+' · esperando las primeras muestras…')
+      let last=ctx.currentTime,progress=performance.now(),start=null
       j.timer=setInterval(()=>{
         if(!valid()){cancel();return}
         if(track.readyState==='ended'){fail('E4 · Entrada desconectada · '+name);return}
+        const now=ctx.currentTime
+        if(now<=last){
+          if(performance.now()-progress>8000)fail('E10 · '+name+' se abrió, pero el reloj de audio no avanza. Prueba en una pestaña activa con frecuencia automática.')
+          return
+        }
+        if(start===null)start=now
+        last=now;progress=performance.now()
         const [l,r]=meters.map(({a,buf},i)=>{
           a.getFloatTimeDomainData(buf)
           let p=meters[i].peak
           for(const x of buf)p=Math.max(p,Math.abs(x))
           return meters[i].peak=p
         })
-        const remaining=5-(ctx.currentTime-start)
+        const remaining=5-(now-start)
         const levels=name+' · Entrada '+(info.sampleRate?info.sampleRate+' Hz':'sin frecuencia informada')+' · Prueba '+ctx.sampleRate+' Hz · C1 '+db(l)+(info.channelCount===1?' · mono':' · C2 '+db(r))
         if(remaining>0){show('Toca ahora · '+Math.ceil(remaining)+' s · '+levels);return}
         if(track.muted||!track.enabled){fail('E5 · El navegador indica entrada silenciada · '+levels);return}
@@ -118,8 +137,7 @@ export function inputCheck(audio,refresh){
         }
       },65)
     }catch(e){
-      const msg={NotAllowedError:'E1 · Acceso a la entrada denegado.',NotFoundError:'E2 · Dispositivo no encontrado.',OverconstrainedError:'E3 · Entrada no disponible.',NotReadableError:'E4 · Windows o el controlador no dejó abrir la entrada. Cierra otras aplicaciones de audio.'}
-      fail(msg[e.name]||'E0 · '+e.message)
+      fail(captureError(e))
     }
   }
 }

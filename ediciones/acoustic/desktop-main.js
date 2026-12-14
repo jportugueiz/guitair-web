@@ -1,4 +1,5 @@
-import {inputCheck} from './input-check.js?v=fx93';
+import {captureError} from './capture-io.js?v=fx94';
+import {inputCheck} from './input-check.js?v=fx94';
 import {setupRouting} from './fx-routing.js?v=fx91';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
@@ -7,7 +8,7 @@ import {mountMaster31} from './master-geq31.js?v=eq81';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx93';
+import { PedalAudio } from './desktop-audio.js?v=fx94';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -579,7 +580,7 @@ function deviceNotice(text,loading=false){
   deviceMessage.toggleAttribute('data-loading',loading);
   deviceMessage.hidden=!text;
 }
-async function refreshDevices(){
+async function refreshDevices({signal,step}={}){
   awaitingDeviceGesture=false;
   const ticket=++discovery;
   if(!navigator.mediaDevices?.getUserMedia){
@@ -592,8 +593,8 @@ async function refreshDevices(){
   }
   deviceNotice('Buscando dispositivos… Si el navegador pide acceso al micrófono, permite la entrada para ver tu interfaz.',true);
   try{
-    const devices=await audio.devices();
-    if(ticket!==discovery)return;
+    const devices=await audio.devices({signal,step});
+    if(ticket!==discovery||signal?.aborted)return;
     deviceNotice(devices.inputs.length?'':'No se detectó ninguna entrada. Conecta tu interfaz y pulsa «Actualizar dispositivos».');
     for(const [selector,kind,label] of [['#input-device','inputs','Entrada'],['#output-device','outputs','Salida']]){
       const select=$(selector), previous=select.value, priorLabel=select.selectedOptions[0]?.text;select.replaceChildren(new Option('Dispositivo predeterminado',''));
@@ -606,7 +607,8 @@ async function refreshDevices(){
     }
     return true;
   }catch(error){
-    if(ticket===discovery)deviceNotice(error.message+' Después pulsa «Actualizar dispositivos».');
+    if(ticket===discovery)deviceNotice(signal?'':captureError(error));
+    if(signal)throw error;
   }
 }
 function openDevices(direct=false){
@@ -617,7 +619,9 @@ function openDevices(direct=false){
   // Following a shared URL must never trigger a microphone request on its own.
   if(direct && navigator.mediaDevices?.getUserMedia){
     awaitingDeviceGesture=true;
-    deviceNotice('Pulsa «Actualizar dispositivos» y permite el micrófono para elegir tu interfaz.',true);
+    deviceNotice(new URLSearchParams(location.search).get('entrada')==='1818'
+      ?'Pulsa «Probar PreSonus 1/2» y toca cuando empiece la cuenta.'
+      :'Pulsa «Actualizar dispositivos» y permite el micrófono para elegir tu interfaz.');
   }else refreshDevices();
 }
 function directDevices(){
@@ -664,7 +668,7 @@ async function startAudio(){
 }
 $('#device-start').addEventListener('click',startAudio);
 $('#audio-button').addEventListener('click',async()=>{if(busyAudio)return;if(audio.running){await audio.stop();notify('Audio detenido. Tu sonido sigue guardado.');}else openDevices();});
-navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(deviceDialog.hasAttribute('open')&&!awaitingDeviceGesture&&!busyAudio&&window.guitairDesktop)refreshDevices();});
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(deviceDialog.hasAttribute('open')&&!awaitingDeviceGesture&&!busyAudio&&!$('#input-device').disabled&&window.guitairDesktop)refreshDevices();});
 
 $('#save-preset').addEventListener('click',()=>{
   const form=$('#save-form'), current=store.currentPreset, select=form.elements.presetId;select.replaceChildren(new Option('Crear un nuevo preset',''));
