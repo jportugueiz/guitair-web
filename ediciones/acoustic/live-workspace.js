@@ -26,6 +26,7 @@ export function decoratePedal(card,id,params,catalog,commit){
 export function mountLiveWorkspace(){
  const main=document.querySelector('.main-stage'),board=document.getElementById('effect-chain').closest('section'),meters=main.querySelector('.meter-panel');
  meters.after(board);
+ board.after(document.getElementById('graphic-eq-panel'),document.getElementById('master-eq31-panel'));
  const scenes=document.getElementById('scene-switches').closest('section'),performance=document.getElementById('performance-deck'),looper=document.getElementById('looper-deck');
  const dock=document.createElement('section');dock.id='live-dock';dock.setAttribute('aria-label','Controles de directo');dock.append(scenes,performance,looper);document.getElementById('app').append(dock);
  for(const child of main.children)if(child!==board&&child!==meters&&!child.classList.contains('scene-header'))child.classList.add('live-advanced');
@@ -36,14 +37,14 @@ export function mountLiveWorkspace(){
  ainsteinButton.addEventListener('click',()=>{setView(false);document.getElementById('assistant-deck').scrollIntoView({block:'start',behavior:'smooth'});});
  document.getElementById('inspector-toggle')?.addEventListener('click',()=>setView(false));
  document.getElementById('library-toggle')?.addEventListener('click',()=>setView(false));
- document.querySelector('a[href="#graphic-eq-panel"]')?.addEventListener('click',()=>setView(false));
- // Full editing is explicit; selecting a pedal never expands the live screen.
+ const eqTab=document.querySelector('a[href="#graphic-eq-panel"]');
+ // La pestaña y el menú llevan al mismo ecualizador dentro de la cadena.
  document.querySelectorAll('.console-tab').forEach(tab=>{if(!tab.classList.contains('master31-tab'))tab.addEventListener('click',()=>document.body.classList.remove('master31-focus'));});
  const navigation=document.createElement('details');navigation.className='workspace-menu';navigation.id='workspace-menu';navigation.innerHTML='<summary>SECCIONES ▾</summary><div class="workspace-menu-list"></div>';document.querySelector('.console-tools').prepend(navigation);
  navigation.querySelector('summary').addEventListener('click',event=>{event.preventDefault();navigation.open=!navigation.open;});
- const targets=[['EFECTOS · VISTA DE VIVO',()=>{setView(true);document.querySelector('.workspace').scrollTop=0;}],['EQ DE 8 BANDAS',()=>showSection(document.getElementById('graphic-eq-panel'))],['EQ MAESTRO · 31 BANDAS',()=>document.querySelector('.master31-tab').click()],['PRUEBA DE SONIDO',()=>showSection(document.getElementById('soundcheck-title').closest('section'))],['AInstein + VOZ',()=>showSection(document.getElementById('assistant-deck'))],['TALLER DE PLUGINS VST3',()=>showSection(document.getElementById('plugin-lab-title').closest('section'))]];
+ const targets=[['EFECTOS · VISTA DE VIVO',()=>{setView(true);document.querySelector('.workspace').scrollTop=0;}],['EQ DE 8 BANDAS',()=>eqTab.click()],['EQ MAESTRO · 31 BANDAS',()=>document.querySelector('.master31-tab').click()],['PRUEBA DE SONIDO',()=>showSection(document.getElementById('soundcheck-title').closest('section'))],['AInstein + VOZ',()=>showSection(document.getElementById('assistant-deck'))],['TALLER DE PLUGINS VST3',()=>showSection(document.getElementById('plugin-lab-title').closest('section'))]];
  function showSection(panel){setView(false);document.querySelectorAll('.console-tab').forEach(tab=>{const active=tab.getAttribute('href')==='#'+panel.id;tab.classList.toggle('selected',active);if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');});document.body.classList.add('section-focus');panel.classList.add('workspace-selected');panel.scrollIntoView({block:'start',behavior:'instant'});}
  for(const [label,show]of targets){const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',()=>{navigation.open=false;show();});navigation.querySelector('div').append(button);}
  document.addEventListener('pointerdown',event=>{if(navigation.open&&!navigation.contains(event.target))navigation.open=false;});
- setView(true);return {setView,isLive:()=>document.body.classList.contains('guitair-live')};
+ setView(new URLSearchParams(location.search).get('vista')!=='completa');return {setView,isLive:()=>document.body.classList.contains('guitair-live')};
 }

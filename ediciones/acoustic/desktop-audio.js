@@ -1,7 +1,8 @@
+import {bounded,stopTracks} from './capture-io.js?v=fx94';
 import {routeOutput} from './fx-routing.js?v=fx91';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=fx95';
+import {PedalAudio as BrowserAudio} from './audio.js?v=fx96';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{onMetrics?.(m);window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));},onStatus});
@@ -22,14 +23,47 @@ export class PedalAudio extends BrowserAudio{
     this.ampMic={...micDefaults,...value};delete this.ampMic.capturedWith;
     this.updateAmpMic?.(this.micSettings());
   }
-  connectOutput(node,ctx){
+  connectOutput(node,ctx,live){
     this.ampOutput=ctx.createGain();
     this.appliedCabinetMic=this.cabinetMic();this.updateAmpMic=micChain(ctx,node,this.ampOutput,this.micSettings());
     this.monitor=ctx.createGain();this.ampOutput.connect(this.monitor);
     if(this.outputNote&&this.pair==='78')throw Error(this.outputNote)
-    routeOutput(ctx,this.monitor,this.pair);
+    if(!live){routeOutput(ctx,this.monitor,this.pair);return}
+    // Keep a zero-gain connection to the original clock. Only the processed
+    // signal is sent to the stereo media stream. No dry or default output.
+    const silent=this.silentClock=ctx.createGain()
+    silent.gain.value=0
+    this.monitor.connect(silent).connect(ctx.destination)
+    this.playbackBus=ctx.createMediaStreamDestination()
+    this.monitor.connect(this.playbackBus)
+  }
+  async startPlayback(outputId,signal){
+    const player=this.playbackPlayer=new Audio()
+    player.playsInline=true
+    if(!outputId||!player.setSinkId)throw Error('E11 · Abre el enlace en Chrome o Edge para seleccionar la salida 7/8.')
+    try{
+      await bounded(player.setSinkId(outputId),6000,'E11 · No respondió la salida 7/8.',signal)
+      if(signal.aborted||this.playbackPlayer!==player||player.sinkId!==outputId)throw Error('Salida incorrecta')
+    }catch(e){
+      if(signal.aborted)throw e
+      throw Error('E11 · El motor recibe la guitarra, pero el navegador no pudo seleccionar la salida 7/8.')
+    }
+    player.srcObject=this.playbackBus.stream
+    try{
+      await bounded(player.play(),6500,'E15 · No se inició la reproducción en 7/8.',signal)
+      if(player.paused||player.error||player.sinkId!==outputId)throw Error('Salida inactiva')
+    }catch(e){
+      if(signal.aborted)throw e
+      throw Error(e.name==='NotAllowedError'?'E15 · El navegador bloqueó la reproducción. Permite sonido en este sitio.':'E15 · El motor recibe señal pero no arrancó la reproducción en 7/8.')
+    }
+    player.onerror=()=>{if(this.playbackPlayer===player)this.fail('Se interrumpió la reproducción en 7/8.')}
   }
   async stop(){
+    const player=this.playbackPlayer
+    this.playbackPlayer=null
+    if(player){player.onerror=null;player.pause();player.srcObject=null}
+    stopTracks(this.playbackBus?.stream);this.playbackBus=null
+    this.silentClock?.disconnect();this.silentClock=null
     this.monitor?.disconnect();this.monitor=null;
     this.ampOutput?.disconnect();
     this.ampOutput=null;this.updateAmpMic=null;

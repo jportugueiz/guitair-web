@@ -140,9 +140,9 @@ export function inputCheck(audio,refresh,startAudio){
         const levels=name+' · Entrada '+(info.sampleRate?info.sampleRate+' Hz':'sin frecuencia informada')+' · Prueba '+ctx.sampleRate+' Hz · C1 '+db(l)+(info.channelCount===1?' · mono':' · C2 '+db(r))
         if(connect&&l>.003&&now-start>=.25&&!track.muted&&track.enabled){
           clearInterval(j.timer)
-          source.disconnect(split);split.disconnect();silent.disconnect()
+          const detachMeters=()=>{source.disconnect(split);split.disconnect();silent.disconnect()}
           step('Canal 1 '+db(l)+' · sigue tocando mientras se conecta el motor…')
-          const liveInput={ctx,stream,source,id,signal,step,accept(){
+          const liveInput={ctx,stream,source,id,signal,step,detachMeters,accept(){
             j.owned=false;j.source=null;j.ctx=null;end(j)
             show('Canal 1 verificado · salida 7/8')
           }}

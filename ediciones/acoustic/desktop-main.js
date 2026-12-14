@@ -1,21 +1,21 @@
 import {captureError} from './capture-io.js?v=fx94';
-import {inputCheck} from './input-check.js?v=fx95';
+import {inputCheck} from './input-check.js?v=fx96';
 import {setupRouting} from './fx-routing.js?v=fx91';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
 import {createLedEQ} from './led-eq.js?v=eq81';
-import {mountMaster31} from './master-geq31.js?v=eq81';
+import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx95';
+import { PedalAudio } from './desktop-audio.js?v=fx96';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
-import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=fx88';
+import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=fx96';
 import { AInsteinPedalera } from './ainstein.js?v=web-studio-24';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
@@ -263,7 +263,7 @@ function renderChain() {
     }).join('');
     card.querySelector('.effect-bottom').before(knobs);
     knobs.querySelectorAll('input').forEach(range=>range.addEventListener('change',()=>commit({[range.dataset.hardwareKey]:Number(range.value)},catalog.specs[range.dataset.hardwareKey].label)));
-    card.querySelector('.effect-main').addEventListener('click',()=>fxDetails.open(effect.name));
+    card.querySelector('.effect-main').addEventListener('click',()=>id===0?consoleTabForHash('#graphic-eq-panel').click():fxDetails.open(effect.name));
     card.querySelector('.effect-toggle').disabled=store.concert;
     decoratePedal(card,id,params,catalog,commit);
     card.querySelector('.effect-toggle').addEventListener('click',()=>commit(id===0&&enabled?{eq_enabled:false,eq8_enabled:false}:{[effect.enable]:!store.params[effect.enable]},effect.name));
@@ -778,7 +778,11 @@ async function initialize(){
     mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
     fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices,startAudio);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
-      e.preventDefault();e.stopImmediatePropagation();fxDetails.open('EQ8');
+      e.preventDefault();
+      window.guitairLiveWorkspace.setView(false);
+      $('[data-bank="space"]').click();
+      if(!compactWorkspace.matches)selectGroup('Ecualizador');
+      $('#graphic-eq-panel').scrollIntoView({block:'start',behavior:'instant'});
     },true);
     $('a[href="#effect-chain"]').addEventListener('click',e=>{
       e.preventDefault();window.guitairLiveWorkspace.setView(true);$('[data-bank="space"]').click();
