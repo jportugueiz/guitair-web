@@ -1,3 +1,4 @@
+import {inputCheck} from './input-check.js?v=fx92';
 import {setupRouting} from './fx-routing.js?v=fx91';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
@@ -595,10 +596,15 @@ async function refreshDevices(){
     if(ticket!==discovery)return;
     deviceNotice(devices.inputs.length?'':'No se detectó ninguna entrada. Conecta tu interfaz y pulsa «Actualizar dispositivos».');
     for(const [selector,kind,label] of [['#input-device','inputs','Entrada'],['#output-device','outputs','Salida']]){
-      const select=$(selector), previous=select.value;select.replaceChildren(new Option('Dispositivo predeterminado',''));
+      const select=$(selector), previous=select.value, priorLabel=select.selectedOptions[0]?.text;select.replaceChildren(new Option('Dispositivo predeterminado',''));
       devices[kind].filter(d=>d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').forEach((d,index)=>select.add(new Option(d.label||`${label} ${index+1} · nombre disponible con permiso`,d.deviceId)));
-      if([...select.options].some(o=>o.value===previous))select.value=previous;
+      if(previous && ![...select.options].some(o=>o.value===previous)){
+        const missing=new Option((priorLabel||label).replace(/ · desconectado$/,'')+' · desconectado',previous);
+        missing.disabled=true;select.add(missing);
+      }
+      select.value=previous;
     }
+    return true;
   }catch(error){
     if(ticket===discovery)deviceNotice(error.message+' Después pulsa «Actualizar dispositivos».');
   }
@@ -640,7 +646,11 @@ $('#device-button').addEventListener('keydown',event=>{
 });
 $('#refresh-devices').addEventListener('click',refreshDevices);
 async function startAudio(){
-  if(busyAudio)return;awaitingDeviceGesture=false;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;++discovery;deviceNotice('');
+  if(busyAudio)return;
+  if(['#input-device','#output-device'].some(k=>$(k).selectedOptions[0]?.disabled)){
+    deviceNotice('El dispositivo elegido se desconectó. Actualiza la lista y vuelve a elegirlo.');return;
+  }
+  awaitingDeviceGesture=false;busyAudio=true;$('#device-start').disabled=true;$('#audio-button').disabled=true;++discovery;deviceNotice('');
   try{
     audio.set(store.params);
     if(audio.running)await audio.stop();
@@ -786,7 +796,7 @@ async function initialize(){
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
     mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
-    fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);
+    fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
       e.preventDefault();e.stopImmediatePropagation();fxDetails.open('EQ8');
     },true);
