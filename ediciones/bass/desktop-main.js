@@ -10,7 +10,7 @@ import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
-import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=eq81';
+import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=fx88';
 import { AInsteinPedalera } from './ainstein.js?v=web-studio-24';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
@@ -199,8 +199,11 @@ function renderLibrary() {
       const button=document.createElement('button');button.type='button';button.className=`preset-button${selectedPreset===preset.id?' active':''}`;button.setAttribute('aria-pressed',String(selectedPreset===preset.id));
       const editionName=(window.desktopBridge.bootstrap.instrument?.name||'Acústica').toLocaleUpperCase('es');
       button.innerHTML=`<span class="preset-index">${String(index).padStart(2,'0')}</span><span class="preset-button-content"><strong>${escape(preset.name)}</strong><small>${escape(origin==='factory'?`${editionName} · FÁBRICA`:`${preset.hierarchy.song} · v${preset.version}`)}</small></span>${preset.verified?`<span class="preset-check" title="Verificado">${icon('check-circle')}</span>`:''}`;
-      button.addEventListener('click',()=>{selectedPreset=preset.id;selectedVersion=preset.version;renderLibrary();});
-      button.addEventListener('dblclick',()=>loadSelected());wrap.append(button);
+      button.addEventListener('click',()=>{
+        selectedVersion=selectedPreset===preset.id ? selectedVersion??preset.version : preset.version;
+        selectedPreset=preset.id;
+        loadSelected();
+      });wrap.append(button);
       if(preset.id===selectedPreset&&preset.versions.length>1){
         const label=document.createElement('label');label.className='version-label';label.style.cssText='display:flex;justify-content:flex-end;gap:6px;align-items:center;font-size:8px;color:#7c90a7;margin:-3px 8px 7px';label.textContent='Versión';
         const select=document.createElement('select');select.className='version-picker';select.setAttribute('aria-label',`Versión de ${preset.name}`);
@@ -217,7 +220,22 @@ function renderLibrary() {
   hint.classList.toggle('library-warning',store.persistence!=='local');
   hint.innerHTML=store.persistence==='local'?'<span class="small-dot"></span> Tus presets se guardan dentro de GuitAIr.':'Almacenamiento no disponible. Exporta tus presets antes de cerrar.';
 }
-function loadSelected(){if(!selectedPreset)return;run(()=>{store.loadPreset(selectedPreset,selectedVersion);notify('Sonido cargado.','success');closeMobilePanel('library');});}
+function loadSelected(){
+  if(!selectedPreset)return;
+  const previous=store.currentPreset;
+  try{
+    store.loadPreset(selectedPreset,selectedVersion);
+    const preset=store.currentPreset,p=store.params;
+    if(p.saturation_enabled||p.wah_enabled||p.pitch_enabled){
+      $('[data-bank="guitar"]')?.click();
+    }
+    notify(preset.name+(audio.running?' · Activo':' · Listo. Inicia audio.'),'success');
+    closeMobilePanel('library');
+  }catch(error){
+    selectedPreset=previous?.id;selectedVersion=previous?.version;
+    renderLibrary();notify(error.message,'error');
+  }
+}
 $('#preset-search').addEventListener('input',renderLibrary);
 $('#load-preset').addEventListener('click',loadSelected);
 $('#verify-preset').addEventListener('click',()=>run(()=>{store.markVerified(selectedPreset,selectedVersion,true);notify('Preset marcado como verificado para tu prueba de sonido.','success');}));
@@ -418,11 +436,46 @@ function updateInspector(){
     $(`[data-frequency="${frequency}"]`).classList.toggle('is-cut',cut);
   });
 }
+// Only a manual edit activates a pedal. Presets and explicit OFF stay exact.
+function pedalEdit(key,value,p){
+  const stage=pedalStage(key), changes={[key]:value};
+  if(key===stage+'_enabled'&&!value)return changes;
+  changes[stage+'_enabled']=true;
+  if(stage==='pitch'){
+    if(key!=='pitch_mix'&&!p.pitch_mix)changes.pitch_mix=.35;
+    if(key!=='pitch_semitones'&&!p.pitch_semitones)changes.pitch_semitones=-12;
+  }
+  if(stage==='wah'&&key!=='wah_mix'&&!p.wah_mix)changes.wah_mix=1;
+  if(stage==='cab'&&key!=='cab_mix'&&!p.cab_mix)changes.cab_mix=1;
+  // Respect an explicit dry setting. Restore the catalog mix only for a
+  // deliberate activation or a different control when the pedal was silent.
+  if(['reverb','mod','delay'].includes(stage)){
+    const mix=stage+'_mix';
+    if(key!==mix&&!p[mix])changes[mix]=catalog.specs[mix].default;
+  }
+  return changes;
+}
+const pedalStage=key=>GROUPS.Ecualizador.includes(key)?'eq':key.split('_')[0];
+const pedalKey=key=>GROUPS.Ecualizador.includes(key)||/^(saturation|pitch|wah|cab|mod|comp|delay|reverb)_/.test(key);
+// Stream edits without replacing the DOM under the pointer. 'change' commits once.
+document.addEventListener('input',event=>{
+  const el=event.target;
+  if(!store||store.concert||!audio.running||el.type!=='range')return;
+  const key=el.dataset.hardwareKey||el.id.replace(/^param-/,'');
+  if(!pedalKey(key)||!catalog.specs[key])return;
+  const p=store.params,v=Number(el.value);
+  audio.set(v===p[key]?p:{...p,...pedalEdit(key,v,p)});
+});
 function commit(changes,reason){
   return run(()=>{
     if(Object.keys(changes).length===1 && Object.hasOwn(changes,'amp_type')){
       const setup=window.guitairDesktop?.ampControls?.start(changes.amp_type);
       if(setup)changes={...setup,...changes};
+    }
+    const keys=Object.keys(changes);
+    if(keys.length===1&&pedalKey(keys[0])){
+      changes=pedalEdit(keys[0],changes[keys[0]],store.params);
+      if(store.params.bypass)notify('BYPASS activo. Desactívalo para escuchar los efectos.');
     }
     return store.apply(changes,reason);
   });

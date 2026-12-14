@@ -9,8 +9,8 @@ export function decoratePedal(card,id,params,catalog,commit){
  card.querySelector('.effect-graph')?.remove();
  card.querySelector('.effect-subtitle').textContent=['CLASSIC + GRAPHIC EQ','DYNAMICS','MODULATION','STEREO ECHO','SPACE'][id];
  const value=card.querySelector('.effect-value');
- if(id===3){const ms=params.delay_sync?60000*params.delay_beats/params.bpm:params.delay_ms;value.textContent=`${Math.round(ms)} ms · ${['DIGITAL','TAPE','RADIO'][params.delay_color]||'DIGITAL'}`;}
- if(id===4)value.textContent=`${['CLASSIC','ROOM','HALL','PLATE'][params.reverb_type]} · MIX ${Math.round(params.reverb_mix*100)}%`;
+ if(id===3){const ms=params.delay_sync?60000*params.delay_beats/params.bpm:params.delay_ms;value.textContent=`${Math.round(ms)} ms · ${catalog.specs.delay_color.choices[params.delay_color].toUpperCase()}`;}
+ if(id===4)value.textContent=`${catalog.specs.reverb_type.choices[params.reverb_type].toUpperCase()} · MIX ${Math.round(params.reverb_mix*100)}%`;
  if(id===0){
   const chart=createLedEQ({frequencies:[63,125,250,500,1000,2000,4000,8000],values:params,keyFor:f=>`eq8_${f}_db`,min:-12,max:12,compact:true,disabledBands:f=>params[`eq8_${f}_type`]>=3,onChange:(key,value)=>commit({[key]:value,eq8_enabled:true},'EQ de 8 puntos')});
   chart.sync(params,card.querySelector('.effect-toggle').disabled);const strip=chart.element;strip.classList.add('pedal-geq-graph');card.querySelector('.effect-knobs').before(strip);

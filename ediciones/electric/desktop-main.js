@@ -10,7 +10,7 @@ import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
-import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=eq81';
+import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=fx88';
 import { AInsteinPedalera } from './ainstein.js?v=web-studio-24';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
@@ -445,7 +445,7 @@ function updateInspector(){
 }
 // Only a manual edit activates a pedal. Presets and explicit OFF stay exact.
 function pedalEdit(key,value,p){
-  const stage=key.split('_')[0], changes={[key]:value};
+  const stage=pedalStage(key), changes={[key]:value};
   if(key===stage+'_enabled'&&!value)return changes;
   changes[stage+'_enabled']=true;
   if(stage==='pitch'){
@@ -454,9 +454,16 @@ function pedalEdit(key,value,p){
   }
   if(stage==='wah'&&key!=='wah_mix'&&!p.wah_mix)changes.wah_mix=1;
   if(stage==='cab'&&key!=='cab_mix'&&!p.cab_mix)changes.cab_mix=1;
+  // Respect an explicit dry setting. Restore the catalog mix only for a
+  // deliberate activation or a different control when the pedal was silent.
+  if(['reverb','mod','delay'].includes(stage)){
+    const mix=stage+'_mix';
+    if(key!==mix&&!p[mix])changes[mix]=catalog.specs[mix].default;
+  }
   return changes;
 }
-const pedalKey=key=>/^(saturation|pitch|wah|cab)_/.test(key);
+const pedalStage=key=>GROUPS.Ecualizador.includes(key)?'eq':key.split('_')[0];
+const pedalKey=key=>GROUPS.Ecualizador.includes(key)||/^(saturation|pitch|wah|cab|mod|comp|delay|reverb)_/.test(key);
 // Stream edits without replacing the DOM under the pointer. 'change' commits once.
 document.addEventListener('input',event=>{
   const el=event.target;

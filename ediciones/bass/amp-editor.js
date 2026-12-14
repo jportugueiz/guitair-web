@@ -345,13 +345,7 @@ function centeredLevels(id){
  if(id===6){put('twin_speed',0);put('twin_intensity',0);put('twin_reverb',0);}
  if(id===10)put('roland_space',false);
  if(roles.has('blend'))put('cab_mix',0);
- // Dry start. Leave delay times, filter frequencies, routing and the
- // selected instrument alone. The levels and enables control wet sound.
- for(const k of ['pitch','delay','mod','reverb','reverb_fdn','wah','comp','saturation','gate','ir']){
-  put(k+'_enabled',false);put(k+'_mix',0);
- }
- for(const k of ['pitch_semitones','reverb_shimmer','delay_feedback','delay_mod','mod_feedback',
-                 'solo_delay_mix','solo_boost_db','solo_presence_db'])put(k,0);
+ // Keep the active pedal chain when opening or changing amps.
  return out;
 }
 // Quick selector and inspector use exactly the same initial state as the editor.
@@ -467,7 +461,7 @@ async function open(wanted){
  originalMic={...(api.audio.ampMic||micDefaults)};mic={...originalMic};updateMic();status('Arrastra verticalmente · Shift para ajuste fino · Flechas para un paso');q('output').textContent='';
  q('.ae-preset').value=initialPreset?.name||'';dialog.showModal();
  const selected=ids.includes(wanted)?wanted:store.params.amp_type;
- await model(selected,selected!==store.params.amp_type,true);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
+ await model(selected,selected!==store.params.amp_type,selected!==store.params.amp_type);lastTime=performance.now();heat=0;cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);
  const gen=++micGeneration;
  if(initialPreset)try{const data=await bridge.call('amp_preset_mic',{id:initialPreset.id,version:initialPreset.version});if(data&&gen===micGeneration&&dialog.open){mic=data;updateMic();}}catch(e){status(e.message);}
 }
