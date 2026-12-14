@@ -8,7 +8,7 @@ import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx96';
+import { PedalAudio } from './desktop-audio.js?v=fx97';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -832,6 +832,9 @@ async function initialize(){
     applyEdition(window.desktopBridge.bootstrap.instrument);
     if(window.desktopBridge.bootstrap.notice)notify(window.desktopBridge.bootstrap.notice,window.desktopBridge.bootstrap.notice_kind||'error');
     window.guitairDesktop={store,audio,catalog,render,selectGroup};
+    // El probador es opcional. Si falta, la pedalera física sigue operativa.
+    import('../../telefono/probador.js?v=fx97').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
+      .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));
     window.dispatchEvent(new Event('guitair-console-ready'));
     
   }catch(error){window.desktopStartupError=error.stack||String(error);const panel=document.createElement('div');panel.className='error-screen';const title=document.createElement('h1');title.textContent='No se pudo preparar GuitAIr';const detail=document.createElement('p');detail.textContent=error.message;const hint=document.createElement('p');hint.textContent='Consulta data/startup-error.txt o reinicia GuitAIr. Esta aplicación no necesita conexión a Internet.';panel.append(title,detail,hint);$('#app').replaceChildren(panel);console.error(error);}

@@ -180,7 +180,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
  }
- function openGallery(){
+ function openGallery(preview){
   syncActiveTarget();
   const voice=Number(store.params.instrument_voice);
   direct.setAttribute('aria-pressed',String(!voice));
@@ -196,6 +196,14 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    const enabled=usingPower(voice);
    powerButton.textContent=enabled?'Volver al perfil general de puente':'Entrada específica · Power Strat · humbucker de puente'+(voice===6?' (referencia PAF indirecta)':'');
    if(enabled)signal.textContent='Activo · Power Strat → '+active;
+  }
+  if(preview?.values){
+   const current=String(preview.values.instrument_voice);
+   direct.setAttribute('aria-pressed','false');
+   for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
+   signal.textContent='Probador · Benzai '+preview.model+' · elige un modelo para comparar.';
+   resume.hidden=true;
+   refreshFactory.hidden=true;
   }
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});

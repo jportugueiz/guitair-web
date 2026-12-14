@@ -29,9 +29,11 @@ export class PedalAudio {
   async start(options = {}) {
     if (this.starting) throw new Error('El audio se está iniciando.');
     if (this.running) return;
+    // Fuente virtual mono del probador. Nunca abrir el micrófono para una cuerda táctil.
+    const virtual = options.touchInstrument === true;
     const demoUrl = options.demoUrl ? new URL(options.demoUrl, import.meta.url) : null;
     if (demoUrl && demoUrl.origin !== new URL(import.meta.url).origin) throw new Error('La demo debe estar incluida en GuitAIr.');
-    if (!globalThis.isSecureContext || (!demoUrl && !navigator.mediaDevices?.getUserMedia)) {
+    if (!globalThis.isSecureContext || (!virtual && !demoUrl && !navigator.mediaDevices?.getUserMedia)) {
       throw new Error('El audio requiere HTTPS o localhost y permiso de micrófono.');
     }
     const rate = Number(options.rate ?? options.sampleRate ?? 48000);
@@ -87,7 +89,7 @@ export class PedalAudio {
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       }};
       const capture=this.captureController=new AbortController();
-      const stream = demoUrl ? null : live?.stream??await openInput(constraints,{signal:capture.signal});
+      const stream = (demoUrl || virtual) ? null : live?.stream??await openInput(constraints,{signal:capture.signal});
       if (this.epoch !== epoch) { stream?.getTracks().forEach(t => t.stop()); throw new Error('Inicio de audio cancelado.'); }
       this.stream=stream;
       let demoBuffer = null;
@@ -146,7 +148,12 @@ export class PedalAudio {
       });
       await ready;
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
-      this.source = demoBuffer ? context.createBufferSource() : live?.source??context.createMediaStreamSource(stream);
+      this.source = virtual ? context.createGain() : demoBuffer ? context.createBufferSource() : live?.source??context.createMediaStreamSource(stream);
+      if(virtual){
+        this.source.channelCount = 1;
+        this.source.channelCountMode = 'explicit';
+        this.inputInfo = {label:'Guitarra táctil',channelCount:1};
+      }
       this.demoMode = Boolean(demoBuffer);
       if (demoBuffer) { this.source.buffer = demoBuffer; this.source.loop = true; this.source.loopStart = Math.max(0, Math.min(demoBuffer.duration || 0, Number(options.demoLoopStart) || 0)); }
       this.inputChannel = channel;

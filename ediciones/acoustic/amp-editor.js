@@ -1,6 +1,6 @@
 import {instrumentLed,instrumentKey} from './instrument-led.js?v=led83';
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=voices82';
+import {mountInputInstrument} from './instrument-input.js?v=fx97';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=centro-77';
 import {mountToneFinder} from './tone-finder.js?v=acoustic-56';
 import {layouts,assets} from './amp-editor-layouts.js?v=controls-40';
@@ -77,7 +77,8 @@ function setParam({key,on,label,spec,encode},v){
  }
 }
 function apply(changes,label){if(store.concert)throw Error('Sal del modo concierto para ajustar el amplificador.');
- for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);}
+ for(const k of Object.keys(changes))touched.add(k);store.apply(changes,label);
+ if(api.audio.touchProfile && Object.keys(changes).some(k=>k.startsWith('instrument_')))api.audio.setTouchProfile(null,store.params);}
 function protect(fn){return async (...args)=>{try{await fn(...args);}catch(e){status(e.message||String(e));}};}
 function currentName(){return names[ids.indexOf(type)];}
 function refreshPower(){q('.ae-power').textContent=store.params.amp_enabled?'Amplificador encendido':'Amplificador apagado';q('.ae-power').setAttribute('aria-pressed',String(store.params.amp_enabled));}
@@ -511,20 +512,22 @@ const instrumentButton=q('.ae-instruments');
 const refreshLed=instrumentLed([guitars,instrumentButton],()=>({
  node:playing?livePreview?.node:api.audio.node,
  loading:playing&&!livePreview,
- params:store.params
+ params:playing?store.params:api.audio.params
 }));
 instrumentButton.textContent=edition==='bass'?'Elegir bajo':'Elegir guitarra';
-guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery();
+guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery(api.audio.touchProfile);
 let heardInstrument;
 function syncInstrumentLabel(){
- const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+inputInstrument.activeLabel();
+ const profile=api.audio.touchProfile;
+ const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+(profile?.model||inputInstrument.activeLabel());
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
- const signature=instrumentKey(store.params);
+ const signature=instrumentKey(profile?api.audio.params:store.params);
  if(signature===heardInstrument)return;
  heardInstrument=signature;
  schedulePreview();
  refreshLed();
 }
+window.addEventListener('guitair-touch-profile',syncInstrumentLabel);
 store.subscribe(syncInstrumentLabel);
 syncInstrumentLabel();
 const finder=mountToneFinder(q('.ae-finder-anchor'),{edition,ids,stopDemo:stopPlayback,playDemo:play,
@@ -559,7 +562,7 @@ document.addEventListener('click',e=>{
  const face=e.target.closest('#r04-amp-face');
  if(face){e.preventDefault();protect(()=>open(face.dataset.ampId===undefined?undefined:Number(face.dataset.ampId)))();}
 });
-function deepLink(){if(location.hash==='#instrumento'){inputInstrument.openGallery();return;}if(location.hash==='#microfonos'){protect(async()=>{
+function deepLink(){if(location.hash==='#instrumento'){inputInstrument.openGallery(api.audio.touchProfile);return;}if(location.hash==='#microfonos'){protect(async()=>{
  await open();const box=q('.ae-capture');box.open=true;
  if(mic.model==='direct'){mic.model='shure-sm57';updateMic();}
  q('.ae-placement').scrollIntoView({block:'center'});

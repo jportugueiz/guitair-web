@@ -181,7 +181,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
  }
- function openGallery(){
+ function openGallery(preview){
   syncActiveTarget();
   const voice=Number(store.params.instrument_voice);
   direct.setAttribute('aria-pressed',String(!voice));
@@ -192,6 +192,14 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const isVoicing=isDesignVoice(voice);
   signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
   if(edition==='acoustic')showCapture(voice,active);
+  if(preview?.values){
+   const current=String(preview.values.instrument_voice);
+   direct.setAttribute('aria-pressed','false');
+   for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
+   signal.textContent='Probador · Benzai '+preview.model+' · elige un modelo para comparar.';
+   resume.hidden=true;
+   showCapture(0,'');
+  }
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }

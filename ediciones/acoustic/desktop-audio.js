@@ -2,7 +2,7 @@ import {bounded,stopTracks} from './capture-io.js?v=fx94';
 import {routeOutput} from './fx-routing.js?v=fx91';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=fx96';
+import {PedalAudio as BrowserAudio} from './audio.js?v=fx97';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{onMetrics?.(m);window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));},onStatus});
@@ -14,7 +14,14 @@ export class PedalAudio extends BrowserAudio{
     return params&&params.amp_enabled&&params.amp_type===4&&params.reference_cab_enabled&&[44100,48000,96000].includes(rate)?'shure-sm57':undefined;
   }
   micSettings(){const m={...micDefaults,...(this.ampMic||{})};delete m.capturedWith;const c=this.cabinetMic();return c?{...m,capturedWith:c}:m;}
+  // El probador cambia sólo la entrada del motor en directo, sin escribir presets.
+  setTouchProfile(profile,params){
+    this.touchProfile=profile;
+    this.set(params);
+    window.dispatchEvent(new Event('guitair-touch-profile'));
+  }
   set(params,options){
+    if(this.touchProfile)params={...params,...this.touchProfile.values};
     const res=super.set(params,options);this.lastParams=this.params;
     const c=this.cabinetMic();if(c!==this.appliedCabinetMic){this.appliedCabinetMic=c;this.updateAmpMic?.(this.micSettings());}
     return res;
