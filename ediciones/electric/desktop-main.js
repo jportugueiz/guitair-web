@@ -1,7 +1,7 @@
 import {mountShow} from '../show.js?v=220';
 import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
 import {mountPedals} from './lab-pedales/rack.js?v=292';
-import {mountOrbit} from '../orbita.js?v=stack126';
+import {mountOrbit} from '../orbita.js?v=orbit307';
 import {captureError} from './capture-io.js?v=154';
 import {inputCheck} from './input-check.js?v=231';
 import {setupRouting} from './fx-routing.js?v=route146';
@@ -12,7 +12,7 @@ import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=237';
-import { PedalAudio } from './desktop-audio.js?v=317';
+import { PedalAudio } from './desktop-audio.js?v=318';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=230';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';

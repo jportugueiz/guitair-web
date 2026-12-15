@@ -22,6 +22,11 @@ class Ring {
     if(++this.pos===b.length)this.pos=0;
     if(this.count<b.length)this.count++;
   }
+  whole(delay) {
+    if(delay>this.count)return 0;
+    const i=this.pos-delay;
+    return this.buf[i<0?i+this.buf.length:i];
+  }
   read(delay) {
     if(delay>this.count)return 0;
     let p=this.pos-delay;
@@ -64,7 +69,7 @@ class Orbita extends AudioWorkletProcessor {
     this.room=this.times.map(n=>new Ring(n+samples(2)));
     this.tail=new Float64Array(4);
     this.diffusers=[new Ring(samples(7.13)),new Ring(samples(11.39))];
-    this.mod=0;
+    this.mod=0;this.motion=samples(.34);this.modStep=1.61/sampleRate;
     this.to=samples(375);this.switchStep=1/samples(35);
     this.reset();
     this.setup({edition:'electric',...options?.processorOptions});
@@ -112,27 +117,30 @@ class Orbita extends AudioWorkletProcessor {
       this.env+=(peak-this.env)*(peak>this.env?this.attack:this.release);
       this.enable+=(+this.enabled-this.enable)*this.fade;
       this.hold+=(+this.freeze-this.hold)*this.fade;
+      if(this.hold<1e-35)this.hold=0;
       v.mix+=s*(g.mix-v.mix); v.pitch+=s*(g.pitch-v.pitch);
       v.drive+=s*(g.drive-v.drive); v.feedback+=s*(g.feedback-v.feedback);
       v.space+=s*(g.space-v.space);
       if(this.cross===1&&this.delay!==this.to&&!this.freeze){
         this.target=this.to; this.cross=0;
       }
-      let x=left.read(this.delay),y=right.read(this.delay);
+      let x=left.whole(this.delay),y=right.whole(this.delay);
       if(this.cross<1){
-        x+=this.cross*(left.read(this.target)-x);
-        y+=this.cross*(right.read(this.target)-y);
+        x+=this.cross*(left.whole(this.target)-x);
+        y+=this.cross*(right.whole(this.target)-y);
         this.cross=Math.min(1,this.cross+this.switchStep);
         if(this.cross===1)this.delay=this.target;
       }
       // Alternating accented and ghost taps, with a reduced bass send.
-      const fb=.81*v.feedback;
+      // The drive stage has small-signal gain G. Keep the echo return
+      // below unity before that stage, even near silence at full drive.
+      const d=12*v.drive*v.drive, driveGain=1+.12*d;
+      const loop=.81*v.feedback,fb=loop/driveGain;
       const u=(.72*a+.28*b)*voice.send+fb*y,w=.18*b*voice.send+fb*x;
       this.hpL+=this.hp*(u-this.hpL);this.hpR+=this.hp*(w-this.hpR);
       this.lpL+=this.lp*(u-this.hpL-this.lpL);this.lpR+=this.lp*(w-this.hpR-this.lpR);
-      const d=12*v.drive*v.drive;
-      const satL=this.lpL*(1+.12*d)/(1+d*Math.abs(this.lpL));
-      const satR=this.lpR*(1+.12*d)/(1+d*Math.abs(this.lpR));
+      const satL=this.lpL*driveGain/(1+d*Math.abs(this.lpL));
+      const satR=this.lpR*driveGain/(1+d*Math.abs(this.lpR));
       const h=this.hold;
       // At full Hold this is a unity permutation, no input or gain in the loop.
       left.push((1-h)*clip(satL)+h*y);
@@ -146,19 +154,28 @@ class Orbita extends AudioWorkletProcessor {
       let cloud=send+o+f;
       for(let k=0;k<2;k++){
         const diff=this.diffusers[k];
-        const ap=diff.read(diff.buf.length)-.62*cloud;
+        const ap=diff.whole(diff.buf.length)-.62*cloud;
         diff.push(cloud+.62*ap);cloud=ap;
       }
-      const motion=samples(.34)*Math.sin(this.mod);
-      this.mod+=1.61/sampleRate;
+      const motion=this.motion*Math.sin(this.mod);
+      this.mod+=this.modStep;
       if(this.mod>2*Math.PI)this.mod-=2*Math.PI;
-      for(let k=0;k<4;k++)z[k]+=this.damp*(room[k].read(t[k]+(k===1?motion:k===2?-motion:0))-z[k]);
+      z[0]+=this.damp*(room[0].whole(t[0])-z[0]);
+      z[1]+=this.damp*(room[1].read(t[1]+motion)-z[1]);
+      z[2]+=this.damp*(room[2].read(t[2]-motion)-z[2]);
+      z[3]+=this.damp*(room[3].whole(t[3])-z[3]);
       // Normalised Hadamard feedback. Spectral radius below .954 at full Space.
-      const gain=.5*(.56+.39*v.space),inj=.26*cloud;
+      const roomGain=.56+.39*v.space,gain=.5*roomGain,inj=.26*cloud;
       const p=z[0]+z[1],q=z[0]-z[1],m=z[2]+z[3],n=z[2]-z[3];
       room[0].push(gain*(p+m)+inj); room[1].push(gain*(q+n)-inj);
       room[2].push(gain*(p-m)+inj); room[3].push(gain*(q-n)+inj);
-      const mix=this.enable*v.mix,wet=1.53*mix/(1+voice.duck*this.env);
+      // Reserve energy for repeated taps, the two pitch voices and the
+      // three room returns. Only the parallel return is scaled. HOLD keeps
+      // circulating the same samples, without injecting the player's notes.
+      const harmonics=1+v.pitch*v.pitch*((1-voice.fifth)**2+voice.fifth**2);
+      const ambience=1+3*.26*.26*v.space*v.space/(1-roomGain*roomGain);
+      const headroom=Math.sqrt((1-loop*loop)/(harmonics*ambience));
+      const mix=this.enable*v.mix,wet=1.53*mix*headroom/(1+voice.duck*this.env);
       const dry=1-.35*mix;
       const wl=dry*a+wet*(x+.65*o+.28*f+v.space*(z[0]-z[2]+z[3]));
       const wr=dry*b+wet*(y+.65*f+.28*o+v.space*(z[1]+z[2]-z[3]));

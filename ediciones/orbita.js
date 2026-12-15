@@ -23,7 +23,7 @@ export async function connectOrbit(ctx,src,dest){
   src.disconnect();src.connect(dest);draw()
  }
  try{
-  await ctx.audioWorklet.addModule(new URL('./orbita-worklet.js?v=fx98',import.meta.url))
+  await ctx.audioWorklet.addModule(new URL('./orbita-worklet.js?v=orbit307',import.meta.url))
   if(ctx.state==='closed')return
   failed=false
   const current=node=new AudioWorkletNode(ctx,'benzai-orbita',{outputChannelCount:[2],processorOptions:{...state,enabled:state.enabled&&!bypass}})

@@ -1,6 +1,6 @@
 import {monitorLevel} from './monitor-level196.js'
 import {bypassPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=292'
-import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=stack126'
+import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=orbit307'
 import {ampLevel} from '../amp-levels.js?v=level110'
 const edition=document.documentElement.dataset.edition
 import {bounded,stopTracks} from './capture-io.js?v=154';
@@ -49,7 +49,7 @@ export class PedalAudio extends BrowserAudio{
     this.monitor=ctx.createGain();this.ampOutput.gain.value=ampLevel(this.params,edition)
     const postFX=ctx.createGain()
     // Protect the complete stereo mix, including Órbita and the phone.
-    await ctx.audioWorklet.addModule(new URL('../monitor-199.js?v=199',import.meta.url).href)
+    await ctx.audioWorklet.addModule(new URL('../monitor-199.js?v=318',import.meta.url).href)
     if(ctx!==this.context)throw Error('Audio detenido')
     const guard=this.monitorGuard=new AudioWorkletNode(ctx,'guitair-monitor-199',{outputChannelCount:[2]})
     guard.connect(this.monitor)

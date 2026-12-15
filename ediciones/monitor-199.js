@@ -15,13 +15,22 @@ for(let phase=1;phase<=3;phase++){
  for(let j=0;j<taps;j++)coeff[3*j+phase-1]/=sum
 }
 const threshold=.88/bound
+// The outer phases mirror each other. Sum each symmetric pair once.
+// max(|even + odd|, |even - odd|) = |even| + |odd|. Phase 2 is symmetric.
+const fold=new Float64Array(3*taps/2)
+for(let k=0;k<fold.length;k+=3){
+ fold[k]=(coeff[k]+coeff[k+2])*.5
+ fold[k+1]=coeff[k+1]
+ fold[k+2]=(coeff[k]-coeff[k+2])*.5
+}
 function interpolate(ring,i){
- let a=0,b=0,c=0
- for(let j=0;j<coeff.length;j+=3){
-  const x=ring[i++&63]
-  a+=x*coeff[j];b+=x*coeff[j+1];c+=x*coeff[j+2]
+ const end=i+taps-1
+ let even=0,half=0,odd=0
+ for(let j=0;j<taps/2;j++){
+  const x=ring[(i+j)&63],y=ring[(end-j)&63],both=x+y,k=3*j
+  even+=both*fold[k];half+=both*fold[k+1];odd+=(x-y)*fold[k+2]
  }
- return Math.max(Math.abs(a),Math.abs(b),Math.abs(c))
+ return Math.max(Math.abs(even)+Math.abs(odd),Math.abs(half))
 }
 class MonitorGuard extends AudioWorkletProcessor {
  constructor(){
@@ -34,7 +43,24 @@ class MonitorGuard extends AudioWorkletProcessor {
  }
  process(inputs,outputs){
   const src=inputs[0],out=outputs[0],l=src[0],r=src[1]||l
-  for(let n=0;n<out[0].length;n++){
+  let n=0
+  // Below the FIR bound and outside release the delayed samples pass unchanged.
+  // Stop before the first loud or invalid input, including a mid-block onset.
+  if(!this.hot&&!this.pending&&l){
+   let i=this.index,stereo=this.stereo
+   const left=this.left,right=this.right,L=out[0],R=out[1]
+   for(;n<L.length;n++){
+    const a=l[n],b=r[n]
+    if(!(Math.abs(a)<threshold&&Math.abs(b)<threshold))break
+    if(a!==b)stereo=taps
+    else if(stereo)stereo--
+    L[n]=left[i];R[n]=right[i]
+    left[i]=a;right[i]=b
+    i=(i+1)&63
+   }
+   this.index=i;this.stereo=stereo
+  }
+  for(;n<out[0].length;n++){
    const a=l&&Number.isFinite(l[n])?l[n]:0,b=r&&Number.isFinite(r[n])?r[n]:0
    let peak=Math.max(Math.abs(a),Math.abs(b))
    const i=this.index
