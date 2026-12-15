@@ -21,7 +21,7 @@ export async function readScore(file,edition){
  const length=map.score.measures.length
  if(!length)throw Error('No hay compases en este archivo.')
  const sections=map.sections.map(s=>({name:s.name,start:s.startMeasure}))
- return {name:map.title,guide:{type:'score',length,bpm:map.info.bpm,track:map.score.partName},sections}
+ return {name:map.title,guide:{type:'score',length,bpm:map.info.bpm,track:map.score.partName,score:map.score},sections}
 }
 // A low-rate amplitude envelope is enough for drawing and rough change points.
 // Beat estimate requires distinct, repeating onsets. Do not infer chord names from amplitude.

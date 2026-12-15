@@ -1,4 +1,4 @@
-import {mountShow} from '../show.js?v=220';
+import {mountShow} from '../show.js?v=show-follow-1';
 import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
 import {mountPedals} from './lab-pedales/rack.js?v=292';
 import {mountOrbit} from '../orbita.js?v=orbit307';
@@ -846,7 +846,7 @@ let recallingShow=false;
 async function initialize(){
   try{
     catalog=await loadCatalog();
-    store=new StateStore(catalog,{key:'guitair-desktop-state',storage:window.desktopBridge.storage(),beforeCommit:(next,old,context)=>audio.set(next.params,{transitionMs:(context.kind==='load'||recallingShow)?Math.max(recallingShow?10:0,Number($('#scene-transition-ms').value)):0})});
+    store=new StateStore(catalog,{key:'guitair-desktop-state',storage:window.desktopBridge.storage(),beforeCommit:(next,old,context)=>audio.set(next.params,{transitionMs:typeof recallingShow==='number'?recallingShow:(context.kind==='load'||recallingShow)?Math.max(recallingShow?10:0,Number($('#scene-transition-ms').value)):0})});
     store.installBundledPresets(window.desktopBridge.bootstrap.section_presets?.length?window.desktopBridge.bootstrap.section_presets:sectionPresets(catalog));
     store.installReferencePresets(catalog.factory);
     assistant=new AInsteinPedalera(store);audio.set(store.params);
@@ -912,7 +912,7 @@ async function initialize(){
         window.guitairPedalLayout?.apply(board.layout);
       }
     };
-    mountShow({store,audio,orbit,apply(params){recallingShow=true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:rack,notify});
+    mountShow({store,audio,orbit,apply(params,transitionMs){recallingShow=transitionMs||true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:rack,notify});
     // El probador es opcional. Si falta, la pedalera física sigue operativa.
     import('../../telefono/probador.js?v=vector321').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
       .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));

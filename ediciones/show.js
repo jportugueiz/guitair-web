@@ -1,4 +1,5 @@
-import {reference,readAudio,readScore,excerpt,timeline,time} from './show-reference.js?v=show120'
+import {reference,readAudio,readScore,excerpt,timeline,time} from './show-reference.js?v=show-follow-1'
+import {followShow} from './show-follow.js?v=show-follow-1'
 // Manual shows run in the pedalboard's own audio graph, without a score or second input.
 const fx={
  gate:'Puerta', saturation:'Drive',wah:'Wah',pitch:'Pitch',amp:'Ampli',cab:'Cabina',
@@ -30,7 +31,12 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
    if(localStorage.getItem(key)!==raw)throw Error('El repertorio cambió en otra pestaña. Cierra y vuelve a abrir el show.')
    const value=JSON.stringify(db)
    localStorage.setItem(key,value);raw=value
-  }catch(e){db=raw?JSON.parse(raw):{shows:[],active:0};si=pi=0;throw e}
+  }catch(e){
+   db=raw?JSON.parse(raw):{shows:[],active:0};si=pi=0
+   if(e.name==='QuotaExceededError'||e.message?.includes('Archivo de configuración demasiado grande'))
+    throw Error('No hay espacio para guardar este cambio. Conservamos la versión anterior del show.')
+   throw e
+  }
  }
  function capture(){
   const params=store.params
@@ -39,11 +45,14 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   return {params,layout:window.guitairPedalLayout?.read(),orbit:orbit.read(),rack:rack?.read(),mic:audio.micSettings?.(),solo:audio.running&&document.querySelector('#solo-button')?.getAttribute('aria-pressed')==='true',
    amp:document.querySelector('[data-pedal="amp"] select option:checked')?.textContent||document.querySelector('[data-pedal="amp"] .effect-value')?.textContent||'Amplificador'}
  }
- function recall(v){
+ function recall(v,transitionMs){
   if(store.concert)throw Error('Desactiva «Modo concierto» antes de cambiar de sonido. El escenario del show protege tus secciones guardadas.')
   if(audio.loopBusy)throw Error('Espera a que termine la carga del loop.')
   if(rack&&(!v.rack||v.rack.controls.length!==rack.names.length))throw Error('Pedales incompatibles con esta edición.')
-  apply(v.params)
+  if(transitionMs)apply(rack?.toParams?{...v.params,...rack.toParams(v.rack)}:v.params,transitionMs)
+  else {
+   apply(v.params)
+  }
   if(v.mic&&JSON.stringify(audio.micSettings?.())!==JSON.stringify(v.mic))audio.setAmpMic?.(v.mic)
   orbit.write(v.orbit);rack?.write(v.rack)
   window.guitairPedalLayout?.apply(v.layout)
@@ -86,7 +95,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   const wav=g.type==='audio',pos=clock(g,cursor)
   return '<div class="sh-guide"><div class="sh-line"><small>'+(wav?'REFERENCIA · SOLO ENSAYO':'PARTITURA · '+esc(g.track||'Compases'))+'</small><output class="sh-read">'+pos+'</output> / '+(wav?time(g.length):g.length)+
    (wav?btn('play','▶ Ensayar')+'<select id="sh-mode" aria-label="Reproducir"><option value="part">Esta sección</option><option value="loop">Repetir sección</option><option value="all">Desde aquí hasta el final</option></select>':'')+
-   '</div>'+timeline(s,cursor)+'<div class="sh-line">'+btn('addPart','Dividir aquí',true)+btn('shift','Mover inicio aquí',false,pi?'':'disabled')+
+   '</div>'+(!wav&&!g.score?.notes?.length?'<label>Vuelve a vincular la partitura original para usar el seguimiento en escena <input type="file" id="sh-link" accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.xml,.mxl,.mid,.midi"></label>':'')+timeline(s,cursor)+'<div class="sh-line">'+btn('addPart','Dividir aquí',true)+btn('shift','Mover inicio aquí',false,pi?'':'disabled')+
    (wav?btn('find','Buscar sonido'):'')+'</div><details><summary>'+(g.bpm?g.bpm+' BPM '+(wav?'estimados':'iniciales'):'Tempo sin confirmar')+' · Ajustar guía</summary>'+
    '<p>'+(wav?'El tempo y los cambios de intensidad son aproximados. Escucha antes de decidir. La búsqueda usa hasta 30 s de la sección.':'Las marcas de ensayo se importan al abrir la partitura. Selecciona un compás para dividirla.')+
    ' El tempo se aplica a los sonidos de esta canción solo al confirmar.</p><form data-form="tempo"><input type="number" aria-label="BPM" min="30" max="300" name="name" value="'+(g.bpm||'')+'" placeholder="BPM" required><button>Aplicar tempo</button></form>'+
@@ -97,7 +106,17 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
    '</div><input hidden type="file" id="sh-audio" accept=".wav,.mp3,audio/*"><input hidden type="file" id="sh-score" accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.xml,.mxl,.mid,.midi">'
  }
  function addSource(){
-  ask('<div><h3>¿Cómo quieres añadir la canción?</h3>'+options()+'<p>Audio WAV o MP3, Guitar Pro, MusicXML o MIDI. Tu guía solo se usa para preparar y ensayar. En escena tú cambias de sección.</p></div>')
+  ask('<div><h3>¿Cómo quieres añadir la canción?</h3>'+options()+'<p>Usa WAV o MP3 para ensayar. Con una partitura Guitar Pro, MusicXML o MIDI puedes seguir tu interpretación en escena.</p></div>')
+ }
+ async function linkScore(file){
+  const id=job,s=song()
+  if(!file)return
+  const {guide}=await readScore(file,edition)
+  if(id!==job||s!==song())return
+  if(!guide.score.notes.length||guide.length!==s.guide.length||guide.track!==s.guide.track)throw Error('La pista o los compases no coinciden. Elige la partitura original.')
+  s.guide.score=guide.score
+  save()
+  draw('Partitura vinculada. Conservamos las secciones y los sonidos del show.')
  }
  function checkSplit(move=false){
   const s=song(),t=cursor
@@ -205,7 +224,10 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   const mode=$('#sh-mode')?.value
   d.classList.toggle('stage',stage)
   let html='<header><div><small>GuitAIr　/　'+(stage?'EN ESCENA':'PREPARAR SHOW')+'</small><h2>'+esc(stage?s.name:sh?.name||'Tu primer show')+'</h2></div>'
-  if(stage)html+=btn('exit','Volver a preparar')
+  if(stage){
+   if(s.guide?.score?.notes?.length&&edition!=='bass')html+=btn('follow',following?'Pasar a manual':'Seguir mi guitarra · Beta',!!following,'aria-pressed="'+!!following+'"')
+   html+=btn('exit','Volver a preparar')
+  }
   else html+=(sh?'<select aria-label="Mis shows" id="sh-list">'+db.shows.map((x,i)=>'<option value="'+i+'" '+(db.active===i?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'+btn('new','+ Show'):'')+btn('close','Cerrar ×')
   html+='</header><div class="sh-info" role="status"></div>'
   if(!sh)html+='<div class="sh-welcome"><small>01　/　REPERTORIO</small><h2>¿Cómo se llama tu show?</h2><p>Agrega tus canciones y guarda un sonido para cada parte. Puedes tocar sin partitura.</p>'+form('create','Nombre del show','Crear show')+'</div>'
@@ -219,8 +241,8 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
    html+='<div class="sh-grid"><aside><small>01　/　REPERTORIO</small>'+(s?btn('sources','+ Añadir canción',true):'<p>¿Ya sabes qué tocar? Escribe el nombre y añade tus secciones a mano.</p>')+
    '<div class="sh-songs">'+sh.songs.map((x,i)=>'<div draggable="true" data-index="'+i+'">'+btn('song:'+i,num(i)+'　'+x.name,i===si)+btn('up:'+i,'↑',false,'aria-label="Subir canción" '+(i?'':'disabled'))+btn('down:'+i,'↓',false,'aria-label="Bajar canción" '+(i+1===sh.songs.length?'disabled':''))+'</div>').join('')+'</div>'+
    form('song','Canción sin archivo','Añadir')+
-   (s?'<div class="sh-go"><small>EN ESCENA</small><p>Tú cambias de sección. La referencia queda en silencio.</p>'+btn('start','Empezar show',true)+btn('here','Tocar desde aquí')+'</div>':'')+
-   '<details><summary>Más opciones</summary><p>El repertorio se guarda automáticamente en este equipo.</p>'+btn('renameShow','Renombrar show')+'<p>¿Quieres que AInstein siga tu partitura? Abre el modo independiente de seguimiento y carga allí el archivo. Conserva sus propios ajustes.</p><a href="./vivo.html" target="_blank" rel="noopener">Seguimiento con partitura ↗</a></details></aside><section>'
+   (s?'<div class="sh-go"><small>EN ESCENA</small><p>'+(s.guide?.score?.notes?.length?(edition==='bass'?'Bajo manual. Para seguir la partitura, calibra el bajo en Más opciones.':'Prueba «Seguir mi guitarra» en ensayo. Para el concierto, usa el modo manual.'):'Tú cambias de sección. La referencia queda en silencio.')+'</p>'+btn('start','Empezar show',true)+btn('here','Tocar desde aquí')+'</div>':'')+
+   '<details><summary>Más opciones</summary><p>El repertorio se guarda automáticamente en este equipo.</p>'+btn('renameShow','Renombrar show')+'<p>Para calibrar el bajo o grabar un ensayo de referencia, abre el seguimiento avanzado. Conserva sus propios ajustes.</p><a href="./vivo.html" target="_blank" rel="noopener">Seguimiento con partitura ↗</a></details></aside><section>'
    if(!s)html+='<h2>Añade tu primera canción</h2><p>Elige una guía para preparar las secciones o crea la canción sin archivo.</p>'+options()+'<p>Admite audio WAV o MP3 y partituras Guitar Pro, MusicXML o MIDI. La grabación usa la entrada activa o el micrófono predeterminado.</p>'
    else{
     html+='<div class="sh-line"><h2>'+esc(s.name)+'</h2>'+btn('renameSong','Renombrar')+btn('removeSong','Quitar canción')+'</div>'+tools(s)+'<nav class="sh-tabs">'+tabs(s)+(s.guide?'':btn('addPart','+ Sección'))+'</nav>'
@@ -258,7 +280,36 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   $('.sh-info input')?.focus()
  }
  function trails(on){audio.node?.port.postMessage({type:'trails',on})}
- d.addEventListener('close',()=>{if(stage)trails(false)})
+ let following=null
+ function manual(){
+  following?.abort()
+  following=null
+ }
+ function follow(){
+  if(following){manual();draw('Modo manual. Tú cambias de sección.');return}
+  const controller=following=new AbortController(),s=song()
+  const valid=()=>following===controller&&stage&&d.open&&song()===s
+  const onError=message=>{if(valid()){manual();draw('Modo manual · '+message)}}
+  draw('Escuchando la entrada de la pedalera…')
+  followShow({song:s,index:pi,audio,edition,signal:controller.signal,
+   rampMs:Number(document.querySelector('#scene-transition-ms')?.value??300),onError,
+   onChange(i,params,ms){
+    if(!valid())return
+    const v=copy(s.parts[i].sound)
+    v.params=params
+    recall(v,ms)
+    pi=i;live=v;draw('Seguimiento · '+s.parts[i].name)
+   },
+   onState(st){
+    if(!valid())return
+    const message=st.silent?'En pausa · se mantiene el sonido':st.state==='siguiendo'?
+     'Siguiendo · compás '+(st.measure+1)+' de '+s.guide.length:'Buscando la posición · se mantiene el sonido'
+    if($('.sh-info').textContent!==message)info(message)
+   }
+  }).catch(e=>onError(e.message))
+ }
+ d.addEventListener('close',()=>{manual();if(stage)trails(false)})
+ window.addEventListener('pagehide',manual)
  function go(i,j){
   const target=show().songs[i].parts[j]
   const v=copy(target.sound)
@@ -267,6 +318,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   si=i;pi=j;live=v;stage=true;draw();d.scrollTop=0
  }
  function back(){
+  manual()
   trails(false)
   if(stage&&original&&!store.concert)recall(original)
   cursor=part()?.start||0;stage=false;original=null;live=null;draw()
@@ -331,6 +383,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
  d.ondragend=()=>drag=-1
  d.ondrop=e=>{e.preventDefault();const row=e.target.closest('[data-index]');if(row&&drag>=0)safe(()=>{stop();reorder(drag,+row.dataset.index)});drag=-1}
  d.onchange=e=>safe(()=>{
+  if(e.target.id==='sh-link'){stop();run(()=>linkScore(e.target.files[0]));return}
   if(e.target.id==='sh-mode'){stop();return}
   if(e.target.files){stop();run(()=>loadFile(e.target.files[0],e.target.id==='sh-score'));return}
   if(e.target.id==='sh-list'){stop();cursor=0;db.active=+e.target.value;si=pi=0;save();draw()}
@@ -361,6 +414,8 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   const [a,i]=b.dataset.act.split(':'),n=+i
   const wasPlaying=playing
   stop()
+  if(stage&&a==='follow'){follow();return}
+  if(stage&&following){manual();draw('Modo manual. Tú cambias de sección.')}
   switch(a){
    case 'sources':addSource();return
    case 'manual':draw();$('form[data-form=song] input').focus();return
@@ -409,6 +464,3 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   save();draw()
  })
 }
-
-
-
