@@ -26,6 +26,10 @@ const MODELS = {
   }
 };
 
+// La cuerda Si se añade con el identificador 4. Los clientes anteriores
+// siguen tocando Mi–La–Re–Sol en 0…3 incluso cuando el PC elige Vector V.
+const vectorV = {...MODELS.bass, notes:[...MODELS.bass.notes, 23]};
+
 // Un periodo inicial de la cuerda y un lazo Karplus–Strong amortiguado.
 // La tasa de síntesis fija limita el trabajo por rasgueo incluso a 96 kHz.
 const RATE = 32000;
@@ -176,11 +180,13 @@ export function createInstrument(ctx, destination) {
     source.detune.setTargetAtTime(0, now, .046);
     source.start(now);
   }
-  function setType(type) {
-    if (disposed || !Object.prototype.hasOwnProperty.call(MODELS, type) || model === MODELS[type]) return;
+  function setType(type, modelId) {
+    if (disposed || !Object.prototype.hasOwnProperty.call(MODELS, type)) return;
+    const next = type === 'bass' && modelId === 38 ? vectorV : MODELS[type];
+    if (model === next) return;
     stop();
     clearNotes();
-    model = MODELS[type];
+    model = next;
   }
   function dispose() {
     disposed = true;

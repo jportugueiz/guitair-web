@@ -11,7 +11,7 @@ import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
 import { StateStore, loadCatalog } from './state.js?v=237';
-import { PedalAudio } from './desktop-audio.js?v=318';
+import { PedalAudio } from './desktop-audio.js?v=321';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=230';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -905,7 +905,7 @@ async function initialize(){
     };
     mountShow({store,audio,orbit,apply(params){recallingShow=true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:null,notify});
     // El probador es opcional. Si falta, la pedalera física sigue operativa.
-    import('../../telefono/probador.js?v=317').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
+    import('../../telefono/probador.js?v=vector321').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
       .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));
     window.dispatchEvent(new Event('guitair-console-ready'));
     

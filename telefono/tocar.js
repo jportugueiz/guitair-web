@@ -1,5 +1,5 @@
 import {connectPhone} from './conexion.js?v=312';
-import {createInstrument} from './instrumento.js?v=151';
+import {createInstrument} from './instrumento.js?v=vector321';
 
 const get = id => document.getElementById(id);
 const guitar = get('guitar'), select = get('instrument'), neck = get('neck'), pick = get('pick');
@@ -24,11 +24,13 @@ const link = connectPhone((next,message) => {
     // The connection may report its initial state before connectPhone returns.
     queueMicrotask(() => { if (state === 'connected') link.send({kind:'type',type,query:true}); });
   } else if (next === 'error' || next === 'local') {
+    const wasFive = selected && gallery.get(selected)?.strings === 5;
     gallery.clear();
     selected=null;
     select.replaceChildren(...familyOptions);
     select.value=type;
     synth?.setType(type);
+    if (wasFive) changeLayout(type);
   }
 }, receiveSelection);
 
@@ -45,7 +47,7 @@ function receiveSelection(data) {
     const key='model-'+choice.id;
     if(gallery.has(key))continue;
     gallery.set(key,choice);
-    group.append(new Option(choice.name,key));
+    group.append(new Option(choice.name+(fiveString(choice)?' · 5 cuerdas':''),key));
   }
   select.replaceChildren(...familyOptions);
   if(group.children.length)select.append(group);
@@ -58,12 +60,7 @@ function receiveSelection(data) {
     select.append(current);
   }
   // Do not echo a remote change, silence notes a second time or lose a chord.
-  if(type!==data.type){
-    sweep++;
-    hands.clear();
-    type=data.type;
-    drawStrings();
-  }
+  changeLayout(data.type);
   select.value=selected;
 }
 
@@ -102,6 +99,23 @@ const bassChords = {
 };
 const notes = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const open = [4,9,2,7,11,4];
+// Si grave se dibuja antes del Mi. El enlace reserva 0…3 a las cuatro
+// cuerdas habituales y anuncia la quinta solo al conectarse a un PC compatible.
+function fiveString(model) {
+  return model?.type === 'bass' && model.id === 38 && model.strings === 5;
+}
+const wireString = i => count === 5 ? (i === 0 ? 4 : i-1) : i;
+function stringCount(kind) {
+  return kind === 'bass' ? (fiveString(gallery.get(selected)) ? 5 : 4) : 6;
+}
+function changeLayout(next) {
+  if (type === next && count === stringCount(next)) return;
+  const keepChord = type === next;
+  sweep++;
+  hands.clear();
+  type = next;
+  drawStrings(keepChord);
+}
 const hands = new Map();
 let first = 1, count = 6, lefty = false, chord = 'Al aire', sweep = 0;
 const slot = i => (i + .5) / count * 100 + '%';
@@ -113,13 +127,18 @@ function fretted(string) {
   }
   return fret;
 }
-const pitch = i => fretted(i) || (count === 4 ? bassChords : chords)[chord][i];
+function pitch(i) {
+  const held = fretted(i);
+  if (held) return held;
+  if (count === 5 && i === 0) return chord === 'Al aire' ? 0 : -1;
+  return (type === 'bass' ? bassChords : chords)[chord][wireString(i)];
+}
 
 function mark() {
   const dots = [];
   for (let i=0;i<count;i++) {
     const fret = pitch(i);
-    const note = fret < 0 ? '×' : notes[(open[i]+fret)%12];
+    const note = fret < 0 ? '×' : notes[(open[wireString(i)]+fret)%12];
     get('pick-strings').children[i].dataset.note = note;
     if (fret < first || fret >= first+5) continue;
     const dot = document.createElement('span');
@@ -155,29 +174,29 @@ function choose(name) {
   for (const b of get('chords').children) b.setAttribute('aria-pressed',String(b.textContent === name));
   drawFrets();
 }
-function drawStrings() {
+function drawStrings(keepChord=false) {
   guitar.dataset.type=type;
   select.value=selected||type;
-  count = type === 'bass' ? 4 : 6;
-  const gauges = count === 4 ? [7,6,5,4] : [5,4.5,4,3,2.5,2];
+  count = stringCount(type);
+  const gauges = count === 5 ? [8,7,6,5,4] : count === 4 ? [7,6,5,4] : [5,4.5,4,3,2.5,2];
   for (const container of [get('neck-strings'),get('pick-strings')]) {
     container.replaceChildren();
     for (let i=0;i<count;i++) {
       const string = document.createElement('div');
-      string.className = 'string' + (i<3 || count===4 ? ' wound' : '');
+      string.className = 'string' + (i<3 || type==='bass' ? ' wound' : '');
       string.style.setProperty('--weight',gauges[i]+'px');
       string.style.setProperty('--slot',slot(i));
       string.addEventListener('animationend',() => string.classList.remove('pulse'));
       container.append(string);
     }
   }
-  first = 1;
-  choose('Al aire');
+  if (keepChord) drawFrets();
+  else { first = 1; choose('Al aire'); }
 }
 function pluck(string,velocity=.83) {
   const fret = pitch(string);
-  if (fret < 0) {emit({kind:'mute',string});return;}
-  emit({kind:'play',string,fret,velocity});
+  if (fret < 0) {emit({kind:'mute',string:wireString(string)});return;}
+  emit({kind:'play',string:wireString(string),fret,velocity});
   for (const id of ['neck-strings','pick-strings']) {
     const line = get(id).children[string];
     line.classList.add('pulse');
@@ -261,11 +280,9 @@ select.addEventListener('change',() => {
   silence();
   const next=model?.type||select.value;
   selected=select.value;
-  const changed=type!==next;
-  type=next;
+  changeLayout(next);
   if(model)link.send({kind:'model',id:model.id});
   else emit({kind:'type',type,chosen:true});
-  if(changed)drawStrings();
 });
 get('mute').addEventListener('click',silence);
 for (const id of ['help','link']) get(id).addEventListener('click',() => {

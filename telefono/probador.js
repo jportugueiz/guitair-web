@@ -1,9 +1,9 @@
 import {receivePhone} from './conexion.js?v=312';
-import {createInstrument} from './instrumento.js?v=151';
+import {createInstrument} from './instrumento.js?v=vector321';
 import qrcode from './vendor/qrcode-2.0.4.mjs';
 
 // Los mismos ocho centros y ganancias de las fichas de fábrica de cada edición.
-// El código de voz selecciona además la respuesta del instrumento en el motor 208v.
+// El código de voz selecciona además la respuesta del instrumento en el motor.
 function preset(model,voice,gains){
   const values={instrument_voice:voice,instrument_source:0};
   [63,125,250,500,1000,2000,4000,8000].forEach((hz,i)=>values['instrument_'+hz+'_db']=gains[i]);
@@ -18,9 +18,13 @@ const models={
 const defaults=new Set(Object.values(models).map(m=>m.values.instrument_voice));
 const cardId=v=>v===1?2:v>16&&v<=32?v-16:v;
 const family=(id,edition)=>[39,40,41].includes(id)?'nylon':edition;
+const stringCount=(type,id)=>type==='bass'?(id===38?5:4):6;
 function drawCode(canvas,url){
+  // Actualiza la versión del cliente sin sacar la clave privada del fragmento.
+  const link=new URL(url);
+  link.searchParams.set('v','vector321');
   const qr=qrcode(0,'M');
-  qr.addData(url);
+  qr.addData(link.href);
   qr.make();
   const n=qr.getModuleCount(), scale=8;
   canvas.width=canvas.height=(n+8)*scale;
@@ -80,13 +84,18 @@ export function mountTester({audio,store,updateLatency,notify}){
     const id=cardId(Number((profile?.values||store.params).instrument_voice));
     const model=profile?.model||gallery?.activeLabel?.().replace(/^GuitAIr /,'');
     const next=profile?.type||family(id,initial);
-    if(next!==type){
-      type=appliedType=next;
-      synth.setType(type);
-    }
-    const choices=(gallery?.choices||[]).filter(([n])=>!defaults.has(n)).map(([n,name])=>({id:n,name,type:family(n,initial)}));
+    if(next!==type)type=appliedType=next;
+    // Cambiar de modelo dentro de la misma familia también puede cambiar la afinación.
+    synth.setType(type,id);
+    const choices=(gallery?.choices||[]).filter(([n])=>!defaults.has(n)).map(([n,name])=>{
+      const kind=family(n,initial);
+      return {id:n,name,type:kind,strings:stringCount(kind,n)};
+    });
     const message={kind:'instruments',type,id,choices};
-    if(mode==='local')frame?.contentWindow?.postMessage(message,location.origin);
+    if(mode==='local'){
+      info.textContent='Toca las cuerdas o usa las teclas 1 a '+stringCount(type,id)+' y las flechas ↑ ↓.';
+      frame?.contentWindow?.postMessage(message,location.origin);
+    }
     if(mode==='connected')session?.send?.(message);
     if(mode==='connected')label.textContent=model?'Móvil · '+model:'Móvil conectado';
     document.getElementById('engine-detail').textContent='Probador · '+(model||'Selección del PC')+' → DSP GuitAIr';
@@ -184,10 +193,10 @@ export function mountTester({audio,store,updateLatency,notify}){
         audio.setTouchProfile(previous,store.params);
       }else handle({kind:'type',type:initial});
       if(onPC){
-        state('local','Toca las cuerdas o usa las teclas 1 a 6 y las flechas ↑ ↓.');
+        state('local','Toca las cuerdas o usa las flechas ↑ ↓.');
         frame=document.createElement('iframe');
         frame.title='Instrumento táctil';
-        frame.src=new URL('./?tipo='+type+'#teclado',import.meta.url);
+        frame.src=new URL('./?tipo='+type+'&v=vector321#teclado',import.meta.url);
         find('local').append(frame);
         frame.onload=()=>frame?.focus();
       }else{
