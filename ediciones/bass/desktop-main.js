@@ -1,4 +1,4 @@
-import {mountShow} from '../show.js?v=show-follow-1';
+import {mountShow} from '../show.js?v=pausa325';
 import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
 import {mountOrbit} from '../orbita.js?v=orbit307';
 import {captureError} from './capture-io.js?v=154';

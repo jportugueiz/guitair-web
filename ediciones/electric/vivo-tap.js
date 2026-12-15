@@ -7,6 +7,7 @@ class VivoTap extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.channel = options.processorOptions?.channel ?? 0;
+    this.virtual = options.processorOptions?.virtual === true;
     this.pool = Array.from({ length: POOL }, () => new Float32Array(BLOCK));
     this.cur = this.pool.pop(); this.n = 0; this.out = null; this.active = true; this.dropped = 0;
     this.port.onmessage = ({ data }) => {
@@ -15,12 +16,15 @@ class VivoTap extends AudioWorkletProcessor {
       else if (data.type === 'stop') { this.active = false; this.out?.close(); }
     };
   }
-  process(inputs) {
+  process(inputs, outputs) {
     if (!this.active) return false;
     const src = inputs[0]; const x = src?.[this.channel] || src?.[0];
-    if (!x) return true;
-    for (let i = 0; i < x.length; i++) {
-      this.cur[this.n++] = x[i];
+    // Al apagar la última cuerda, el probador deja de alimentar su nodo.
+    // Solo para él, completar con ceros el bloque que indica el reloj de salida.
+    // En captura real no simular muestras si falta una entrada de la interfaz.
+    const n = x?.length || (this.virtual ? outputs?.[0]?.[0]?.length || 0 : 0);
+    for (let i = 0; i < n; i++) {
+      this.cur[this.n++] = x?.length ? x[i] : 0;
       if (this.n === BLOCK) {
         if (this.out) { this.out.postMessage({ type: 'audio', samples: this.cur, frame: currentFrame + i + 1 }, [this.cur.buffer]); this.cur = this.pool.pop() || (this.dropped++, new Float32Array(BLOCK)); }
         this.n = 0;

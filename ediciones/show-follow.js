@@ -1,7 +1,7 @@
 // Seguimiento optativo de la partitura en el MISMO grafo de la pedalera.
 // El worker sólo ve la señal de entrada y decide cuándo cambiar. La escena
 // completa la recupera show.js por el camino normal del show.
-const url=name=>new URL('./vivo-'+name+'.js?v='+(name==='worker'?'oido322':'vivo-4'),document.baseURI)
+const url=name=>new URL('./vivo-'+name+'.js?v='+(name==='worker'?'oido322':name==='tap'?'pausa325':'vivo-4'),document.baseURI)
 const failure=()=>Error('Se interrumpió la entrada. Comprueba el audio y vuelve a activar el seguimiento.')
 const nativeTasks=new WeakMap()
 function nativeRun(bridge,fn){
@@ -26,7 +26,12 @@ export async function followShow({song,index,edition,audio,signal,onChange,onSta
  const targets=parts.map((p,k)=>({...p.sound.params,__part:k}))
  const start=audio.context,worker=new Worker(url('worker'),{type:'module'})
  let last=performance.now()
- const check=()=>{if(!audio.running||audio.context!==start||audio.demoMode)throw failure()}
+ const stream=audio.stream
+ const track=stream?.getAudioTracks()[0]
+ const check=()=>{
+  if(!audio.running||audio.context!==start||audio.demoMode||audio.stream!==stream)throw failure()
+  if(stream&&(!track||track.readyState!=='live'||!track.enabled||track.muted))throw failure()
+ }
  const fail=e=>{if(!signal.aborted)onError(e?.message||'Seguimiento interrumpido. Puedes seguir cambiando a mano.')}
  const watch=setInterval(()=>{try{check();if(performance.now()-last>3000)throw failure()}catch(e){fail(e)}},500)
  signal.addEventListener('abort',()=>{clearInterval(watch);worker.terminate()},{once:true})
@@ -86,7 +91,7 @@ export async function followShow({song,index,edition,audio,signal,onChange,onSta
   if(signal.aborted)return
   load(start.sampleRate)
   const tap=new AudioWorkletNode(start,'guitair-vivo-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],
-    channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete',processorOptions:{channel:audio.inputChannel===1?1:0}})
+    channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete',processorOptions:{channel:audio.inputChannel===1?1:0,virtual:!stream}})
   const mute=start.createGain(),pipe=new MessageChannel()
   signal.addEventListener('abort',()=>{
    tap.port.postMessage({type:'stop'})

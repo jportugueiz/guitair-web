@@ -1,5 +1,5 @@
 import {reference,readAudio,readScore,excerpt,timeline,time} from './show-reference.js?v=show-follow-1'
-import {followShow} from './show-follow.js?v=show-follow-1'
+import {followShow} from './show-follow.js?v=pausa325'
 // Manual shows run in the pedalboard's own audio graph, without a score or second input.
 const fx={
  gate:'Puerta', saturation:'Drive',wah:'Wah',pitch:'Pitch',amp:'Ampli',cab:'Cabina',

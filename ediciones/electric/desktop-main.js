@@ -1,4 +1,4 @@
-import {mountShow} from '../show.js?v=show-follow-1';
+import {mountShow} from '../show.js?v=pausa325';
 import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
 import {mountPedals} from './lab-pedales/rack.js?v=324';
 import {mountOrbit} from '../orbita.js?v=orbit307';

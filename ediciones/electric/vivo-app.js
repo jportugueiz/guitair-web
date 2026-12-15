@@ -5,7 +5,7 @@ import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTarg
 import { buildReference } from './vivo-follower.js?v=vivo-4';
 import { ensayoValido } from './vivo-ensayo.js?v=vivo-4';
 import { createReader } from './vivo-reader.js?v=vivo-4';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=324';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=pausa325';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
