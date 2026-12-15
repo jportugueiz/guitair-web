@@ -6,10 +6,57 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 export function formatHardwareValue(key, value, spec = {}) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
+  if (key==='delay_beats') return number.toLocaleString('es',{maximumFractionDigits:4})+(number===1?' negra':' negras');
   if (key.endsWith('_mix')) return `${Math.round(number * 100)} %`;
   const maximumFractionDigits = Number(spec.step) >= 1 ? 0 : Number(spec.step) >= .1 ? 1 : 2;
   const text = number.toLocaleString('es', {maximumFractionDigits});
   return spec.unit ? `${text} ${spec.unit}` : text;
+}
+
+// The same stored 0..15 knob has a different meaning in each DSP algorithm.
+export function modulationDepth(mode, value, mix) {
+  const d=Number(value);
+  const fmt=n=>n.toLocaleString('es',{maximumFractionDigits:3,useGrouping:false});
+  const name=['Chorus','Flanger','Phaser','Trémolo'][mode]||'Chorus';
+  const label='Profundidad · '+name;
+  const unit=mode===0?'ms':'/15';
+  const scale=fmt(d)+(mode===0?' ms':' de 15');
+  const width=900*(d<=5?d/5:1+(d-5)*.025);
+  const detail=mode===1?'Retardo de 1,5 ± '+fmt(1.4*d/15)+' ms':
+               mode===2?'Barrido de '+fmt(1200-width)+' a '+fmt(1200+width)+' Hz':
+               mode===3?(Number.isFinite(mix)?'Atenuación máxima con esta mezcla '+fmt(100*d*mix/15)+' %':'Atenuación de la señal procesada '+fmt(100*d/15)+' %'):
+               'Retardo de 18 ± '+fmt(d)+' ms';
+  return {label,unit,detail,text:scale+' · '+detail};
+}
+
+function depthReadout(range,row,quick) {
+  const doc=range.ownerDocument;
+  const mode=Number(doc.getElementById('param-mod_type')?.value||0);
+  const info=modulationDepth(mode,range.value,doc.getElementById('param-mod_mix')?.valueAsNumber);
+  range.setAttribute('aria-label',info.label);
+  range.title=info.label+' · '+info.text+' · Arrastra en vertical o usa las flechas';
+  if(row) {
+    row.querySelector('.parameter-label').textContent=info.label;
+    row.querySelector('.parameter-value small').textContent=info.unit;
+    const number=row.querySelector('input[type=number]');
+    number.setAttribute('aria-label',info.label+(mode===0?', en milisegundos':', de 0 a 15'));
+    let note=row.querySelector('.mod-depth-detail');
+    if(!note){
+      note=doc.createElement('span');
+      note.className='mod-depth-detail';
+      note.id='mod-depth-detail';
+      note.style.cssText='display:block;grid-column:1/-1;color:#a8e7ec;font-size:12px;line-height:1.35;margin-top:5px';
+      row.append(note);
+      number.setAttribute('aria-describedby',note.id);
+    }
+    note.textContent=info.detail;
+  }
+  if(quick){
+    const label=quick.querySelector('label');
+    if(label)label.textContent=mode===0?'DEPTH · ms':'DEPTH · /15';
+    quick.title=range.title;
+  }
+  return info.text;
 }
 
 function quantize(range, value) {
@@ -68,7 +115,7 @@ function attachPointFader(range, spec) {
     rot.style.setProperty('--hw-fill', `${270 * amount}deg`);
     dial.classList.toggle('is-disabled', range.disabled);
     dial.classList.toggle('is-zero', Number(range.value) === 0);
-    const text = taper ? formatHardwareValue(key,amount*100,taper.spec) : formatHardwareValue(key, range.value, spec);
+    const text = key==='mod_depth_ms' ? depthReadout(range,row,quick) : taper ? formatHardwareValue(key,amount*100,taper.spec) : formatHardwareValue(key, range.value, spec);
     range.setAttribute('aria-valuetext', text);
     const readout = quick?.querySelector('output');
     if (readout) readout.textContent = text;

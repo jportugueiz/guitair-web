@@ -42,7 +42,17 @@ export async function openInput(constraints,{signal,step=()=>{},name='la entrada
       if(permission?.state==='denied')return 'E1 · Acceso bloqueado. Permite el micrófono para este sitio.'
       return 'E9 · No se pudo abrir '+name+' a tiempo. '+(permission?.state==='granted'?'Permiso concedido. ':'')+'Cierra otras pestañas o aplicaciones que usen la interfaz y reintenta.'
     }
-    return await bounded(media.getUserMedia(constraints),25000,timeout,signal,stopTracks)
+    const stream=await bounded(media.getUserMedia(constraints),25000,timeout,signal,stopTracks)
+    try{
+      if(signal?.aborted)throw new DOMException('Prueba cancelada.','AbortError')
+      const expected=constraints.audio?.deviceId?.exact
+      const track=stream.getAudioTracks()[0]
+      if(!track||track.readyState==='ended')throw Error('E4 · La entrada se desconectó al iniciar. Vuelve a elegirla.')
+      const actual=track.getSettings?.()?.deviceId
+      if(expected&&actual&&!(Array.isArray(expected)?expected:[expected]).includes(actual))
+        throw Error('E3 · Se abrió otra entrada. Actualiza la lista y vuelve a elegir tu interfaz.')
+      return stream
+    }catch(error){stopTracks(stream);throw error}
   }finally{waiting=false}
 }
 

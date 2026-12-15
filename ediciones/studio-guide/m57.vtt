@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.690
+Pulsa Masterizar y reproduce la mezcla. Observa el espectro y los medidores mientras pasan partes suaves y fuertes.
+
+00:00:10.690 --> 00:00:27.410
+Integrado resume la sonoridad medida. True Peak indica picos reales. LRA muestra el rango de sonoridad. Espera a tener suficiente reproducción para interpretar los valores.
+
+00:00:27.410 --> 00:00:35.040
+Si la fase permanece negativa comprueba la compatibilidad en mono y revisa las pistas estéreo.

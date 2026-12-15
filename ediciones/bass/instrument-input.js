@@ -1,8 +1,8 @@
 import {centers,calibrate} from './instrument-fit.js';
 const targets={
- electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
- acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
- bass:[[43,'Benzai Fulgor IV'],[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
+ electric:[[33,'GuitAIr Vesper'],[34,'GuitAIr Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
+ acoustic:[[35,'GuitAIr Ámbar'],[36,'GuitAIr Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
+ bass:[[43,'GuitAIr Fulgor IV'],[37,'GuitAIr Umbral'],[38,'GuitAIr Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
@@ -11,14 +11,14 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
- 43:'Benzai Fulgor IV · Cuatro cuerdas y doble barra pasiva de puente. Graves definidos, medios presentes y ataque de púa para rock.',
+ 43:'GuitAIr Fulgor IV · Cuatro cuerdas y doble barra pasiva de puente. Graves definidos, medios presentes y ataque de púa para rock.',
  38:'Cinco cuerdas. Definición de graves y articulación de doble captador. Conserva las notas de tu bajo.',
  37:'Cuatro cuerdas. Bobina dividida, medios graves redondos y ataque amortiguado.',
- 13:"Jazz Bass · Perfil de dos pastillas en paralelo. Medios definidos y brillo centrado en 4 kHz. Ajustado con notas iguales de tomas directas y contrastado con una segunda grabación. El ataque depende de tus cuerdas y de la pulsación.",
- 12:"Pastilla Precision Pure Vintage 63 · circuito nominal, 12 kΩ y 7 H. Contrastado con DI reales de una misma sesión (reamping.it: Precision frente a Jazz, 4003 y Thunderbird, mismo intérprete y notas iguales): error espectral en la mitad reservada 2,6–3,6 → 1,9–2,7 dB. En 4–8 kHz el Precision queda de 1 a 13 dB por debajo según el bajo de comparación: ahí mandan las cuerdas y la pulsación más que la pastilla.",
- 14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
- 16:"500/1 · Pastilla de mástil, escala de 30″ y selector en Solo. Medios atenuados entre 250 Hz y 1 kHz tras comparar tres tomas de dedos y pulgar. El resultado depende del bajo de entrada. El perfil aproxima el timbre y conserva la articulación de tus cuerdas.",
- 15:"4001 · perfil medido con DI reales: 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
+ 13:"Jazz Bass · Curva de ocho bandas basada en grabaciones directas. El realce en 4 kHz pertenece al perfil de GuitAIr.",
+ 12:"Precision Bass · Curva de ocho bandas. Fender especifica 12 kΩ y 7 H para la pastilla Pure Vintage ’63. El perfil aproxima el timbre mediante ecualización.",
+ 14:"StingRay de cuatro cuerdas · Curva de ocho bandas inspirada en la versión con humbucker y previo activo de dos bandas. Los controles del previo original quedan fuera de esta emulación.",
+ 16:"500/1 · Curva de ocho bandas inspirada en el bajo de escala corta de 30 pulgadas. La articulación depende de tus cuerdas y de tu manera de tocar.",
+ 15:"4001 · Curva de ocho bandas. Se usaron tomas de un 4003 como referencia y notas de un 4001 para contrastar el resultado. Hay diferencias entre ambos instrumentos.",
  10:"D-18 · base tonal compartida con la D-28. La comparación entre dos D-18 de 1936 y una D-28 de 1935 favoreció retirar la ecualización diferencial.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater.",
  9:"SJ-200 Deluxe · perfil espectral relativo de la sesión microfoneada Sweetwater.",
@@ -141,8 +141,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    rememberActive();
    const profile=remembered.get(id)||{voice:id,gains:voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
-   if(Number(select.value)!==id){select.value=String(id);q('.ii-target').value='';show();}
-   choose.textContent=label;gallery.close();
+   syncActiveTarget();gallery.close();
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
  }
@@ -155,13 +154,13 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
-  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  signal.textContent=voice===0?'Señal original · emulación desactivada':(voice>=7&&voice<=16?'EQ de 8 bandas · ':voice===40||voice===41?'Recreación tonal · ':voice>=33?'Diseño propio · ':isVoicing?'Perfil tonal · ':'Emulación activa · ')+(active||voice);
   showCapture(voice,active);
   if(preview?.values){
    const current=String(preview.values.instrument_voice);
    direct.setAttribute('aria-pressed','false');
    for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
-   signal.textContent='Probador · Benzai '+preview.model+' · elige un modelo para comparar.';
+   signal.textContent='Probador · GuitAIr '+preview.model+' · elige un modelo para comparar.';
    resume.hidden=true;
    showCapture(0,'');
   }
@@ -239,9 +238,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  let lastVoice;
  function syncActiveTarget(){
   const voice=Number(store.params.instrument_voice);
-  if(voice===lastVoice)return;
+  const target=voice===1?2:voice>16&&voice<=32?voice-16:voice;
+  if(voice===lastVoice&&(!voice||Number(select.value)===target))return;
   lastVoice=voice;
-  const target=voice===1?2:voice;
   if(targets[edition].some(([id])=>id===target)&&Number(select.value)!==target){
    select.value=String(target);
    q('.ii-target').value='';

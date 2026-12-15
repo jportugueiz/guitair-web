@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:11.690
+En General selecciona una pista y baja hasta Envíos en el inspector. Aumenta el envío del efecto o bus que necesites.
+
+00:00:11.690 --> 00:00:20.190
+Usa POST para que siga al fader de la pista o PRE para mandar señal antes del fader.
+
+00:00:20.190 --> 00:00:28.640
+En Mezclar ajusta el canal de retorno. Para quitar el efecto de una sola pista baja su envío.

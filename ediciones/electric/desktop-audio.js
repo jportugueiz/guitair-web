@@ -1,12 +1,13 @@
-import {bypassPedals} from './lab-pedales/rack.js?v=fx98'
-import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=fx98'
-import {ampLevel} from '../amp-levels.js?v=fx98'
+import {monitorLevel} from './monitor-level196.js'
+import {bypassPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=292'
+import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=stack126'
+import {ampLevel} from '../amp-levels.js?v=level110'
 const edition=document.documentElement.dataset.edition
-import {bounded,stopTracks} from './capture-io.js?v=fx94';
-import {routeOutput} from './fx-routing.js?v=fx91';
+import {bounded,stopTracks} from './capture-io.js?v=154';
+import {routeOutput} from './fx-routing.js?v=route146';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=fx98';
+import {PedalAudio as BrowserAudio} from './audio.js?v=292';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{onMetrics?.(m);window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));},onStatus});
@@ -28,6 +29,7 @@ export class PedalAudio extends BrowserAudio{
     if(this.touchProfile)params={...params,...this.touchProfile.values};
     const res=super.set(params,options);this.lastParams=this.params;
     tempo(this.params);bypassPedals(this.params.bypass)
+    this.updateAmpMonitor?.(this.params)
     if(this.ampOutput)this.ampOutput.gain.setTargetAtTime(ampLevel(this.params,edition),this.context.currentTime,.018)
     const c=this.cabinetMic();if(c!==this.appliedCabinetMic){this.appliedCabinetMic=c;this.updateAmpMic?.(this.micSettings());}
     return res;
@@ -40,9 +42,29 @@ export class PedalAudio extends BrowserAudio{
     this.ampOutput=ctx.createGain();
     this.appliedCabinetMic=this.cabinetMic();this.updateAmpMic=micChain(ctx,node,this.ampOutput,this.micSettings());
     this.monitor=ctx.createGain();this.ampOutput.gain.value=ampLevel(this.params,edition)
-    await connectOrbit(ctx,this.ampOutput,this.monitor)
+    const postFX=ctx.createGain()
+    // Protect the complete stereo mix, including Órbita and the phone.
+    await ctx.audioWorklet.addModule(new URL('../monitor-199.js?v=199',import.meta.url).href)
     if(ctx!==this.context)throw Error('Audio detenido')
-    if(this.outputNote&&this.pair==='78')throw Error(this.outputNote)
+    const guard=this.monitorGuard=new AudioWorkletNode(ctx,'guitair-monitor-199',{outputChannelCount:[2]})
+    guard.connect(this.monitor)
+    let output=guard
+    this.testerLevel=null
+    if(this.inputInfo?.label==='Guitarra táctil'){
+      output=this.testerLevel=ctx.createGain()
+      output.gain.value=10**((this.testerDb??0)/20)
+      output.connect(guard)
+    }
+    const trim=ctx.createGain()
+    const level=p=>monitorLevel(p,pedalMask())
+    trim.gain.value=level(this.params)
+    postFX.connect(trim).connect(output)
+    this.updateAmpMonitor=p=>trim.gain.setTargetAtTime(level(p),ctx.currentTime,.008)
+    this.unwatchMask?.()
+    this.unwatchMask=watchPedalMask(()=>this.updateAmpMonitor?.(this.params))
+    await connectOrbit(ctx,this.ampOutput,postFX)
+    if(ctx!==this.context)throw Error('Audio detenido')
+    if(this.outputNote&&this.pair!=='stereo')throw Error(this.outputNote)
     if(!live){routeOutput(ctx,this.monitor,this.pair);return}
     // Keep a zero-gain connection to the original clock. Only the processed
     // signal is sent to the stereo media stream. No dry or default output.
@@ -79,6 +101,10 @@ export class PedalAudio extends BrowserAudio{
     if(player){player.onerror=null;player.pause();player.srcObject=null}
     stopTracks(this.playbackBus?.stream);this.playbackBus=null
     this.silentClock?.disconnect();this.silentClock=null
+    this.monitorGuard?.disconnect();this.monitorGuard=null
+    this.unwatchMask?.()
+    this.unwatchMask=null
+    this.updateAmpMonitor=null
     stopOrbit()
     this.monitor?.disconnect();this.monitor=null;
     this.ampOutput?.disconnect();

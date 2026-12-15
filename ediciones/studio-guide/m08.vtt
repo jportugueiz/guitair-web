@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.750
+Pulsa Grabar y + Pista o Ctrl+T. Haz clic en el fondo de la cabecera de la pista.
+
+00:00:08.750 --> 00:00:20.780
+En el inspector abre Entrada y elige Micrófono / interfaz como Fuente. Elige tu Dispositivo y concede permiso si se solicita.
+
+00:00:20.780 --> 00:00:34.240
+Para una guitarra conectada al primer conector elige Entrada 1 (mono). Usa Entrada 2 para el segundo y 1–2 estéreo para una fuente estéreo.

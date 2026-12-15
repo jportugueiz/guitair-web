@@ -117,13 +117,36 @@ export function createInstrument(ctx, destination) {
   function stop() {
     for (const string of voices.keys()) mute(string);
   }
+  // One fresh attack per string, never replayed. Keep only the most recent
+  // fingering and velocity. A cache miss always uses the original synthesizer.
+  const nextNotes = new Map();
+  function clearNotes() {
+    for (const n of nextNotes.values()) if (n.id != null) cancelIdleCallback(n.id);
+    nextNotes.clear();
+  }
+  function nextPluck(string, fret, strength) {
+    if (typeof requestIdleCallback !== 'function' || typeof cancelIdleCallback !== 'function')
+      return pluckBuffer(ctx, model, string, fret, strength);
+    const prev = nextNotes.get(string);
+    if (prev?.id != null) cancelIdleCallback(prev.id);
+    const ready = prev?.fret === fret && prev.strength === strength && prev.buffer;
+    const entry = {fret, strength};
+    nextNotes.set(string, entry);
+    entry.id = requestIdleCallback(deadline => {
+      entry.id = null;
+      if (disposed || ctx.state !== 'running' || nextNotes.get(string) !== entry ||
+          deadline.timeRemaining() < 5) return;
+      entry.buffer = pluckBuffer(ctx, model, string, fret, strength);
+    });
+    return ready || pluckBuffer(ctx, model, string, fret, strength);
+  }
   function play(string, fret, velocity = .8) {
     if (disposed || !Number.isInteger(string) || string < 0 || string >= model.notes.length ||
         !Number.isInteger(fret) || fret < 0 || fret > 24 || !Number.isFinite(velocity)) return;
     if (velocity <= 0) return mute(string);
     const strength = Math.min(1, velocity);
     const source = ctx.createBufferSource();
-    source.buffer = pluckBuffer(ctx, model, string, fret, strength);
+    source.buffer = nextPluck(string, fret, strength);
     const gain = ctx.createGain();
     let end = source;
     for (const [type, frequency, q, db = 0] of model.filters) {
@@ -156,10 +179,12 @@ export function createInstrument(ctx, destination) {
   function setType(type) {
     if (disposed || !Object.prototype.hasOwnProperty.call(MODELS, type) || model === MODELS[type]) return;
     stop();
+    clearNotes();
     model = MODELS[type];
   }
   function dispose() {
     disposed = true;
+    clearNotes();
     stop();
     if (!active.size) guard.disconnect();
   }

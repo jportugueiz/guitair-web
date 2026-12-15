@@ -6,20 +6,26 @@
 export class WebAdapter {
   constructor({ onMetrics, onStatus }) { this.onMetrics = onMetrics; this.onStatus = onStatus; this.kind = 'web'; }
   async start({ worker, params, inputId = '', channel = 0, demoUrl = null } = {}) {
-    const { PedalAudio } = await import('./audio.js?v=voices82');
-    this.audio = new PedalAudio({ onMetrics: m => this.onMetrics?.(m), onStatus: s => this.onStatus?.(s) });
-    this.audio.params = { ...params };
-    await this.audio.start({ inputId, channel, demoUrl });
-    const ctx = this.audio.context;
-    await ctx.audioWorklet.addModule(new URL('./vivo-tap.js?v=vivo-4', import.meta.url));
-    this.tap = new AudioWorkletNode(ctx, 'guitair-vivo-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: { channel: channel === 2 ? 0 : channel } });
-    this.mute = ctx.createGain(); this.mute.gain.value = 0;
-    (this.audio.sourceGain || this.audio.source).connect(this.tap); this.tap.connect(this.mute).connect(ctx.destination);
-    const ch = new MessageChannel();
-    this.tap.port.postMessage({ type: 'port', port: ch.port1 }, [ch.port1]);
-    worker.postMessage({ type: 'port', port: ch.port2 }, [ch.port2]);
-    this.audio.node.port.postMessage({ type: 'trails', on: true });
-    return { sampleRate: ctx.sampleRate, latencyMs: this.audio.latency?.totalEstimatedMs ?? null };
+    if (this.audio) await this.stop();
+    try {
+      const { PedalAudio } = await import('./desktop-audio.js?v=292');
+      this.audio = new PedalAudio({ onMetrics: m => this.onMetrics?.(m), onStatus: s => this.onStatus?.(s) });
+      this.audio.set(params);
+      await this.audio.start({ inputId, channel, demoUrl });
+      const ctx = this.audio.context;
+      await ctx.audioWorklet.addModule(new URL('./vivo-tap.js?v=vivo-4', import.meta.url));
+      this.tap = new AudioWorkletNode(ctx, 'guitair-vivo-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: { channel: channel === 2 ? 0 : channel } });
+      this.mute = ctx.createGain(); this.mute.gain.value = 0;
+      (this.audio.sourceGain || this.audio.source).connect(this.tap); this.tap.connect(this.mute).connect(ctx.destination);
+      const ch = new MessageChannel();
+      this.tap.port.postMessage({ type: 'port', port: ch.port1 }, [ch.port1]);
+      worker.postMessage({ type: 'port', port: ch.port2 }, [ch.port2]);
+      this.audio.node.port.postMessage({ type: 'trails', on: true });
+      return { sampleRate: ctx.sampleRate, latencyMs: this.audio.latency?.totalEstimatedMs ?? null };
+    } catch (error) {
+      await this.stop();
+      throw error;
+    }
   }
   apply(params, transitionMs) { this.audio?.set(params, { transitionMs }); }
   get running() { return !!this.audio?.running; }

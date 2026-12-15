@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.320
+Para grabar el sonido del amplificador, abre Estudio desde la pedalera con el audio iniciado.
+
+00:00:07.320 --> 00:00:14.380
+En Grabar, crea una pista y busca Fuente en el inspector.
+
+00:00:14.380 --> 00:00:19.700
+Selecciona Pedalera para capturar el sonido procesado.
+
+00:00:19.700 --> 00:00:29.190
+Comprueba que la erre esté encendida. Si aparece el aviso de conexión, vuelve a abrir Estudio desde la pedalera.

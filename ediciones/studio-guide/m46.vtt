@@ -1,0 +1,7 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:17.830
+En Añadir plugin baja hasta Plugins externos. Elige Biblioteca comunitaria o pega la URL del index.js de un módulo WAM 2.0 de confianza y pulsa Cargar.
+
+00:00:17.830 --> 00:00:28.600
+Abre la interfaz del plugin si está disponible. Si no carga, comprueba la dirección y que el módulo sea compatible con WAM 2.0.

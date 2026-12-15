@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.830
+Selecciona un clip y usa el fundido de entrada para suavizar el comienzo.
+
+00:00:05.830 --> 00:00:12.650
+El fundido de salida suaviza el final. Ajusta su duración en el inspector.
+
+00:00:12.650 --> 00:00:18.830
+Normalizar cambia la ganancia del clip. Escucha el resultado antes de seguir.
+
+00:00:18.830 --> 00:00:27.430
+Silencios separa los fragmentos con señal. Revisa los cortes y deshaz si pierdes alguna nota.

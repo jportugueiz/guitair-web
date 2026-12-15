@@ -1,0 +1,296 @@
+body #app#app#app{
+ --steel:linear-gradient(175deg,#2c2e31,#191b1e 64%,#131518);
+ --bevel:inset 0 1px 1px #ffffff33,inset 0 -2px 3px #0009,0 3px 5px #000a;
+ background:linear-gradient(#17181a,#0c0d0f);color:#eee;
+ & :is(.app-header,.console-navigation,.engine-bar,.meter-panel,#live-dock,.looper){
+ background:linear-gradient(175deg,#202123,#101113)!important;border:1px solid #27292a!important;border-radius:9px!important;box-shadow:0 2px 5px #0007!important}
+ & .engine-identity{background:#080b0e!important}
+ & :is(.model-number,.edition-badge,.model-plaque,.edition-label){color:#83efff!important;border-color:#39454a!important;background:none!important}
+ & :is(.console-navigation,.header-actions,.engine-bar,.guitar-bank-controls) :is(button,.button,.console-tab){
+ color:#e6e7e9!important;border:1px solid #141618!important;border-radius:8px!important;background:var(--steel)!important;box-shadow:var(--bevel)!important}
+ & :is(.console-navigation,.guitar-bank-controls,.engine-bar) :is([aria-pressed=true],.selected,#audio-button), & #live-dock button:is([aria-pressed=true],.active){
+ color:#c4fcff!important;background:linear-gradient(#234446,#112324)!important;box-shadow:inset 0 -2px #12dfee,inset 0 1px #4e7273,0 3px 5px #000!important}
+ & #live-dock button{border:none!important;border-radius:14px!important;text-shadow:0 2px 2px #000}
+ & #live-dock #scene-switches button{font-weight:600!important;letter-spacing:.01em}
+ & #live-dock #scene-switches{gap:12px!important}
+ & #live-dock .performance-controls{gap:10px!important}
+ & .effect-chain{background:linear-gradient(#101113,#070708)!important;border:none!important;padding:8px 4px!important;box-shadow:inset 0 3px 7px black!important;gap:6px!important}
+ & .effect-card[data-pedal]{
+ --pos:0%;--art:url(./entrada99.png);
+ border:0!important;box-shadow:none!important;background:#050505 var(--art) var(--pos) center/500% 100% no-repeat!important;
+ border-radius:8px!important;padding:clamp(27px,4.6vh,48px) 9% clamp(18px,3vh,36px)!important;
+ min-height:clamp(288px,calc(100dvh - 466px),520px)!important;gap:3px!important;
+ &.selected{outline:none!important}
+ & .effect-main{gap:3px!important}
+ & .effect-name{font:italic 800 clamp(14px,1.32vw,28px)/1.6 Arial,sans-serif!important;letter-spacing:.055em;color:#e1e3e6!important;box-shadow:inset 0 1px #797d80,0 2px 3px #000!important;background:linear-gradient(155deg,#32353a,#101114 50%,#22252a)!important;border:1px solid #51545a!important;border-radius:6px!important}
+ & .effect-main:hover .effect-name{color:#a6ffff!important}
+ & .effect-knobs{gap:4px!important;flex:1 0 86px!important}
+ & .quick-parameter .hw-rot{width:min(94%,6.4vh)!important}
+ & .hw-arc{background:repeating-conic-gradient(from -135deg,transparent 0deg 4deg,#0008 4deg 6deg),conic-gradient(from -135deg,#37f3ff var(--hw-fill),#55595e var(--hw-fill) 270deg,transparent 270deg)!important}
+ & .quick-parameter output{font-size:12px!important;color:#b7e4ea!important}
+ & .effect-value{color:#baced1!important}
+ & .effect-bottom{flex:1 0 68px!important}
+ & .effect-toggle:after{box-shadow:inset 0 1px 2px white,inset 0 -3px 2px #37383a,0 0 0 2px #070708,0 0 0 4px #606369,0 8px 9px 4px #000!important}
+ & .effect-toggle[aria-pressed=true]:before{background:radial-gradient(circle at 32% 25%,white,transparent 25%),conic-gradient(#05f,#00edff,#0085bf,#b1ffff,#04f,#14fdff,#05f)!important}
+ & .effect-order{width:80%!important;left:10%!important;bottom:-5px!important}
+ & .effect-order button{color:white!important;background:#090a0cea!important;border-radius:5px!important}
+ & .guitar-type,& .pedal-option{border:1px solid #42464a!important;background:#0a0c0e!important;color:#bbf8ff!important}
+ }
+ & #effect-chain .effect-card{--art:url(./espacio99.png)}
+ & :is([data-pedal=wah],[data-pedal=comp]){--pos:25%!important}
+ & :is([data-pedal=pitch],[data-pedal=mod]){--pos:50%!important}
+ & :is([data-pedal=amp],[data-pedal=delay]){--pos:75%!important}
+ & :is([data-pedal=cab],[data-pedal=reverb]){--pos:100%!important}
+}
+body #app#app#app .effect-card[data-pedal]{
+ & .effect-value{background:#101113f5!important;border-radius:4px;padding-inline:7px!important}
+ & .effect-main:has(+.guitar-type) .effect-value{display:none!important}
+ & .amp-face-compact{background:transparent!important;height:100%!important;max-height:none!important}
+ & .quick-parameter label{margin-bottom:4px!important}
+ & .quick-parameter output{margin-top:4px!important}
+ & .effect-knobs{flex:1 0 95px!important}
+ & .effect-order button:disabled{visibility:hidden}
+}
+body #app#app#app .effect-card[data-pedal=amp] .effect-main{flex:0 0 clamp(52px,calc(25vh - 132px),106px)!important}
+/* Shared cards */
+body #app#app#app .guitar-bank-controls{
+ display:flex;flex:0 0 auto!important;flex-wrap:wrap!important;align-items:center;
+ height:auto!important;max-height:none!important;gap:6px 14px!important;overflow:visible!important;
+ padding:4px 0!important;
+}
+.bank-section{display:flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%}
+.bank-section>span{font:600 10px monospace;color:#9db2bc;letter-spacing:.08em;text-transform:uppercase}
+body #app#app#app .bank-section button{min-height:32px!important;height:auto!important;font:600 12px/1.25 system-ui!important;white-space:normal!important;padding:6px 10px!important;max-width:100%}
+body #app#app#app .bank-section button[aria-haspopup=dialog]::after{content:' ↗';color:#62ecff}
+body #app#app#app .bank-section button[aria-pressed=true]::before{content:'● ';color:#62ecff}
+body:not(.guitair-live) #app#app#app .effect-chain:not([hidden]){
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr))!important;
+ grid-auto-rows:auto!important;align-items:stretch;gap:8px!important
+}
+body:not(.guitair-live) #app#app#app .effect-chain .effect-card[data-pedal]{
+ grid-area:auto!important;height:auto!important;min-height:390px!important;max-width:335px;width:100%;justify-self:center;
+}
+body:not(.guitair-live) #app#app#app .effect-chain .effect-card[data-pedal=eq]{min-height:470px!important}
+body:not(.guitair-live) #app#app#app .effect-chain .effect-card[data-pedal=eq] .effect-knobs{order:0}
+body:not(.guitair-live) #app#app#app .led-eq--compact{min-height:90px!important}
+body:not(.guitair-live) #app#app#app .led-eq--compact .led-eq-screen{height:95px!important}
+body:not(.guitair-live) #app#app#app .effect-chain .effect-order{bottom:0!important}
+@media(max-width:1450px){.bank-section>span{display:none}body #app#app#app .bank-section button{font-size:11px!important;padding:5px 7px!important}}
+#quick-start{width:min(540px,94vw);max-height:86dvh;overflow:auto;box-sizing:border-box;border:1px solid #485257;background:#11161b;color:#dee5e8;border-radius:18px;padding:24px;font:15px/1.5 system-ui}
+#quick-start::backdrop{background:#000b}
+#quick-start form{float:right}
+#quick-start b{display:block;color:#69efff}
+.start-hint{margin-left:auto;font:12px system-ui;color:#bcd1d6}
+body #app#app#app .bank-section #pedal-take{color:#85f3ff!important;border-color:#388397!important}
+body #app#app#app .effect-card[data-pedal] .effect-name:after{content:attr(data-help);display:block;font:500 12px/1.3 system-ui;letter-spacing:normal;color:#d1d8df;padding-bottom:4px}
+body #app#app#app .effect-card[data-pedal] .effect-toggle{position:relative!important}
+body #app#app#app .effect-card[data-pedal] .effect-value{font-size:11px!important}
+body #app#app#app .effect-card[data-pedal] .effect-main{flex:0 0 70px!important}
+body #app#app#app .effect-card[data-pedal] .effect-main:has(+.guitar-type){flex-basis:54px!important}
+body #app#app#app .effect-card[data-pedal] .effect-name{line-height:1.3!important}
+body #app#app#app .effect-card[data-pedal=eq] .effect-main{flex-basis:58px!important}
+body #app#app#app .effect-card[data-pedal=eq] .effect-value{display:none!important}
+body #app#app#app .effect-card[data-pedal] .effect-bottom{min-height:64px!important}
+body #app#app#app .effect-card[data-pedal=amp] .effect-main{flex-basis:clamp(52px,calc(25vh - 132px),106px)!important}
+@media(max-width:1750px){.start-hint{display:none}}
+@media(max-height:810px){
+ body.guitair-live #app#app#app .effect-card[data-pedal]{padding-block:26px 18px!important;gap:2px!important}
+ body.guitair-live #app#app#app .effect-card[data-pedal] .effect-bottom{flex-basis:64px!important}
+ body.guitair-live #app#app#app .effect-card[data-pedal] .quick-parameter :is(label,output){margin:0!important}
+ body.guitair-live #app#app#app .effect-card[data-pedal=eq] .led-eq-screen{height:80px!important}
+}
+body.guitair-live #app#app#app .effect-card[data-pedal=eq] .effect-knobs{display:none!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-value{background:#080b0e!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-bottom .effect-toggle[aria-pressed=true]{filter:drop-shadow(0 1px 5px #00cfff50)}
+
+
+/* En directo, mantener el detalle técnico en el editor. */
+body.guitair-live #app#app#app :is(.effect-order,.advanced-ir,.compressor-meter,.header-center,#sample-rate-label,.bar-divider,.console-tab[href="#effect-chain"],.console-tab[href="#performance-deck"],.console-tab[href="#looper-deck"],#workspace-menu){display:none!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-value{display:none!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-main:not(:has(.amp-face-compact)){flex-basis:50px!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-toggle{
+ display:grid!important;grid-template-columns:18px max-content;justify-items:center!important;align-content:center;gap:5px 7px!important;font:600 11px/16px system-ui!important;color:#eef8ff!important;white-space:nowrap;text-shadow:0 1px 2px #000}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-toggle::after{grid-column:1/-1;order:1}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-toggle[aria-pressed=true]{color:#83fbff!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-bottom{min-height:75px!important}
+body.guitair-live #app#app#app .bank-section button{font-size:13px!important;min-height:35px!important}
+body.guitair-live #app#app#app .meter-panel{grid-template-columns:1fr auto 1fr!important}
+body.guitair-live #app#app#app .console-tabs{justify-content:flex-start}
+body.guitair-live #app#app#app .effect-card[data-pedal=eq] .led-eq--compact{min-height:76px!important}
+body.guitair-live #app#app#app .effect-card[data-pedal] .effect-toggle:hover{color:#94edff!important}
+@media(max-width:1150px){body.guitair-live #app#app#app .bank-section button{font-size:11px!important}}
+
+/* Black Edition — shared surfaces for playing, editing and pedal dialogs */
+:root {
+ --bz-case:linear-gradient(165deg,#222325,#161719 50%,#111214);
+ --bz-key:linear-gradient(177deg,#323336,#212225 54%,#17181b);
+ --bz-rim:inset 0 1px 1px #ffffff36,inset 0 -2px 3px #0009,0 2px 4px #000b;
+ --bz-on:linear-gradient(175deg,#214043,#122528 75%,#10191b);
+ --bz-lit:inset 0 1px #55878b,inset 0 -2px #22efff,0 2px 5px #000b;
+ --bz-well:#0b0c0e;
+}
+html:has(#app),body:has(#app){background:#0c0d0e!important;scrollbar-color:#505154 #0e0f11;color-scheme:dark}
+body #app#app#app {
+ --steel:var(--bz-key);--bevel:var(--bz-rim);
+ background:linear-gradient(165deg,#191a1c,#0b0c0e 64%)!important;
+ & :is(.panel,.scene-header,.library,.inspector,.app-header,.console-navigation,.engine-bar,.voice-panel){
+   background:var(--bz-case)!important;border:1px solid #323336!important;border-radius:10px!important;
+   box-shadow:inset 0 1px #ffffff0d,0 3px 7px #0007!important;
+ }
+ & :is(.workspace,.main-stage,.preset-list,.inspector-groups,.parameter-group,.library-actions,.library-bottom,.parameter-fields,.inspector-footer,.library-heading,.inspector-heading,.guitar-bank-controls){
+   background:transparent!important;border-color:#343538!important;scrollbar-color:#505154 #0e0f11;
+ }
+ & :is(.parameter-group>summary,.preset-button,.history-actions button,.icon-button,.button,.concert-button,.console-tab,.console-tools>button,.bank-section button,.library .text-button,#workspace-menu>summary){
+   background:var(--bz-key)!important;color:#ececef!important;border:1px solid #101113!important;
+   border-radius:8px!important;box-shadow:var(--bz-rim)!important;text-shadow:0 1px 2px #000!important;
+ }
+ & .parameter-group>summary{margin:3px 4px;border-radius:6px!important}
+ & :is(.parameter-group[open]>summary,.preset-button.active,.console-tab.selected,.button.active,.button[aria-pressed=true],.bank-section button[aria-pressed=true],.concert-button[aria-pressed=true],#audio-button){
+   background:var(--bz-on)!important;color:#ccfcff!important;box-shadow:var(--bz-lit)!important;border-color:#131719!important;
+ }
+ & :is(.preset-button,.button,.console-tab,.concert-button,.icon-button,.parameter-group>summary,.bank-section button):hover{filter:brightness(1.2)}
+ & :is(.preset-button,.button,.console-tab,.icon-button,.parameter-group>summary,.bank-section button):focus-visible{outline:2px solid #69ecf7!important;outline-offset:1px}
+ & :is(.preset-button small,.preset-index,.section-eyebrow,.inspector p,.inspector small,.inspector-footer,.library small,.breadcrumb,.meter-heading,.meter-scale,.parameter-note,.parameter-label,.scene-header p,.header-center,.library h3){color:#bfc1c5!important}
+ & :is(.preset-button.active .preset-index,.parameter-group[open]>summary,.inspector-footer svg,.model-number){color:#87f7ff!important}
+ & :is(.model-number,.model-plaque,.scene-badge,.count,.web-tag){background:#101113!important;border-color:#3c4143!important;color:#abf4fa!important;box-shadow:inset 0 2px 3px #0007!important}
+ & :is(.search-field,.engine-identity,.parameter-group input[type=number],.workspace select,.engine-options .mono,.meter-track,.comp-meter-track){
+   background:var(--bz-well)!important;border-color:#353638!important;box-shadow:inset 0 2px 5px #000a!important;color:#e2edef!important
+ }
+ & .search-field input{background:transparent!important}
+ & :is(.parameter-group,.parameter-row,.parameter-boolean,.meter-channel,.compressor-meter,.library-file-actions,.inspector-footer){border-color:#343539!important}
+ & .inspector .hw-arc{background:conic-gradient(from -135deg,#48ebf9 var(--hw-fill),#414245 var(--hw-fill) 270deg,transparent 270deg)!important}
+ & .meter-panel{color:#d8dadc!important}
+ & .bank-section button{min-height:36px}
+}
+body #pedals-panel,body #quick-start{background:var(--bz-case)!important;border-color:#393a3d!important;box-shadow:0 15px 60px #000d,inset 0 1px #ffffff17}
+body #quick-start button{background:var(--bz-key);border-color:#111;box-shadow:var(--bz-rim)}
+body #app#app#app {
+ & .instrument-edition-badge{background:#101113!important;border-color:#45484a!important;color:#94f3fd!important}
+ & .model-plaque{background:transparent!important;box-shadow:none!important;border:none!important}
+ & .hardware-vu{background:linear-gradient(#090a0b,#131416)!important;border-color:#343639!important}
+ & :is(.preset-button.active,.parameter-group[open]>summary,.button[aria-pressed=true],.console-tab.selected,#workspace-menu>summary[aria-expanded=true]){
+   background:var(--bz-on)!important;color:#c8faff!important;box-shadow:var(--bz-lit)!important}
+}
+
+/* Black Edition · amplifier workspace. Leave the faceplate hit areas untouched. */
+body :is(#amp-editor,dialog.ii-gallery,dialog.ii-photo,#ae-archive-picker){
+ color-scheme:dark;scrollbar-color:#55575a #101113;
+ background:var(--bz-case);border-color:#444649;color:#f1f2f3;
+ box-shadow:inset 0 1px #ffffff20,0 24px 78px #000d;
+ &::backdrop{background:#030405db;backdrop-filter:blur(5px)}
+ & > :is(header,footer){background:var(--bz-case);border-color:#38393c;box-shadow:inset 0 1px #ffffff10,0 2px 6px #0007}
+ & :is(label,h2){color:#e1e2e4}
+ & :is(button,select,summary,input):focus-visible{outline:2px solid #79effb;outline-offset:2px}
+ & :is(select,.ae-preset,input[type=file],input[type=text],.ae-listen output){
+  color:#f0f1f3;background:var(--bz-well);border:1px solid #404245;border-radius:7px;
+  box-shadow:inset 0 2px 5px #000c,0 1px #ffffff09;accent-color:#6cf2ff
+ }
+ & select option{background:#191a1c;color:#f1f2f3}
+ & :is(select,.ae-preset){padding-inline:10px}
+ & :is(header,footer,.ae-strip) button:not(.ii-portrait),& > button,& .ii-gallery-grid button,& .ae-strip details>summary,& input::file-selector-button{
+  color:#eceef0;background:var(--bz-key);box-shadow:var(--bz-rim);border:1px solid #101113;
+  border-radius:8px;font-weight:650;text-shadow:0 1px 2px #000;cursor:pointer;
+ }
+ & :is(header,footer,.ae-strip) button:hover:enabled,& .ae-strip summary:hover,& .ii-gallery-grid button:hover{filter:brightness(1.2)}
+ & :is(header,footer,.ae-strip) button:active:enabled,& .ae-strip summary:active{box-shadow:inset 0 2px 6px #0009}
+ & :is(header,footer,.ae-strip) button:disabled{opacity:.5;cursor:default}
+ & input[type=range],& input[type=checkbox]{accent-color:#5beefc}
+ & .ii-gallery-grid button img{background:#101113}
+ & .ii-gallery-grid button[aria-pressed=true],& > button[aria-pressed=true]{color:#bafaff;background:var(--bz-on);box-shadow:var(--bz-lit);border-color:#51838a}
+}
+body #amp-editor[open]{
+ background:var(--bz-case);
+ & .ae-workbench,& .ae-bay{background:linear-gradient(150deg,#1b1c1e,#0e0f11)}
+ & .ae-mount{background:transparent;border-color:#323335}
+ & .ae-strip{background:linear-gradient(155deg,#1c1d1f,#101113 78%);border-color:#393a3c;scrollbar-color:#55575a #101113}
+ & .ae-strip :is(.ae-status,.ii-description,p,small){color:#c2c4c7}
+ & .ae-strip details{border-color:#121315;background:#151618;box-shadow:0 2px 5px #0008}
+ & .ae-strip details>summary{letter-spacing:.01em;padding:12px 15px;line-height:1.4}
+ & .ae-strip details>summary::after{color:#a5f8ff;font:600 18px/1 system-ui}
+ & .ae-strip details[open]>summary{border-radius:8px 8px 0 0}
+ & .ae-strip .ae-mic-body{background:transparent;border-color:transparent;box-shadow:none}
+ & .ae-strip .ae-placement,& .ae-strip .ii-portrait{border-color:#414347;box-shadow:inset 0 2px 5px #0009}
+ & .ae-strip .ae-mic-body label select,& .ae-strip .ae-mic-body input[type=file]{background:var(--bz-well);border-color:#414346;color:#eceef0}
+ & .ae-strip :is(output,.ae-mic-body label span,a){color:#a4f6ff}
+ & header button.ae-instruments[data-voice-state],& header button.ae-instruments,& header button.ae-power,& header button.ae-play,& footer button.ae-cancel{
+  background:var(--bz-key);box-shadow:var(--bz-rim);color:#eceef0;border:1px solid #101113;
+  border-radius:8px;font:650 14px/1.3 system-ui;text-shadow:0 1px 2px #000
+ }
+ & :is(header,footer)>button{min-height:40px;padding:8px 15px}
+ & .ae-strip details[open]>summary,& header button.ae-power[aria-pressed=true],& .ae-strip button[aria-pressed=true],& footer button.ae-save{
+  background:var(--bz-on);box-shadow:var(--bz-lit);color:#bdfaff;border-color:#111416
+ }
+ & footer button.ae-save{font:700 14px/1.3 system-ui;padding-inline:20px}
+ & footer .ae-preset{width:min(360px,46vw)}
+ & header button.ae-play::before{content:'♫';color:#82f5ff;margin-inline-end:8px}
+}
+@media(max-width:760px),(max-height:580px){
+ body #amp-editor :is(header,footer)>button{min-height:32px;padding:5px 9px;font-size:12px}
+ body #amp-editor footer .ae-preset{width:min(32vw,160px)}
+}
+
+/* Black Edition: cada instrumento tiene un color de identificación.
+   Los indicadores de nivel, grabación y conexión conservan sus colores. */
+html[data-edition=acoustic]{--family:#388dff;--family-light:#91c5ff}
+html[data-edition=electric]{--family:#ff334b;--family-light:#ff8993}
+html[data-edition=bass]{--family:#ff791b;--family-light:#ffb26b}
+html[data-edition] body{
+ --tint:color-mix(in srgb,var(--family) 16%,#151619);
+ --edge:color-mix(in srgb,var(--family) 54%,#292a2c);
+ --rail:linear-gradient(90deg,transparent,var(--family) 10% 32%,#34373a 57%,#33e9ff 90%,transparent);
+}
+/* Los grupos anteriores con :is(...,#live-dock) tienen peso de cuatro ID. */
+html[data-edition] body #app#app#app#app {
+ & .app-header{
+  background:var(--rail) bottom center / 100% 2px no-repeat,linear-gradient(108deg,var(--tint),transparent 38%),var(--bz-case)!important;
+ }
+ & :is(.instrument-edition-badge,.model-number){
+  background:linear-gradient(165deg,var(--tint),#101113)!important;color:var(--family-light)!important;
+  border:1px solid var(--edge)!important;box-shadow:inset 0 1px #ffffff15,0 2px 4px #0008!important;
+ }
+ & .console-navigation small,& .scene-header .breadcrumb,& .effect-card[data-pedal] .pedal-brand,
+ & .preset-button.active .preset-index{color:var(--family-light)!important}
+ & .bank-section button[aria-pressed=true],& .console-tab.selected{
+  background:linear-gradient(165deg,var(--tint),#141619)!important;
+  box-shadow:inset 0 -2px var(--family),inset 0 1px var(--edge),0 2px 4px #0009!important;
+ }
+ & .effect-card[data-pedal] .effect-name{
+  box-shadow:inset 0 1px #797d80,inset 0 -2px var(--edge),0 2px 3px #000!important;
+ }
+ & .preset-button.active,& .parameter-group[open]>summary{
+  background:linear-gradient(115deg,var(--tint),#15171a 94%)!important;
+  box-shadow:inset 3px 0 var(--family),inset 0 1px #ffffff17,0 2px 4px #0009!important;
+ }
+ & .effect-card[data-pedal].selected .effect-name{
+  border-color:var(--edge)!important;color:var(--family-light)!important;
+  box-shadow:inset 0 -2px var(--family),inset 0 1px #ffffff30,0 2px 4px #000!important;
+ }
+ & #live-dock #scene-switches button[aria-pressed=true]{
+  background:linear-gradient(165deg,var(--tint),#111316)!important;
+  box-shadow:inset 0 -3px var(--family),inset 0 1px var(--edge),0 3px 6px #000a!important;
+ }
+}
+html[data-edition] body #amp-editor[open]{
+ & >header{background:var(--rail) bottom center / 100% 2px no-repeat,linear-gradient(110deg,var(--tint),transparent 55%),var(--bz-case)!important}
+ & header .ae-model{border-color:var(--edge)!important;box-shadow:inset 3px 0 var(--family),inset 0 2px 5px #000a!important}
+ & .ae-strip details[open]>summary{box-shadow:inset 3px 0 var(--family),var(--bz-rim)!important;background:linear-gradient(110deg,var(--tint),#18191c)!important}
+}
+
+/* Firma Benzai en el margen del equipo, independiente de los mandos. */
+#amp-editor .ae-mount.bz-original,body #app .effect-card[data-pedal]{position:relative}
+#amp-editor .ae-mount.bz-original::before,
+body #app#app#app#app .effect-card[data-pedal]::before,
+#orbit header small::before,#fx-details #fx-details-title::before{
+ content:""!important;display:inline-block!important;pointer-events:none!important;
+ background:transparent url("./electric/assets/amp-editor/benzai-b-relieve.webp") center/contain no-repeat!important;
+ width:18px;height:15px;vertical-align:middle;margin-right:7px;opacity:.76!important;
+ filter:drop-shadow(0 1px 1px #000);z-index:2;
+}
+#amp-editor .ae-mount.bz-original::before{
+ position:absolute;top:1.2%;left:calc((100% - var(--bz-cab-width,100%))/2 + 1.2%);
+ width:clamp(15px,calc(var(--bz-cab-width,600px)*.034),31px);height:auto;aspect-ratio:400/334;
+}
+body #app#app#app#app .effect-card[data-pedal]::before{
+ position:absolute!important;inset:4.7% auto auto 50%!important;transform:translateX(-50%)!important;
+ width:min(9%,22px)!important;height:4.8%!important;max-height:18px;border:0!important;box-shadow:none!important;
+}

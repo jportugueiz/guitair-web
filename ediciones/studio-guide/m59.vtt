@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.370
+En Masterizar ajusta EQ y compresor en el inspector. Añade plugins al máster solo si necesitas procesar todas las pistas juntas.
+
+00:00:12.370 --> 00:00:24.690
+Elige Techo del limitador y revisa que TP LIM esté activo. Observa la reducción GR en los pasajes fuertes.
+
+00:00:24.690 --> 00:00:34.240
+Si pierde ataque, reduce el nivel que llega al limitador. Comprueba también el techo de la ventana Exportar.

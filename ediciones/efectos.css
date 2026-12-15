@@ -53,3 +53,46 @@
 }
 @media(max-height:800px){#app .effect-chain .effect-card[data-pedal]{padding-block:8px!important}}
 @media(max-width:1100px){#app .effect-chain .effect-card[data-pedal]{padding-inline:6%!important}}
+#app #orbit.orbit-inline{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;max-height:none;margin:0;overflow:visible;background:#0d0b13;container-type:inline-size;border-radius:14px}
+#app #orbit.orbit-inline #orb-pedal{position:relative;top:auto;width:min(100%,320px);flex:none;border-radius:13px}
+#app #orbit.orbit-inline #orb-panel{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:8px;border-radius:0 0 13px 13px}
+#app #orbit.orbit-inline h2{font-size:14px;color:#e3ccff}
+#app #orbit.orbit-inline output{font-size:11px}
+#app #orbit.orbit-inline #orb-values{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;grid-column:1/-1}
+#app #orbit.orbit-inline #orb-values label{font-size:11px;padding:2px 0}
+#app #orbit.orbit-inline #orb-message{grid-column:1/-1;font-size:11px}
+#app #orbit.orbit-inline #orb-tips{display:none}
+#app #orbit.orbit-inline #orb-reset{font-size:11px;grid-column:1/-1}
+#app #orbit.orbit-inline:focus{outline:2px solid #be88ff}
+@container (max-width:245px){#app #orbit.orbit-inline #orb-panel{grid-template-columns:1fr}#app #orbit.orbit-inline #orb-values{grid-template-columns:1fr}}
+
+#app .main-stage>.section-tool:not(.workspace-selected){display:none!important}
+#app #assistant-deck details summary{cursor:pointer;padding:10px;color:#a8c3ce}
+body.guitair-live #app .effect-chain:has(>#orbit){grid-template-columns:repeat(6,minmax(180px,1fr))!important;overflow-x:auto!important}
+body:not(.guitair-live) #app .effect-chain:has(>#orbit){grid-template-columns:repeat(3,minmax(190px,1fr))!important;overflow-x:auto!important}
+body.guitair-live #app #orbit.orbit-inline{height:auto;min-height:0;justify-content:center;align-self:stretch}
+body.guitair-live #app #orbit.orbit-inline #orb-pedal{width:min(100%,max(160px,calc((100dvh - 475px)*.72)))}
+body.guitair-live #app #orbit.orbit-inline #orb-panel{display:flex;flex-direction:row;align-self:stretch;justify-content:space-evenly;flex-wrap:wrap;padding:4px;gap:4px}
+body.guitair-live #app #orbit.orbit-inline #orb-values label:not(.selected),body.guitair-live #app #orbit.orbit-inline #orb-message,body.guitair-live #app #orbit.orbit-inline #orb-reset{display:none}
+body.guitair-live #app #orbit.orbit-inline #orb-values{display:flex;flex-basis:100%;justify-content:center;min-height:18px}
+body.guitair-live #app #orbit.orbit-inline #orb-values label{gap:6px}
+body.guitair-live #app#app#app .console-tools #workspace-menu{display:block!important}
+#app#app#app .chain-section :is(#effect-chain,#guitar-effect-chain,.bank-section[hidden]){display:none!important}
+#app #families{display:grid;gap:5px;min-width:0;align-content:start}
+#families details{background:#090a0c;border:1px solid #35383e;border-radius:9px;overflow:hidden;scroll-margin-top:6px}
+#families summary{cursor:pointer;display:flex;align-items:center;gap:15px;list-style:none;padding:10px 16px;min-height:42px;background:linear-gradient(#292c30,#151719);box-shadow:inset 0 1px #ffffff21;color:#f2f6fa;font-size:15px}
+#families summary::before{content:'›';font:22px/1 monospace;color:#7eefff}
+#families details[open]>summary::before{transform:rotate(90deg)}
+#families details[open]>summary{box-shadow:inset 3px 0 #3de4fc;background:linear-gradient(#263238,#12191d)}
+#families summary b{min-width:155px}
+#families summary span,#families p{color:#b0b9c4;font-size:13px}
+#families p{margin:8px 14px}
+#families output{margin-left:auto;font-size:12px;color:#88ffca}
+#families output:not(:empty)::before{content:'● ';text-shadow:0 0 7px #2df39a}
+#app #families .family-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;padding:12px;justify-items:center;align-items:stretch}
+#app #families .family-grid>*{width:100%;max-width:310px;min-width:0;min-height:420px}
+#app #families .family-grid .effect-card{height:auto!important;min-height:420px!important}
+#app #families .family-grid #orbit{margin:auto;height:auto}
+#app #families .family-grid [data-pedal=pitch] .effect-knobs{grid-template-columns:repeat(2,1fr)!important}
+#app #families .family-grid [data-pedal=cab] .effect-knobs{grid-template-columns:1fr!important}
+@media(max-width:850px){#families summary span{display:none}#families summary b{min-width:0}}

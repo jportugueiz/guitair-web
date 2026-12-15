@@ -33,7 +33,7 @@ export function mountComparison(host,{inputInstrument,bridge,stopPlayback,status
  function updateVolume(){
   if(!active)return;
   const {ctx,g,max}=active;
-  g.gain.setTargetAtTime(Math.min(max,10**(level()/20)),ctx.currentTime,.015);
+  g.gain.setTargetAtTime(Math.min(max,(active.amp?2:1)*10**(level()/20)),ctx.currentTime,.015);
  }
  async function start(){
   if(a.value===b.value)return;
@@ -84,7 +84,7 @@ export function mountComparison(host,{inputInstrument,bridge,stopPlayback,status
    src.buffer=loop;src.loop=true;g.gain.value=0;src.connect(g).connect(ctx.destination);if(meter)src.connect(meter);
    src.onended=()=>{src.disconnect();g.disconnect();meter?.disconnect();};
    const t=ctx.currentTime+.03;
-   active={ctx,src,g,meter,max:.8/peak};updateVolume();src.start(t);
+   active={ctx,src,g,meter,amp,max:.8/peak};updateVolume();src.start(t);
    const tick=()=>{
     const second=Math.max(0,ctx.currentTime-t),isB=second%8>=4,side=isB?'B':'A';
     if(side===row.dataset.side)return;

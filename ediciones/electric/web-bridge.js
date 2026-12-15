@@ -1,4 +1,4 @@
-import {recordedInput} from './electric-profiles.js?v=voices82';
+import {recordedInput} from './electric-profiles.js?v=es335-146';
 import {previewLoop} from './amp-preview-loop.js';
 // GuitAIr web · reemplaza al motor nativo de Windows por el motor C++ en WebAssembly del navegador.
 // Presets: localStorage de este navegador (una clave por edición). Loops: IndexedDB.
@@ -47,9 +47,9 @@ async function renderPreview(bridge,seconds,params,asBuffer=false){
   params=recordedInput(params);
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
-  bridge.module??=bytes(asset('./pedal-dsp-208v.wasm')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
+  bridge.module??=bytes(asset('./pedal-dsp-315electric.wasm?v=315')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
   bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di-78.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
-  const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-202-or1.js'))]);
+  const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-224margin.js?v=224'))]);
   if(di.duration+.0001<seconds)throw Error('La pista DI está incompleta.');
   const src=ctx.createBufferSource();src.buffer=previewLoop(ctx,di,seconds,0);
   const dsp=new AudioWorkletNode(ctx,'pedalera-dsp',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,channel:0,params,loopSeconds:1}});
@@ -111,13 +111,13 @@ export class WebBridge{
     if(!context.audioWorklet)throw Error('La escucha en vivo necesita AudioWorklet.');
     this.previewContexts??=new WeakMap();
     if(!this.previewContexts.has(context)){
-      const loaded=context.audioWorklet.addModule(asset('./worklet-208-led83.js')).catch(error=>{
+      const loaded=context.audioWorklet.addModule(asset('./worklet-224margin.js?v=224')).catch(error=>{
         this.previewContexts.delete(context);
         throw error;
       });
       this.previewContexts.set(context,loaded);
     }
-    this.module??=bytes(asset('./pedal-dsp-208v.wasm')).then(data=>WebAssembly.compile(data)).catch(error=>{
+    this.module??=bytes(asset('./pedal-dsp-315electric.wasm?v=315')).then(data=>WebAssembly.compile(data)).catch(error=>{
       this.module=null;throw error;
     });
     const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);

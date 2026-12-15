@@ -1,9 +1,9 @@
-import {electricBands,pickupBands} from './electric-profiles.js?v=voices82';
+import {electricBands,pickupBands} from './electric-profiles.js?v=es335-146';
 import {centers,calibrate} from './instrument-fit.js?v=pickup-41';
 const targets={
- electric:[[42,'Benzai Fulgor 6'],[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
- acoustic:[[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
- bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
+ electric:[[42,'GuitAIr Fulgor 6'],[33,'GuitAIr Vesper'],[34,'GuitAIr Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
+ acoustic:[[35,'GuitAIr Ámbar'],[36,'GuitAIr Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
+ bass:[[37,'GuitAIr Umbral'],[38,'GuitAIr Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Shared source residuals fitted to DI notes. Keep the two target profiles distinct.
 const previousTeleLP=[0,0,0,0,0,0,0,-6];
@@ -38,7 +38,7 @@ const instrumentReference={
  3:'Mástil · bobina ’57/’62 con una posición distinta a la del puente. La conversión se adapta a la pastilla de entrada. Con la misma bobina de mástil no se añade coloración.',
  4:'Puente · referencia PAF de 1959. La simulación usa mediciones de réplicas de puente con la misma carga de referencia que las otras eléctricas.',
  5:'Puente · 6,6 kΩ y 3,8 H. La corrección depende de la posición y el tipo de captador. En 45 pares de notas reservadas desde una Les Paul de puente, el error armónico medio bajó de 3,06 a 1,67 dB.',
- 6:'Puente · ’57 Classic medida en una ES-335, 7,47 kΩ y 4,51 H. El perfil reproduce la respuesta eléctrica de esa pastilla. Falta una toma directa comparable para validar la caja y el decaimiento.',
+ 6:'Puente · ’57 Classic medida en una ES-335, 7,47 kΩ y 4,51 H. Contraste espectral de puente ajustado con cinco pares de tomas directas ES-335 y Les Paul Standard de Audiofanzine. Caja y decaimiento pendientes de validación.',
 };
 const voicings={
  42:electricBands[42],
@@ -175,8 +175,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    const teleSource=id===4&&Number(store.params.instrument_source)===3;
    const profile=remembered.get(id)||{voice:physical[id]||id,gains:teleSource?teleBridgeToLesPaul:physicalResidual[physical[id]]||voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
-   if(Number(select.value)!==id){select.value=String(id);q('.ii-target').value='';show();}
-   choose.textContent=label;gallery.close();
+   syncActiveTarget();gallery.close();
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
  }
@@ -201,7 +200,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    const current=String(preview.values.instrument_voice);
    direct.setAttribute('aria-pressed','false');
    for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
-   signal.textContent='Probador · Benzai '+preview.model+' · elige un modelo para comparar.';
+   signal.textContent='Probador · GuitAIr '+preview.model+' · elige un modelo para comparar.';
    resume.hidden=true;
    refreshFactory.hidden=true;
   }
@@ -291,9 +290,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  let lastVoice;
  function syncActiveTarget(){
   const voice=Number(store.params.instrument_voice);
-  if(voice===lastVoice)return;
-  lastVoice=voice;
   const target=plain(voice)===1?2:plain(voice);
+  if(voice===lastVoice&&(!voice||Number(select.value)===target))return;
+  lastVoice=voice;
   if(targets[edition].some(([id])=>id===target)&&Number(select.value)!==target){
    select.value=String(target);
    q('.ii-target').value='';

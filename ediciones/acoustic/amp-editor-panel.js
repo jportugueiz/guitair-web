@@ -109,7 +109,7 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   Object.assign(el.style,{backgroundImage:`url("${src}")`,backgroundSize:`${geo.w/(2*hw)*100}% ${geo.h/(2*hh)*100}%`,
    backgroundPosition:`${(x-hw)/(geo.w-2*hw)*100}% ${(y-hh)/(geo.h-2*hh)*100}%`});
  }
- function place(el,x,y,hw,hh){Object.assign(el.style,{left:pct(x-hw,geo.w),top:pct(y-hh,geo.h),width:pct(2*hw,geo.w),height:pct(2*hh,geo.h)});}
+ function place(el,x,y,hw,hh){el.dataset.tipSide=x>geo.w*.70?'right':x<geo.w*.30?'left':'center';Object.assign(el.style,{left:pct(x-hw,geo.w),top:pct(y-hh,geo.h),width:pct(2*hw,geo.w),height:pct(2*hh,geo.h)});}
  function refresh(){
   const params=store.params;
   for(const k of knobs){

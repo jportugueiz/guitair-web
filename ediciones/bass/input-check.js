@@ -1,4 +1,8 @@
-import {captureError,openInput,stopTracks} from './capture-io.js?v=fx94'
+import {captureError,openInput,stopTracks} from './capture-io.js?v=154'
+export function isInterface(label){
+  return !/loopback|monitor of|webcam|microphone array|matriz de micr|stereo mix|mezcla estéreo|virtual cable/i.test(label)&&
+    /\b(?:scarlett|focusrite|clarett|audiobox|1818vsl|presonus|steinberg|ur22|ur44|audient|motu|apogee|apollo|volt [124]|babyface|fireface|u-phoria|umc\d+\w*|irig|guitar link|helix|hx stomp|guitar input|instrument input|entrada de instrumento|usb audio interface)\b/i.test(label)
+}
 // Measure only the selected capture stream. No recorder, DSP or audible path.
 export function inputCheck(audio,refresh,startAudio){
   const $=id=>document.getElementById(id)
@@ -48,15 +52,46 @@ export function inputCheck(audio,refresh,startAudio){
   function cancel(){
     if(task){end(task);reset()}
   }
-  input.addEventListener('change',()=>{cancel();reset()})
+  let manual=false
+  input.addEventListener('change',()=>{manual=true;cancel();reset()})
+  if(!targeted){
+    const detect=document.createElement('button')
+    detect.id='detect-interface';detect.type='button';detect.className='button primary'
+    detect.textContent='Detectar interfaz y canal'
+    probe.before(detect);probe.className='button subtle'
+    detect.onclick=()=>measure(false,true)
+  }
   dialog.addEventListener('close',cancel)
   new MutationObserver(()=>{if(!dialog.hasAttribute('open'))cancel()}).observe(dialog,{attributes:true,attributeFilter:['open']})
   window.addEventListener('pagehide',cancel)
   const db=n=>n===0?'silencio':Math.round(20*Math.log10(n))+' dB'
   const available=o=>/audiobox|1818|presonus/i.test(o.text)&&o.value&&!o.disabled
+  // Offer the shortcut only for an unambiguous 1818VSL pair.
+  const pair1818=(select,rx)=>[...select.options].filter(o=>available(o)&&/1818/i.test(o.text)&&rx.test(o.text))
+  function directPair(){
+    const out=$('output-device')
+    const ins=pair1818(input,/\b1\s*[/&+,–-]\s*2\b/)
+    const outs=pair1818(out,/\b7\s*[/&+,–-]\s*8\b/)
+    if(ins.length!==1||outs.length!==1)return
+    if((input.value&&input.value!==ins[0].value)||(out.value&&out.value!==outs[0].value))return
+    return [ins[0],outs[0]]
+  }
+  if(!targeted&&typeof HTMLMediaElement.prototype.setSinkId==='function'){
+    direct.hidden=true
+    direct.textContent='PreSonus · Conectar C1 a 7/8'
+    direct.title='Baja el volumen de los audífonos y toca mientras se conecta.'
+    probe.before(direct)
+    const sync=()=>{direct.hidden=!directPair()}
+    const observer=new MutationObserver(sync)
+    for(const select of [input,$('output-device')]){
+      observer.observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']})
+      select.addEventListener('change',sync)
+    }
+    sync()
+  }
   probe.onclick=()=>measure(false)
   direct.onclick=()=>measure(true)
-  async function measure(connect){
+  async function measure(connect,detect=false){
     if(task){cancel();return}
     if(audio.starting||audio.stopping){show('Espera a que termine de iniciar o detenerse el audio.');return}
     if(connect&&audio.running){show('Detén el audio activo antes de conectar la PreSonus.',true);return}
@@ -81,7 +116,25 @@ export function inputCheck(audio,refresh,startAudio){
       }
       j.ctx??=new Context(opts)
       j.ctx.resume().catch(()=>{})
-      if(targeted&&(!input.value||connect)){
+      if(detect){
+        if(!await refresh({signal,step})||!valid()){fail('E8 · No se pudo actualizar la lista. Repite la detección.');return}
+        if(!input.value&&!manual){
+          const candidates=[...input.options].filter(o=>o.value&&!o.disabled&&isInterface(o.text))
+          const first=candidates.filter(o=>/\b1\s*[/&+,–-]\s*2\b/.test(o.text))
+          const unique=candidates.length===1?candidates[0]:first.length===1&&candidates.every(o=>o.text.replace(/\b\d+\s*[/&+,–-]\s*\d+\b/g,'')===first[0].text.replace(/\b\d+\s*[/&+,–-]\s*\d+\b/g,''))?first[0]:null
+          if(!unique){fail(candidates.length?'Elige tu interfaz en Entrada de audio y pulsa Probar entrada.':'No pude distinguir tu interfaz del micrófono. Elige la entrada y pulsa Probar entrada.');return}
+          input.value=unique.value
+        }
+      }
+      if(connect&&!targeted){
+        if(!await refresh({signal,step})||!valid()){fail('E8 · Actualiza las entradas y salidas.');return}
+        const pair=directPair()
+        if(!pair){fail('E11 · La ruta PreSonus cambió. Revisa la entrada 1/2 y la salida 7/8.');return}
+        input.value=pair[0].value
+        $('output-device').value=pair[1].value
+        $('fx-pair').value='stereo'
+        channel.value='0'
+      }else if(targeted&&(!input.value||connect)){
         if(!await refresh({signal,step})||!valid()){fail('E8 · Se interrumpió la búsqueda de entradas. Vuelve a probar.');return}
         const devices=[...input.options].filter(available)
         const first=devices.filter(o=>/\b1\s*[/&+,\-–]\s*2\b/.test(o.text))
@@ -149,7 +202,7 @@ export function inputCheck(audio,refresh,startAudio){
           // Ownership transfers only on successful startup. Cancel, close
           // or failure releases the input, including during a delayed start.
           startAudio({liveInput}).then(ok=>{
-            if(!ok&&task===j)fail('No se pudo completar la conexión. Revisa el aviso de arriba.')
+            if(!ok&&task===j)fail($('device-message')?.textContent?.trim()||'No se pudo conectar. Revisa la entrada 1/2 y la salida 7/8.')
           }).catch(e=>fail(captureError(e)))
           return
         }

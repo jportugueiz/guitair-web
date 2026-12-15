@@ -1,31 +1,32 @@
-import {blackCards} from '../black.js?v=fx98';import {mountExtras} from '../extra-black.js?v=fx98';
-import {mountPedals} from './lab-pedales/rack.js?v=fx98';
-import {mountOrbit} from '../orbita.js?v=fx98';
-import {captureError} from './capture-io.js?v=fx94';
-import {inputCheck} from './input-check.js?v=fx96';
-import {setupRouting} from './fx-routing.js?v=fx91';
+import {mountShow} from '../show.js?v=220';
+import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
+import {mountPedals} from './lab-pedales/rack.js?v=292';
+import {mountOrbit} from '../orbita.js?v=stack126';
+import {captureError} from './capture-io.js?v=154';
+import {inputCheck} from './input-check.js?v=231';
+import {setupRouting} from './fx-routing.js?v=route146';
 import {fxPanel} from './fx-panel.js?v=fx90';
 let fxDetails;
 import {createLedEQ} from './led-eq.js?v=eq81';
 import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js?v=pedales86';
 import {ampFace} from './amp-faces.js';
-import { StateStore, loadCatalog } from './state.js?v=web-studio-24';
-import { PedalAudio } from './desktop-audio.js?v=fx98';
+import { StateStore, loadCatalog } from './state.js?v=237';
+import { PedalAudio } from './desktop-audio.js?v=292';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
-import { createHardwareControls, formatHardwareValue } from './hardware.js?v=centro-77';
+import { createHardwareControls, formatHardwareValue } from './hardware.js?v=230';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
 import { mountPluginLab } from './plugin-lab.js?v=web-studio-24';
 import { mountDemo } from './demo.js';
 import { mountDemoAccess } from './demo-access.js';
-import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=fx96';
+import {decoratePedal,mountLiveWorkspace} from './live-workspace.js?v=210';
 import { AInsteinPedalera } from './ainstein.js?v=web-studio-24';
 import { mountKnowledgePanel, mountVoicePanel } from './assistant-panels.js';
 import { sectionPresets } from './sections.js';
 import { applyEdition } from './instrument-editions.js';
 import { mountSectionDemo } from './section-demo.js';
 import { mountSceneControls } from './scene-controls.js';
-import { mountLoopLibrary } from './loop-library.js';
+import { mountLoopLibrary } from './loop-library.js?v=164';
 import { mountStudio } from './studio-panel.js?v=voices82';
 
 const $ = selector => document.querySelector(selector);
@@ -252,7 +253,7 @@ function renderChain() {
   const focused = document.activeElement;
   const focusId = focused?.id;
   const focusKey = focused?.dataset?.focusKey;
-  const params=store.params, chain=$('#effect-chain');chain.replaceChildren();
+  const params=store.params, chain=$('#effect-chain');document.querySelectorAll('#families .effect-card').forEach(c=>c.remove());chain.replaceChildren();
   params.order.forEach((id,position)=>{
     const effect=EFFECTS[id],enabled=id===0?(params.eq_enabled||params.eq8_enabled):params[effect.enable],card=document.createElement('article');card.className=`effect-card ${enabled?'enabled':'disabled'}${selectedEffect===effect.name?' selected':''}`;card.style.setProperty('--effect-color',effect.color);
     card.innerHTML=`<button class="effect-main" type="button" aria-label="Editar ${escape(effect.name)}" aria-pressed="${selectedEffect===effect.name}"><span class="effect-card-top"><span class="effect-number">0${position+1}</span><span class="effect-led"></span></span><span class="effect-name">${effect.short}</span><span class="effect-subtitle">${effect.subtitle}</span><span class="effect-graph" aria-hidden="true"><svg viewBox="0 0 90 36"><path d="${effect.graph}"/></svg></span><span class="effect-value">${escape(effect.summary(params))}</span></button><div class="effect-bottom"><button class="effect-toggle" aria-label="${enabled?'Desactivar':'Activar'} ${effect.name}" aria-pressed="${enabled}">${enabled?'● ACTIVO':'○ APAGADO'}</button><span class="effect-order"><button class="order-prev" aria-label="Mover ${effect.name} antes" title="Mover antes">←</button><button class="order-next" aria-label="Mover ${effect.name} después" title="Mover después">→</button></span></div>`;
@@ -278,9 +279,9 @@ function renderChain() {
     card.querySelector('.order-prev').addEventListener('click',()=>move(-1));card.querySelector('.order-next').addEventListener('click',()=>move(1));chain.append(card);
   });
   hardware?.mount(chain);
-  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>['Drive','Wah','Cabina','Pitch / octavador'].includes(name)?fxDetails.open(name):(window.guitairLiveWorkspace?.setView(false),selectGroup(name)),hardware,format:formatHardwareValue});blackCards(params);
-  const restore=focusId?document.getElementById(focusId):focusKey?[...chain.querySelectorAll('[data-focus-key]')].find(button=>button.dataset.focusKey===focusKey):null;
-  if(restore&&restore!==focused&&chain.contains(restore))restore.focus({preventScroll:true});
+  renderGuitarModules({params,catalog,locked:store.concert,commit,edit:name=>['Drive','Wah','Cabina','Pitch / octavador'].includes(name)?fxDetails.open(name):(window.guitairLiveWorkspace?.setView(false),selectGroup(name)),hardware,format:formatHardwareValue});blackCards(params);document.dispatchEvent(new Event('guitair-bank-rendered'));
+  const restore=focusId?document.getElementById(focusId):focusKey?[...document.querySelectorAll('[data-focus-key]')].find(button=>button.dataset.focusKey===focusKey):null;
+  if(restore&&restore!==focused&&restore.isConnected)restore.focus({preventScroll:true});
   $('.chain-route>span:nth-of-type(2)').textContent=params.order.map(i=>['EQ','COMP','MOD','DELAY','REVERB'][i]).join(' · ');
 }
 
@@ -395,6 +396,8 @@ function updateInspector(){
   $('[data-param="saturation_tone"]').hidden=params.saturation_type===0;
   $('[data-param="wah_position"]').hidden=params.wah_auto;
   $('[data-param="wah_depth"]').hidden=!params.wah_auto;
+  const modFeedback=$('[data-param="mod_feedback"]');
+  if(modFeedback)modFeedback.hidden=![1,2].includes(Number(params.mod_type));
   const svt=[12,15].includes(params.amp_type);
   const supportsEq3=[3,4,5,6,8,9,10,13,14,16,17,18].includes(params.amp_type);
   const eq3=supportsEq3&&params.amp_eq3_enabled;
@@ -456,12 +459,6 @@ function pedalEdit(key,value,p){
   const stage=pedalStage(key), changes={[key]:value};
   if(key===stage+'_enabled'&&!value)return changes;
   changes[stage+'_enabled']=true;
-  if(stage==='pitch'){
-    if(key!=='pitch_mix'&&!p.pitch_mix)changes.pitch_mix=.35;
-    if(key!=='pitch_semitones'&&!p.pitch_semitones)changes.pitch_semitones=-12;
-  }
-  if(stage==='wah'&&key!=='wah_mix'&&!p.wah_mix)changes.wah_mix=1;
-  if(stage==='cab'&&key!=='cab_mix'&&!p.cab_mix)changes.cab_mix=1;
   // Respect an explicit dry setting. Restore the catalog mix only for a
   // deliberate activation or a different control when the pedal was silent.
   if(['reverb','mod','delay'].includes(stage)){
@@ -536,9 +533,8 @@ function action(name){run(()=>{if(name==='Clear'&&store.concert)throw new Error(
 $('#solo-button').addEventListener('click',()=>action('SoloToggle'));
 $$('[data-loop]').forEach(button=>button.addEventListener('click',()=>action(button.dataset.loop)));
 
-function formatTime(seconds){const safe=Math.max(0,Number(seconds)||0);return `${String(Math.floor(safe/60)).padStart(2,'0')}:${(safe%60).toFixed(1).padStart(4,'0')}`;}
+function formatTime(seconds){const safe=Math.round(Math.max(0,Number(seconds)||0)*10)/10;return `${String(Math.floor(safe/60)).padStart(2,'0')}:${(safe%60).toFixed(1).padStart(4,'0')}`;}
 function updateMetrics(next){
-  window.dispatchEvent(new CustomEvent("benzai-meters",{detail:next}));
   metrics=next;
   $('#scene-transition-status').textContent=next.scene_remaining_ms>0?`Transición a ${store?.currentPreset?.hierarchy.section||'sonido'} · ${Math.ceil(next.scene_remaining_ms)} ms restantes`:`${store?.currentPreset?.hierarchy.section||'Sonido actual'} · listo`;
   hardware?.updateMeters(next);
@@ -547,6 +543,14 @@ function updateMetrics(next){
     $(`#${side}-db`).innerHTML=`${db> -90?db.toFixed(1):'−∞'} <small>dBFS</small>`;$(`#${side}-db`).style.color=db>=-1?'var(--red)':'';$(`#${side}-meter`).style.width=`${Math.max(0,Math.min(100,(db+60)/60*100))}%`;
   }
   const reduction=Math.max(0,Number(next.compressor_reduction_db)||0);
+  const pointer=document.querySelector('#my-board .gr-pointer')
+  if(pointer){
+    const db=store?.params.comp_enabled&&!store.params.bypass?Math.min(20,reduction):0
+    const scale=[0,1,3,6,10,20]
+    const i=scale.findIndex(v=>v>=db)
+    const step=i>0?i-1+(db-scale[i-1])/(scale[i]-scale[i-1]):0
+    pointer.style.transform='rotate('+(42-18*step)+'deg)'
+  }
   $('#comp-reduction-db').textContent=`${reduction.toFixed(1)} dB`;
   $('#comp-reduction-meter').style.width=`${Math.min(100,reduction/24*100)}%`;
   $('#comp-reduction-track').setAttribute('aria-valuenow',Math.min(24,reduction).toFixed(1));
@@ -554,10 +558,11 @@ function updateMetrics(next){
   $('#comp-levels').textContent=`Entrada ${compDb(next.compressor_input_db)} · salida ${compDb(next.compressor_output_db)}`;
   $('#metro-beat').textContent=store?.params.metro_enabled?(audio.running?`Pulso ${Math.max(1,Number(next.metro_beat)||1)}`:'Sonará al iniciar audio'):'Apagado';
   $('#solo-button').setAttribute('aria-pressed',String(Boolean(next.solo)));
+  window.dispatchEvent(new CustomEvent("benzai-meters",{detail:next}));
   const state=next.loop_state||'empty', labels={empty:'LISTO PARA GRABAR',recording:'GRABANDO',playing:'REPRODUCIENDO',overdubbing:'AÑADIENDO CAPA',stopped:'DETENIDO'};
   $('#loop-state').textContent=next.loop_pending?'ESPERANDO COMPÁS':labels[state]||state.toUpperCase();$('#loop-state').className=`loop-state ${state}`;
-  $('.looper').className=`looper panel ${state}`;$('#loop-time').textContent=formatTime(next.loop_position||state==='recording'&&next.loop_seconds||0);$('#loop-total').textContent=`/ ${formatTime(next.loop_seconds)}`;
-  $('#loop-progress').style.width=next.loop_seconds>0?`${Math.min(100,(Number(next.loop_position)||0)/next.loop_seconds*100)}%`:'0%';
+  $('.looper').className=`looper panel ${state}`;$('#loop-time').textContent=formatTime((state==='recording'||state==='stopped'?1:Math.max(0,Math.min(1,Number(next.loop_position)||0)))*(Number(next.loop_seconds)||0));$('#loop-total').textContent=`/ ${formatTime(next.loop_seconds)}`;
+  $('#loop-progress').style.width=next.loop_seconds>0?`${Math.min(100,Math.max(0,Math.min(1,Number(next.loop_position)||0))*100)}%`:'0%';
   $('#loop-empty-label').hidden=state!=='empty';
   $$('[data-loop]').forEach(button=>button.classList.toggle('active',({Record:'recording',Play:'playing',Overdub:'overdubbing'})[button.dataset.loop]===state));
   if(next.sample_rate)$('#sample-rate-label').textContent=`${Number(next.sample_rate)/1000} kHz`;
@@ -590,7 +595,7 @@ function mountPedalTake(){
     busyAudio=pedalTake=true;sync();button.textContent='Preparando toma…';
     try{
       audio.set(store.params);
-      await audio.start({demoUrl:'./assets/amp-editor/electric-di-78.wav',channel:0});
+      await audio.start({demoUrl:'./assets/amp-editor/electric-di-78.wav',channel:0,latencyHint:$('#audio-latency').value});
     }catch(error){pedalTake=false;notify(error.message,'error');}
     finally{busyAudio=false;sync();}
   };
@@ -603,7 +608,12 @@ function updateAudioStatus(status){
   $('#engine-dot').className=`status-dot${running?' running':error?' error':''}`;$('#header-dot').className=`live-dot${running?' running':''}`;
   const labels={running:'Motor de audio activo',starting:'Preparando audio…',stopped:'Motor preparado',suspended:'Audio suspendido',interrupted:'Audio interrumpido',error:'Revisa tu conexión de audio'};
   $('#engine-status').textContent=labels[status.state]||status.message;
-  $('#engine-detail').textContent=running?(audio.demoMode?(pedalTake?'Toma real · guitarra eléctrica · 60 s':'DEMO · guitarra generada → DSP C++ real'):'C++ nativo · '+(audio.nativeStatus?.backend||'preparado')):status.state==='stopped'?'C++ nativo · audio sin iniciar':status.message;
+  $('#engine-detail').textContent=running?(audio.demoMode?(pedalTake?'Pulsa el interruptor de un pedal para escuchar el cambio. Vuelve a pulsarlo para apagarlo.':'Toma de prueba · electric'):audio.stream&&audio.inputInfo?[
+      audio.inputInfo.label||$('#input-device').selectedOptions[0]?.text||'Entrada',
+      audio.inputChannel===2?'Estéreo':'C'+(audio.inputChannel+1),
+      audio.playbackPlayer?'Salida 7/8':null,
+      audio.inputInfo.sampleRate&&audio.inputInfo.sampleRate!==audio.context.sampleRate?audio.inputInfo.sampleRate+' → '+audio.context.sampleRate+' Hz':audio.context.sampleRate+' Hz'
+    ].filter(Boolean).join(' · '):(audio.nativeStatus?.backend||'Audio activo')):status.state==='stopped'?'Sin instrumento, pulsa «Probar toma real». Con instrumento, usa «Interfaz de audio».':status.message;
   $('#header-status').textContent=running?'CADA NOTA, EN SU LUGAR':(window.desktopBridge.bootstrap.instrument?.id==='bass'?'BAJO':'GUITARRA')+' · MOTOR NATIVO';
   $('#audio-button').innerHTML=`${icon(running?'stop':'play')}${running?'Detener audio':'Iniciar audio'}`;
   $('#audio-button').disabled=status.state==='starting';
@@ -832,21 +842,39 @@ document.addEventListener('keydown',event=>{
 });
 
 
+let recallingShow=false;
 async function initialize(){
   try{
     catalog=await loadCatalog();
-    store=new StateStore(catalog,{key:'guitair-desktop-state',storage:window.desktopBridge.storage(),beforeCommit:(next,old,context)=>audio.set(next.params,{transitionMs:context.kind==='load'?Number($('#scene-transition-ms').value):0})});
+    store=new StateStore(catalog,{key:'guitair-desktop-state',storage:window.desktopBridge.storage(),beforeCommit:(next,old,context)=>audio.set(next.params,{transitionMs:(context.kind==='load'||recallingShow)?Math.max(recallingShow?10:0,Number($('#scene-transition-ms').value)):0})});
     store.installBundledPresets(window.desktopBridge.bootstrap.section_presets?.length?window.desktopBridge.bootstrap.section_presets:sectionPresets(catalog));
     store.installReferencePresets(catalog.factory);
     assistant=new AInsteinPedalera(store);audio.set(store.params);
     selectedPreset=store.currentPreset?.id||store.listPresets()[0]?.id||null;selectedVersion=store.currentPreset?.version||1;
-    master31=mountMaster31({commit});createGraphicEQ();createInspector();hardware=createHardwareControls(catalog);store.subscribe(render);render();clearMetrics();
-    mountPedalTake();mountPedals();
+    master31=mountMaster31({commit});createGraphicEQ();createInspector();
+    const chooser=document.createElement('select');
+    chooser.id='desk-group';chooser.setAttribute('aria-label','Ajustar procesador');
+    const groups=$$('#inspector-groups .parameter-group');
+    for(const item of groups)chooser.add(new Option(item.dataset.group,item.dataset.group));
+    if(groups.length){
+      $('#inspector-title').after(chooser);
+      const syncGroup=()=>{
+        const match=groups.find(item=>item.dataset.group===$('#inspector-title').textContent)||groups.find(item=>item.open)||groups[0];
+        chooser.value=match.dataset.group;
+        groups.forEach(item=>item.open=item===match);
+        $('#inspector-groups').scrollTop=0;
+      };
+      chooser.onchange=()=>selectGroup(chooser.value);
+      new MutationObserver(syncGroup).observe($('#inspector-title'),{childList:true,characterData:true,subtree:true});
+      syncGroup();
+    }
+    hardware=createHardwareControls(catalog);store.subscribe(render);render();clearMetrics();
+    mountPedalTake();const rack=mountPedals();
     const soundcheck=mountSoundcheck({store,audio,notify});
     mountDemoAccess();mountDemo({store,audio,catalog,notify,soundcheck});
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
-    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();mountOrbit();
+    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();const orbit=mountOrbit();
     fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices,startAudio);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
       e.preventDefault();
@@ -856,7 +884,7 @@ async function initialize(){
       $('#graphic-eq-panel').scrollIntoView({block:'start',behavior:'instant'});
     },true);
     $('a[href="#effect-chain"]').addEventListener('click',e=>{
-      e.preventDefault();window.guitairLiveWorkspace.setView(true);$('[data-bank="space"]').click();
+      e.preventDefault();window.guitairLiveWorkspace.setView(false);$('.console-navigation').scrollIntoView({block:'start',behavior:'instant'});
     });
     $('a[href="#performance-deck"]').addEventListener('click',e=>{
       e.preventDefault();window.guitairLiveWorkspace.setView(true);$('[data-bank="guitar"]').click();
@@ -870,9 +898,23 @@ async function initialize(){
     if(store.recoveryWarning)notify(store.recoveryWarning,'error');else if(store.persistenceWarning)notify(store.persistenceWarning,'error');
     applyEdition(window.desktopBridge.bootstrap.instrument);
     if(window.desktopBridge.bootstrap.notice)notify(window.desktopBridge.bootstrap.notice,window.desktopBridge.bootstrap.notice_kind||'error');
-    window.guitairDesktop={store,audio,catalog,render,selectGroup};mountExtras();
+    window.guitairDesktop={store,audio,catalog,render,selectGroup};mountExtras();organizeBanks();
+    store.board={
+      read(){
+        const saved=rack?.read();
+        const {model,position,distance,angle}=audio.micSettings();
+        return {mic:{model,position,distance,angle},layout:window.guitairPedalLayout?.read()||[],orbit:orbit.read(),rack:saved?{mask:saved.mask,controls:saved.controls,expressionSteps:saved.expressionSteps,dropMomentary:saved.dropMomentary}:null};
+      },
+      write(board){
+        if(board.rack)rack?.write(board.rack);
+        if(board.mic)audio.setAmpMic(board.mic);
+        orbit.write(board.orbit);
+        window.guitairPedalLayout?.apply(board.layout);
+      }
+    };
+    mountShow({store,audio,orbit,apply(params){recallingShow=true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:rack,notify});
     // El probador es opcional. Si falta, la pedalera física sigue operativa.
-    import('../../telefono/probador.js?v=fx97').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
+    import('../../telefono/probador.js?v=311').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
       .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));
     window.dispatchEvent(new Event('guitair-console-ready'));
     

@@ -2,13 +2,15 @@
 // "Outputs 7/8" is already mapped by the driver and uses the normal path.
 export function routeOutput(ctx,source,pair){
   const sink=ctx.destination
-  if(pair!=='78'){source.connect(sink);return}
-  if(!(sink.maxChannelCount>=8))throw Error('El navegador no expone ocho salidas. Selecciona AudioBox 7/8 como salida estéreo en el navegador o el sistema y elige «Estéreo del dispositivo» aquí.')
-  sink.channelCount=8
+  if(pair==='stereo'||pair==null){source.connect(sink);return}
+  const end=pair==='78'?8:Number(/^pair-(4|6|10|12|14|16|18|20|22|24|26|28|30|32)$/.exec(pair)?.[1])
+  if(!Number.isInteger(end)||!(sink.maxChannelCount>=end))
+    throw Error('El dispositivo no expone ese par de salidas. Si el controlador ya ofrece el par por nombre, selecciónalo como dispositivo y usa «Estéreo del dispositivo».')
+  sink.channelCount=end
   sink.channelInterpretation='discrete'
-  const split=ctx.createChannelSplitter(2),merge=ctx.createChannelMerger(8)
+  const split=ctx.createChannelSplitter(2),merge=ctx.createChannelMerger(end)
   source.connect(split)
-  split.connect(merge,0,6);split.connect(merge,1,7)
+  split.connect(merge,0,end-2);split.connect(merge,1,end-1)
   merge.connect(sink)
 }
 export function setupRouting(audio,store){
@@ -16,7 +18,7 @@ export function setupRouting(audio,store){
   const dialog=$('device-dialog')
   const block=document.createElement('section')
   block.id='fx-routing'
-  block.innerHTML='<label class="field-label">Canales de salida<select id="fx-pair"><option value="stereo">Estéreo del dispositivo</option><option value="78">7/8 · interfaz multicanal</option></select></label><p>AudioBox 1818VSL · los audífonos usan 7/8. Si «Salida de audio» ya dice 7/8, deja Estéreo.</p><div><button type="button" class="button subtle" id="fx-listen">Probar salida</button><button type="button" class="button subtle" id="fx-audition">Probar efectos 6 s</button><button type="button" class="button subtle" id="fx-mute">Silenciar GuitAIr 3 s</button></div><p role="status" id="fx-hint">Prueba de efectos · una frase limpia y la misma una octava más alta. La guitarra se silencia durante la prueba.</p><p id="fx-path"></p><button hidden type="button" class="button primary" id="fx-channel"></button>'
+  block.innerHTML='<label class="field-label">Canales de salida<select id="fx-pair"><option value="stereo">Estéreo del dispositivo</option><option value="pair-4">3/4 · multicanal</option><option value="pair-6">5/6 · multicanal</option><option value="78">7/8 · multicanal</option><option value="pair-10">9/10 · multicanal</option><option value="pair-12">11/12 · multicanal</option><option value="pair-14">13/14 · multicanal</option><option value="pair-16">15/16 · multicanal</option><option value="pair-18">17/18 · multicanal</option><option value="pair-20">19/20 · multicanal</option><option value="pair-22">21/22 · multicanal</option><option value="pair-24">23/24 · multicanal</option><option value="pair-26">25/26 · multicanal</option><option value="pair-28">27/28 · multicanal</option><option value="pair-30">29/30 · multicanal</option><option value="pair-32">31/32 · multicanal</option></select></label><p>AudioBox 1818VSL · los audífonos usan 7/8. Si «Salida de audio» ya dice 7/8, deja Estéreo.</p><div><button type="button" class="button subtle" id="fx-listen">Probar salida</button><button type="button" class="button subtle" id="fx-audition">Probar efectos 6 s</button><button type="button" class="button subtle" id="fx-mute">Silenciar GuitAIr 3 s</button></div><p role="status" id="fx-hint">Prueba de efectos · una frase limpia y la misma una octava más alta. La guitarra se silencia durante la prueba.</p><p id="fx-path"></p><button hidden type="button" class="button primary" id="fx-channel"></button>'
   dialog.querySelector('#device-start').closest('.modal-actions').before(block)
   const style=document.createElement('style')
   style.textContent='#fx-channel[hidden]{display:none}#fx-routing{padding:10px 12px;border:1px solid #325565;border-radius:8px;background:#101b24;margin:9px 0;color:#bfd3df;font-size:12px}#fx-routing p{margin:7px 0;line-height:1.4}#fx-routing div{display:flex;gap:8px;flex-wrap:wrap}#fx-routing .button{font-size:12px;padding:8px}#fx-path,#fx-hint{color:#93ebff;overflow-wrap:anywhere}#device-dialog[open]{max-height:94dvh;overflow-y:auto}'

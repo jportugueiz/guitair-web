@@ -25,7 +25,7 @@ export function createStrip(ctx, eq, comp, trim = 0, ext = false) {
   n.gr = 0; n.port.onmessage = e => { if ('gr' in e.data) n.gr = e.data.gr; };
   n.setStrip = (eq2, comp2, trim2 = 0, ext2 = false, when) => {
     const e = eqDefaults(eq2), c = compDefaults(comp2), on = e.on, k = when ?? ctx.currentTime, P = n.parameters;
-    const set = (name, v) => { const p = P.get(name); if (!p.__auto) p.setValueAtTime(v, k); };
+    const set = (name, v) => { const p = P.get(name); if (!p.__auto) { if (when != null || !k) p.setValueAtTime(v, k); else p.setTargetAtTime(v, k, .008); } };
     set('lowG', on ? e.low : 0); set('lmidG', on ? e.mid : 0); set('hmidG', on ? e.hmid : 0); set('highG', on ? e.high : 0); set('thr', c.thr); set('trim', trim2);
     n.port.postMessage({ params: stripParams(eq2, comp2, trim2, ext2) });
   };

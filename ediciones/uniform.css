@@ -1,0 +1,87 @@
+body #app#app#app#app#app #my-board{
+ --base-face:clamp(204px,calc(100dvh - 604px),310px);
+ --face:min(max(calc(var(--base-face) * 1.3), 23cqw), calc(110cqw - 30px));
+ --top:54px;
+ --min-slot:calc(var(--face) * .89 + 10px);
+ /* Reservar las columnas vacías para mantener el ancho en la última fila. */
+ display:grid!important;align-content:start;
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,max(calc((100% - 3 * var(--spacing)) / 4 - .2px),var(--min-slot))),1fr))!important;
+ --spacing:clamp(6px,1vw,16px);
+ gap:var(--spacing)!important;
+ width:100%;max-width:none!important;margin-inline:0;padding-inline:0!important;box-sizing:border-box;
+ --tile:calc(var(--face) + 154px);
+ align-items:start!important;
+ & > [data-set-id]:not([hidden]){
+  grid-area:auto!important;min-width:0!important;position:relative!important;display:block!important;align-self:start!important;box-sizing:border-box!important;
+  width:100%!important;height:var(--tile)!important;min-height:0!important;max-height:none!important;
+  background:linear-gradient(#16181a,#08090b 16%,#08090b 80%,#111315)!important;
+  border:1px solid #36383c!important;border-radius:12px!important;box-shadow:inset 0 1px #ffffff15,0 3px 8px #0009!important;
+  margin:0!important;padding:0!important;overflow:visible!important;container-type:normal!important;
+  &::before,&::after,& > :is(.effect-bottom,.bz-name,.effect-main),&.set-extra .set-switch{display:none!important}
+  & > .u-title,& > .u-power{display:flex!important;align-items:center;justify-content:center;position:absolute!important;inset:6px 10px auto!important;width:calc(100% - 20px)!important;height:31px!important;min-height:0!important;box-sizing:border-box!important;border:none!important;border-radius:6px!important;color:#edf3f6!important;background:none!important;box-shadow:none!important;letter-spacing:.07em;text-transform:uppercase;font:700 14px system-ui!important;padding:0!important;margin:0!important;cursor:pointer}
+  & > .u-power{inset:auto 10px 9px!important;height:35px!important;font:600 13px system-ui!important;letter-spacing:.03em;text-transform:none;background:linear-gradient(#24272b,#14161a)!important;box-shadow:inset 0 1px #ffffff23,0 2px 3px #000!important;gap:9px}
+  & > .u-power:before{content:'';width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#a0b2bd,#21272d 50%);box-shadow:0 0 0 2px #07080a}
+  & > .u-power[aria-pressed=true]:before{background:radial-gradient(white,#51faff,#006eff);box-shadow:0 0 11px #00eaff}
+  & > .u-power:disabled{cursor:default;opacity:.65}
+  & > :is(.bz-face,.set-art,#orb-pedal,.u-amp){position:absolute!important;top:var(--top)!important;left:50%!important;transform:translateX(-50%)!important;width:calc(var(--face)*.75)!important;height:var(--face)!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important}
+  & > :is(.bz-face,.set-art):before{content:'';position:absolute;inset:-5% 0 0;background:inherit;background-size:400% 190.476%!important;pointer-events:none}
+  & > .set-art:after{z-index:1}
+  & > .u-amp{background:linear-gradient(145deg,#31353a,#08090a);border-radius:12px!important;cursor:pointer;color:white}
+  & > .u-amp img{position:static!important;display:block;width:100%!important;height:100%!important;object-fit:contain!important;transform:none!important}
+  & > :is(.guitar-type,.pedal-option,.u-tray,#orb-panel),&.set-extra > div{position:absolute!important;inset:auto 5% 52px!important;width:90%!important;margin:0!important;padding:0!important;height:33px!important;min-height:0!important;max-width:none!important;box-sizing:border-box!important}
+  & > #orb-panel{display:flex!important;flex-flow:row nowrap!important;justify-content:center;align-items:center;background:none!important}
+  & > #orb-panel > :not(#orb-tempo,#orb-reset){display:none!important}
+  & > #orb-panel #orb-reset{margin:0!important;min-height:26px!important;font-size:10px}
+  & .u-tray summary,& .set-edit,& .set-stop{cursor:pointer;color:#c5e6ed;font:600 12px/29px system-ui;text-align:center;border:1px solid #353941;border-radius:5px;background:#14171a;padding:0 10px}
+  & .u-tray[open]{z-index:12}
+  & .u-tray>div{position:absolute;bottom:38px;width:100%;box-sizing:border-box;background:#101318;border:1px solid #404850;border-radius:8px;padding:8px;max-height:var(--face);overflow:auto}
+  & .u-tray .guitar-type{width:100%}
+ }
+}
+@media(max-width:1140px){body #app#app#app#app#app #my-board{--base-face:236px}}
+@media(max-width:760px){body #app#app#app#app#app #my-board{--base-face:min(240px,49vw)}}
+@media(max-width:530px){body #app#app#app#app#app #my-board{--base-face:242px}}
+
+body #app#app#app#app#app #my-board#my-board#my-board > [data-set-id=amp]:not([hidden]){
+ & > .u-amp{width:calc(100% - 18px)!important;max-width:none!important;padding:3px!important;background:radial-gradient(ellipse,#212326,#070809 75%)!important;box-shadow:inset 0 1px 6px black,0 1px #ffffff24;overflow:hidden!important}
+ & > .u-amp img{width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:contain!important;filter:drop-shadow(0 7px 6px #000a)}
+ & > .u-amp:hover{outline:1px solid #73dbe6}
+ & > select.guitar-type{inset:auto auto 52px 3%!important;width:62%!important;padding:0 4px!important;font:600 11px system-ui!important}
+ & > .u-tray{inset:auto 3% 52px auto!important;width:30%!important}
+ & > .u-tray summary{padding:0 2px;font-size:11px;list-style:none}
+ & > .u-tray>div{right:0;width:310%}
+}
+
+body #app#app#app#app#app #my-board#my-board#my-board > [data-set-id=amp]:not([hidden]){
+ --plate:var(--amp-accent,#86e6ff);
+ background:linear-gradient(110deg,#fff1,transparent 32%,#fff1 62%,transparent),repeating-linear-gradient(0deg,#171819 0,#202122 1px,#141516 3px)!important;
+ border-color:#656465!important;
+ box-shadow:inset 0 1px #ffffff55,inset 0 0 0 4px #111214,inset 0 0 0 5px #fff1,0 6px 10px #0008!important;
+ & > .u-title{top:11px!important;color:#e8e4dc!important;font:700 12px system-ui!important;letter-spacing:2.4px!important;gap:12px}
+ & > .u-title:before,& > .u-title:after{content:'';flex:1;height:12px;background:repeating-linear-gradient(115deg,#050607 0 4px,#555658 5px,#242425 6px 9px);max-width:54px;border-radius:2px}
+ & > .u-amp{overflow:hidden!important;display:grid;grid-template-rows:32px 1fr 28px;align-items:center;justify-items:stretch;padding:0!important;border-radius:6px!important;top:48px!important;height:calc(var(--face) + 6px)!important;background:#08090a!important;border:1px solid #020303!important;box-shadow:inset 0 1px 6px #000,0 1px #ffffff29!important}
+ & > .u-amp img{min-height:0;grid-row:2;align-self:stretch}
+ & > .u-amp:before{content:attr(data-model);color:var(--plate);font:700 15px system-ui;text-align:center;letter-spacing:.04em;grid-row:1}
+ & > .u-amp:after{content:'ABRIR AMPLI  ↗';color:#c6ced2;font:600 10px system-ui;letter-spacing:.15em;grid-row:3}
+ & > .u-power{border-top:1px solid #444!important}
+}
+
+#families{container-type:inline-size;grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+body #app#app#app#app#app #my-board > [data-set-id]:not([hidden]){max-width:none!important}
+#fx-catalog .all-pedals span{max-width:227.5px}
+
+body #app #my-board .bz-face .gr-meter svg{stroke:none!important;fill:none!important;filter:none!important}
+body #app #my-board .bz-face .gr-meter svg text{stroke:none!important;fill:#071820!important;text-shadow:none!important}
+body #app #my-board .bz-face .gr-meter svg path:not([stroke]){stroke:none!important}
+body #app .app-header .brand .model-plaque .guitair-logo{margin:0!important;object-fit:contain!important} body #app .app-header .brand .model-plaque{display:flex!important;align-items:center!important}
+
+/* Cabecera 155 · mantener las acciones dentro del ancho táctil */
+@media(max-width:760px){
+ #app .app-header{flex-wrap:wrap!important;height:auto!important;gap:6px!important;padding:7px 0 10px}
+ #app .app-header .brand{min-width:0;max-width:100%;flex-wrap:wrap;justify-content:center;margin-inline:auto}
+ #app .app-header .header-actions{flex:1 0 100%;min-width:0;gap:6px!important;flex-wrap:wrap;justify-content:center}
+ #app .app-header .header-actions :is(#touch-tester,#prepare-show){flex:1 1 116px;min-width:0!important;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;line-height:1.2;height:auto!important;min-height:44px;padding:7px!important}
+ #app .app-header #help-button{min-width:44px!important;min-height:44px}
+}
+/* layout-release */
+:root{--bz-uniform-release:156}

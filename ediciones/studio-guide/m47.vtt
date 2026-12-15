@@ -1,0 +1,7 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:11.330
+Selecciona un clip y busca VST3 en su inspector. Elige un plugin instalado y pulsa Abrir interfaz del plugin.
+
+00:00:11.330 --> 00:00:23.920
+Ajusta sus parámetros y pulsa Aplicar al clip. Espera a que termine el procesamiento y escucha el clip. Ctrl+Z revierte la aplicación.

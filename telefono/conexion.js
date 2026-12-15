@@ -37,7 +37,10 @@ function channel(conn,onData,onEnd){
 }
 export function receivePhone({type,status,handle}){
   const room=address(),key=hex(16);
-  const url=new URL('./',import.meta.url);
+  // Loopback resolves to the handset itself. Keep audio on this PC and
+  // fetch only the touch controller from our HTTPS deployment.
+  const local=/^(?:localhost|127(?:\.\d+){3}|\[::1\]|0\.0\.0\.0)$/i.test(location.hostname)
+  const url=local?new URL('https://jportugueiz.github.io/guitair-web/telefono/'):new URL('./',import.meta.url);
   url.searchParams.set('tipo',type);
   url.hash=room+'.'+key;
   let host,active,stopped=false;

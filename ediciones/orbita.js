@@ -36,14 +36,15 @@ export function mountOrbit(){
  const tab=document.createElement('button')
  tab.id='orbit-open';tab.type='button';tab.className='button subtle'
  document.querySelector('.guitar-bank-controls').prepend(tab)
- const d=document.createElement('dialog')
+ const d=document.createElement('article')
+ d.tabIndex=-1;d.className='orbit-inline'
  d.id='orbit';d.setAttribute('aria-label','Benzai Órbita')
  d.innerHTML=`<div id="orb-pedal">
   <div id="orb-params"></div>
   <button id="orb-active" type="button"></button><button id="orb-hold" type="button"></button>
  </div>
  <div id="orb-panel">
-  <header><small>BENZAI　/　FX 01</small><button class="button subtle" id="orb-close">Listo ×</button></header>
+
   <h2>ÓRBITA</h2><output id="orb-tempo"></output>
   <div id="orb-values"></div>
   <div id="orb-indicators"><span>ON</span><span>HOLD</span></div>
@@ -51,9 +52,17 @@ export function mountOrbit(){
   <p id="orb-tips">Arrastra en vertical · Mayús para afinar · Doble clic para restablecer</p>
   <button id="orb-reset">Restablecer controles</button>
  </div>`
- document.body.append(d)
+ function attach(){
+  if(d.closest('#families'))return
+  const chain=document.getElementById(document.body.dataset.guitarBank==='guitar'?'guitar-effect-chain':'effect-chain')
+  if(chain&&d.parentElement!==chain)chain.append(d)
+ }
+ attach()
+ document.addEventListener('guitair-bank-rendered',attach)
+ document.querySelector('.guitar-bank-controls').addEventListener('click',attach)
  const $=id=>d.querySelector('#orb-'+id)
  // Coordenadas de los centros del metal, relativas a la hoja de 1536 × 1024.
+ const refresh=[]
  const controls=[
    ['mix','Mezcla',1238,628],['drive','Drive',1337,628],['pitch','Armonía',1439,628],
    ['space','Espacio',1261,728],['feedback','Ecos',1418,728]
@@ -80,6 +89,7 @@ export function mountOrbit(){
    input.setAttribute('aria-valuetext',text)
    input.title=name+' · '+text
   }
+  refresh.push(update)
   input.onfocus=()=>row.classList.add('selected')
   input.onblur=()=>row.classList.remove('selected')
   input.oninput=()=>{state[key]=+input.value/100;state.enabled=true;update();sync()}
@@ -117,8 +127,25 @@ export function mountOrbit(){
  }
  $('active').onclick=()=>{state.enabled=!state.enabled;state.hold=false;sync()}
  $('hold').onclick=()=>{state.hold=!state.hold;sync()}
- $('close').onclick=()=>d.close()
+
  d.onkeydown=e=>e.stopPropagation()
- tab.onclick=()=>d.showModal()
+ tab.onclick=()=>{
+  window.guitairLiveWorkspace?.setView(true)
+  attach()
+  d.closest('details')?.setAttribute('open','');d.scrollIntoView({block:'center',inline:'center'})
+  d.focus({preventScroll:true})
+ }
  draw()
+ return {
+  read:()=>Object.fromEntries([...Object.keys(initial),'enabled'].map(k=>[k,state[k]])),
+  write(v){
+   for(const key of Object.keys(initial)){
+    const value=v?.[key]
+    state[key]=Number.isFinite(value)?Math.max(0,Math.min(1,value)):initial[key]
+   }
+   state.enabled=v?.enabled===true
+   state.hold=false
+   refresh.forEach(fn=>fn());sync()
+  }
+ }
 }

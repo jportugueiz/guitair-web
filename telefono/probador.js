@@ -1,5 +1,5 @@
-import {receivePhone} from './conexion.js';
-import {createInstrument} from './instrumento.js';
+import {receivePhone} from './conexion.js?v=108';
+import {createInstrument} from './instrumento.js?v=151';
 import qrcode from './vendor/qrcode-2.0.4.mjs';
 
 // Los mismos ocho centros y ganancias de las fichas de fábrica de cada edición.
@@ -31,38 +31,58 @@ function drawCode(canvas,url){
 
 export function mountTester({audio,store,updateLatency,notify}){
   const css=document.createElement('link');
-  css.rel='stylesheet';css.href=new URL('./probador.css',import.meta.url);document.head.append(css);
-  const button=document.createElement('button');
+  css.rel='stylesheet';css.href=new URL('./probador.css?v=226',import.meta.url);document.head.append(css);
+  const button=document.getElementById('touch-tester')||document.createElement('button');button.disabled=false;
   button.id='touch-tester';button.type='button';button.className='button subtle';
   button.setAttribute('aria-haspopup','dialog');
-  button.title='Probador de guitarras y bajo · Tocar con el móvil o en este PC';
-  button.innerHTML='<svg viewBox="0 0 18 24" width="15" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/><path d="M7 19h4M6 5h6"/></svg><span>Tocar con móvil</span>';
+  button.title='Probar con el móvil o en este PC';
+  button.innerHTML='<svg viewBox="0 0 18 24" width="15" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="1" width="14" height="22" rx="3"/><path d="M7 19h4M6 5h6"/></svg><span>Probar con el móvil</span>';
   const label=button.querySelector('span');
   const header=document.querySelector('.header-actions');
   header.querySelector('.web-tag')?.remove();
   header.prepend(button);
   const dialog=document.createElement('dialog');
+  dialog.dataset.edition=location.pathname.split('/').filter(Boolean).find(x=>['electric','bass','acoustic'].includes(x))||'electric';
   dialog.id='phone-panel';dialog.setAttribute('aria-labelledby','phone-title');
-  dialog.innerHTML='<header><div><small>BENZAI · GUITAIR</small><h2 id="phone-title">Probador de instrumentos</h2></div><button type="button" aria-label="Cerrar" id="phone-hide">×</button></header>'+
+  dialog.innerHTML='<header><div><small>GuitAIr  /  BLACK EDITION</small><h2 id="phone-title">Probador de instrumentos</h2></div><button type="button" aria-label="Cerrar" id="phone-hide">×</button></header>'+
     '<p id="phone-state" role="status"></p>'+
     '<div class="phone-connect"><canvas id="phone-qr" role="img" aria-label="Código QR privado para enlazar el móvil" hidden></canvas>'+
     '<div><p>Conecta el móvil y el PC a la misma Wi-Fi. Escanea el QR y espera la luz verde <b>En PC</b>.</p>'+
     '<p>Elige Lumbre (nylon), Ámbar (acero), Fulgor 6 (eléctrica) o Fulgor IV (bajo). Pisa los trastes a la izquierda y rasguea a la derecha. Prueba los amplis y efectos en el PC.</p>'+
     '<p class="phone-fine">Usa Internet para enlazar mediante PeerJS. Solo viajan gestos. El audio se procesa aquí, sin micrófono. No compartas el QR.</p></div></div>'+
-    '<div id="phone-local"></div><footer><button type="button" class="button primary" id="phone-start">Generar QR</button>'+
+    '<label class="phone-volume" for="phone-level">Volumen de escucha <input type="range" id="phone-level" min="-12" max="12" step="1" value="6"><output id="phone-db">+6 dB</output></label><div id="phone-local"></div><footer><button type="button" class="button primary" id="phone-start">Generar QR</button>'+
     '<button type="button" class="button subtle" id="phone-keys">Tocar en este PC</button>'+
     '<button type="button" class="button subtle" id="phone-stop" hidden>Desconectar</button></footer>';
   document.body.append(dialog);
   const find=id=>dialog.querySelector('#phone-'+id);
+  find('level').oninput=e=>{
+    const db=audio.testerDb=Number(e.target.value)
+    e.target.style.setProperty('--fill',((db+12)/24*100)+'%');
+    find('db').textContent=(db>0?'+':'')+db+' dB'
+    if(audio.testerLevel&&audio.context)audio.testerLevel.gain.setTargetAtTime(10**(db/20),audio.context.currentTime,.02)
+  }
   const start=find('start'),stop=find('stop'),local=find('keys'),canvas=find('qr'),info=find('state');
   const initial=document.documentElement.dataset.edition||'electric';
+  // Monitor the electric tester at unity before the final peak guard.
+  if(initial==='electric'){
+    find('level').value=String(audio.testerDb??0)
+    find('level').dispatchEvent(new Event('input'))
+  }
   let synth,session,source,frame,launching=false,mode='idle',type=initial,closeTimer;
   const isActive=()=>source&&source===audio.source&&audio.running;
+  let appliedType=null;
+  function syncProfile(){
+    if(!isActive())return;
+    const model=audio.touchProfile?.model;
+    if(mode==='connected')label.textContent=model?'Móvil · '+model:'Móvil conectado';
+    document.getElementById('engine-detail').textContent='Probador · '+(model||'Selección del PC')+' → DSP GuitAIr';
+  }
+  window.addEventListener('guitair-touch-profile',syncProfile);
   function state(next,text,url){
     mode=next;
     dialog.dataset.mode=button.dataset.mode=next;
     info.textContent=text;
-    label.textContent=next==='connected'?'Móvil · '+models[type].model:next==='local'?'Tocar en PC':next==='waiting'?'Ver QR':'Tocar con móvil';
+    label.textContent=next==='connected'?'Móvil · '+models[type].model:next==='local'?'Tocar en PC':next==='waiting'?'Ver QR':'Probar con el móvil';
     if(url)drawCode(canvas,url);
     canvas.hidden=!url;
     start.hidden=['waiting','connected','starting'].includes(next);
@@ -71,6 +91,7 @@ export function mountTester({audio,store,updateLatency,notify}){
     stop.hidden=!source;
     find('local').hidden=next!=='local';
     if(next==='connected'){
+      syncProfile();
       notify('Móvil conectado. Toca una cuerda para probar los efectos.','success');
       clearTimeout(closeTimer);
       closeTimer=setTimeout(()=>{if(mode==='connected')dialog.close();},900);
@@ -78,6 +99,7 @@ export function mountTester({audio,store,updateLatency,notify}){
     if(next==='waiting'&&url&&!dialog.open)notify('Pulsa Ver QR para enlazar el móvil.','warning');
   }
   function reset(){
+    appliedType=null;
     clearTimeout(closeTimer);
     session?.close();session=null;
     frame?.remove();frame=null;
@@ -89,11 +111,14 @@ export function mountTester({audio,store,updateLatency,notify}){
   function handle(event){
     if(!isActive()||!event||typeof event!=='object')return;
     if(event.kind==='type'&&typeof event.type==='string'&&Object.hasOwn(models,event.type)){
-      type=event.type;
+      // A reconnect announces the string layout again. Keep the PC's selected voice.
+      if(appliedType===event.type){syncProfile();return;}
+      const keepPC=appliedType===null&&event.type===initial&&Number(store.params.instrument_voice)>0;
+      appliedType=type=event.type;
       synth.setType(type);
-      if(audio.touchProfile!==models[type])audio.setTouchProfile(models[type],store.params);
-      if(mode==='connected')label.textContent='Móvil · '+models[type].model;
-      document.getElementById('engine-detail').textContent='Probador · '+models[type].model+' → DSP GuitAIr';
+      const profile=keepPC?null:models[type];
+      if(audio.touchProfile!==profile)audio.setTouchProfile(profile,store.params);
+      syncProfile();
     }
     if(event.kind==='play')synth.play(event.string,event.fret,event.velocity);
     if(event.kind==='mute'&&Number.isInteger(event.string))synth.mute(event.string);
@@ -103,13 +128,14 @@ export function mountTester({audio,store,updateLatency,notify}){
     if(launching||audio.starting||audio.stopping)return;
     launching=true;
     try{
-      const reuse=isActive();
+      const latencyHint=document.getElementById('audio-latency')?.value||'interactive';
+      const reuse=isActive()&&audio.latency?.hint===latencyHint;
       reset();
       state('starting','Preparando el motor de audio…');
       if(!reuse){
         if(audio.context)await audio.stop();
         audio.set(store.params);
-        await audio.start({touchInstrument:true,channel:0,latencyHint:'interactive'});
+        await audio.start({touchInstrument:true,channel:0,latencyHint});
         updateLatency();
       }
       if(!audio.running)throw Error('No se pudo iniciar el audio del PC.');

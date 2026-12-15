@@ -5,7 +5,7 @@ import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTarg
 import { buildReference } from './vivo-follower.js?v=vivo-4';
 import { ensayoValido } from './vivo-ensayo.js?v=vivo-4';
 import { createReader } from './vivo-reader.js?v=vivo-4';
-import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=voices82';
+import { WebAdapter, NativeAdapter } from './vivo-audio.js?v=234';
 
 const $ = id => document.getElementById(id);
 const html = document.documentElement, desktop = html.dataset.host === 'desktop';
@@ -180,11 +180,14 @@ let flashTimer; function flash(text) { showMsg('locate', text, '', null, null); 
 // ----------------------------------------------------------------------------- audio
 function onMetrics(m) {
   const hz = m.tuner_hz, conf = m.tuner_confidence, el = $('tu-note');
+  const reference = Number(applied.params?.tuner_reference_hz ?? base?.tuner_reference_hz) || 440;
+  const label = reference + ' Hz';
+  if ($('tu-ref').textContent !== label) $('tu-ref').textContent = label;
   if (hz > 20 && conf > 0.5) {
-    const midi = 69 + 12 * Math.log2(hz / 440), n = Math.round(midi), c = Math.round((midi - n) * 100);
+    const midi = 69 + 12 * Math.log2(hz / reference), n = Math.round(midi), c = Math.round((midi - n) * 100);
     el.classList.remove('off'); el.firstChild.textContent = noteName(n).replace(/-?\d+$/, ''); $('tu-cents').textContent = `${c > 0 ? '+' : ''}${c} ¢`;
     [...$('tu-ticks').children].forEach((t, i) => t.classList.toggle('on', i === Math.max(0, Math.min(20, 10 + Math.round(c / 5)))));
-  } else { el.classList.add('off'); el.firstChild.textContent = '—'; $('tu-cents').textContent = ''; }
+  } else { $('tu-ticks').querySelector('.on')?.classList.remove('on'); el.classList.add('off'); el.firstChild.textContent = '—'; $('tu-cents').textContent = ''; }
   const db = 20 * Math.log10(Math.max(1e-6, m.output_peak || 0));
   $('out-db').textContent = `SALIDA ${db > -90 ? db.toFixed(1).replace('.', ',') : '—'} dB`;
   const w = Math.max(0, Math.min(100, (db + 60) / 60 * 100)); $('out-l').style.width = w + '%'; $('out-r').style.width = w + '%';

@@ -4,9 +4,6 @@
 export const AMP_SWITCHES={
  6:{title:'Twin Reverb · AB763',controls:[
   {kind:'choice',key:'twin_channel',label:'Canal',options:[[0,'Normal'],[1,'Vibrato']],help:'Vibrato activa la reverb y el vibrato.'},
-  {kind:'switch',key:'twin_bright_normal',label:'Bright · Normal',help:'Realza los agudos a bajo volumen.'},
-  {kind:'switch',key:'twin_bright_vibrato',label:'Bright · Vibrato',help:'Realza los agudos a bajo volumen.'},
-  {kind:'knob',key:'twin_reverb',label:'Reverb',channel:['twin_channel',1],help:'Muelle Accutronics del propio Twin (canal Vibrato).'},
   {kind:'knob',key:'twin_speed',label:'Speed',channel:['twin_channel',1],help:'Velocidad del vibrato, de 3 a 11 Hz.'},
   {kind:'knob',key:'twin_intensity',label:'Intensity',channel:['twin_channel',1],help:'Profundidad del vibrato óptico; en 0 está apagado.'}
  ]},
@@ -30,9 +27,12 @@ export function mountAmpSwitches(host,{store,catalog,apply,status,onRelayout}){
   if(!def.channel)return;
   const [key,value]=def.channel,current=store.params[key];
   // Reverb, Speed e Intensity solo existen en el canal Vibrato; los volúmenes eligen su canal
-  // si el Bassman está en el ajuste anterior (en puenteados se mantiene).
+  // al mover el mando, excepto si los dos están puenteados.
   if(key==='twin_channel'&&current!==value){changes[key]=value;status('Reverb y vibrato están en el canal Vibrato: se ha elegido ese canal.');}
-  if(key==='bassman_channel'&&current===0){changes[key]=value;}
+  if(key==='bassman_channel'&&current!==3&&current!==value){
+   changes[key]=value;
+   status(value===1?'Canal Normal activo':'Canal Bright activo');
+  }
  }
  function set(def,value){
   const spec=catalog.specs[def.key];if(!spec)return;

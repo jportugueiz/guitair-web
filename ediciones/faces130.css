@@ -1,0 +1,47 @@
+body #app#app#app #my-board .effect-card.bz-unit{
+ background:#090a0c!important;border:1px solid #34363a!important;box-shadow:inset 0 1px #ffffff22,0 4px 10px #0009!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important;padding:6px!important;justify-content:center!important;height:auto!important;min-height:0!important;
+ & .effect-main{display:none!important}
+ & .effect-bottom{margin:0!important;position:static!important;width:100%!important;height:auto!important;min-height:0!important}
+ & .effect-toggle{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:30px!important;height:30px!important;padding:0!important;font:600 12px system-ui!important;color:#dae7ed!important;background:#13161b!important;border-radius:6px!important}
+ & .effect-toggle:after{display:none!important}
+ & .effect-toggle:before{width:10px!important;height:10px!important}
+ & .bz-name{background:none;border:0;color:white;font:bold 15px system-ui;cursor:pointer;padding:4px;letter-spacing:.05em}
+ & .bz-face{width:min(100%,max(158px,calc((100dvh - 606px)*.75)));aspect-ratio:3/4;position:relative;background-size:400% 200%;background-repeat:no-repeat;container-type:inline-size;flex:none}
+ & .bz-face :is(.bz-hit,.bz-lamp,.bz-knob,.bz-display){position:absolute!important;left:var(--x)!important;top:var(--y)!important;transform:translate(-50%,-50%)!important;width:var(--size)!important;height:auto!important;min-width:0!important;min-height:0!important;aspect-ratio:1;border-radius:50%;padding:0!important;margin:0!important}
+ & .bz-hit{border:0;background:none;cursor:pointer}
+ & .bz-hit:hover{box-shadow:0 0 12px #94eaff99}
+ & .bz-hit:active{background:#0006}
+ & .bz-lamp{background:radial-gradient(circle at 40% 30%,#59636b,#101114 60%);box-shadow:0 0 4px 2px #030406;pointer-events:none}
+ &:has(.effect-toggle[aria-pressed=true]) .bz-lamp{background:radial-gradient(white,#22fdff,#008ea9);box-shadow:0 0 10px cyan}
+ & .bz-knob .point-fader,& .bz-knob .hw-rot{width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;position:absolute!important}
+ & .bz-knob .point-fader{inset:0!important;margin:0!important;padding:0!important}
+ & .bz-knob label,& .bz-knob output{display:none!important}
+ & .bz-knob:hover output,& .bz-knob:focus-within output{display:block!important;position:absolute;top:-25px;left:50%;transform:translateX(-50%);background:black;color:#7affff;white-space:nowrap;padding:3px 6px;z-index:10;pointer-events:none}
+ & .bz-display{aspect-ratio:auto!important;background:#040910;font:bold 7cqw monospace;color:#68faff;text-align:center;border-radius:4px;padding:1% 0!important;pointer-events:none}
+ & .bz-legend{position:absolute;top:35%;left:13%;width:80%;background:#141417;font:bold 4cqw monospace;text-align:center;white-space:pre;color:#ede4d4}
+ & select.guitar-type{width:94%!important;position:static!important;max-width:100%!important}
+}
+body #app#app#app #my-board .bz-unit[hidden]{display:none!important}
+body #app#app#app #my-board .bz-unit .effect-knobs{order:0!important;flex:0 0 auto!important}
+body #app#app#app #my-board .bz-unit[data-pedal=comp] .effect-knobs{grid-template-columns:1fr!important}
+body #app#app#app #my-board .bz-unit[data-pedal=wah] .bz-hit{height:75%!important;width:52%!important;top:49%!important;left:43%!important}
+
+
+body #app#app#app #my-board .bz-unit .effect-toggle{flex-direction:row!important}
+body #app#app#app #my-board .bz-unit .effect-bottom{flex:none!important}
+body.guitair-live #app .bank-section:has(#black-extras-open){display:none!important}
+body #app#app#app #my-board{gap:clamp(6px,1vw,16px);justify-content:center;grid-template-columns:repeat(4,minmax(0,310px))}
+@media(max-width:990px){body #app#app#app #my-board{grid-template-columns:repeat(2,minmax(0,310px))}}
+@media(max-width:530px){body #app#app#app #my-board{grid-template-columns:1fr}}
+body #app#app#app#app #my-board .bz-unit[data-pedal]::before{display:none!important;content:none!important}
+body #app#app#app #my-board .bz-unit{justify-content:flex-start!important}
+body #app#app#app #my-board .bz-unit .effect-bottom{margin-top:auto!important}
+#my-board .set-art{position:relative}
+#my-board .set-art::after{content:'';position:absolute;left:var(--led-x,50%);top:var(--led-y,63%);width:9%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(#344653,#060b0f);box-shadow:0 0 6px 3px #050609}
+#my-board [data-set-id=gate]{--led-x:58%}
+#my-board [data-set-id=boost]{--led-x:55%}
+#my-board [data-set-id=loop]{--led-x:51%;--led-y:65%}
+#my-board [data-set-id=tuner]{--led-x:46%}
+#my-board .set-extra:has(.set-switch[aria-pressed=true]) .set-art::after{background:radial-gradient(white,cyan,#087e9e);box-shadow:0 0 12px cyan}
+/* layout-release */
+:root{--bz-faces130-release:156}

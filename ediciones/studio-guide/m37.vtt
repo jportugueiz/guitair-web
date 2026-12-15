@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:09.280
+Activa DYN si está apagado. Reproduce el fragmento más fuerte y baja Umbral hasta ver reducción de ganancia.
+
+00:00:09.280 --> 00:00:20.460
+Relación controla cuánto se comprime. Ataque cambia el paso del inicio de las notas y Liberación determina cuánto tarda en recuperarse.
+
+00:00:20.460 --> 00:00:29.320
+Ajusta Rodilla para suavizar la transición y Ganancia para comparar a un volumen parecido con el compresor apagado.

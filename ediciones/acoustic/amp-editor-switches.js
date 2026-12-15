@@ -4,9 +4,6 @@
 export const AMP_SWITCHES={
  6:{title:'Twin Reverb AB763 · controles del ampli',controls:[
   {kind:'choice',key:'twin_channel',label:'Canal',options:[[0,'Normal'],[1,'Vibrato']],help:'Vibrato: el canal con reverb y vibrato; un poco más fuerte y brillante.'},
-  {kind:'switch',key:'twin_bright_normal',label:'Bright · Normal',help:'Bright: más brillo, sobre todo con el volumen bajo.'},
-  {kind:'switch',key:'twin_bright_vibrato',label:'Bright · Vibrato',help:'Bright: más brillo, sobre todo con el volumen bajo.'},
-  {kind:'knob',key:'twin_reverb',label:'Reverb',channel:['twin_channel',1],help:'Muelle Accutronics del propio Twin (canal Vibrato).'},
   {kind:'knob',key:'twin_speed',label:'Speed',channel:['twin_channel',1],help:'Velocidad del vibrato, de 3 a 11 Hz.'},
   {kind:'knob',key:'twin_intensity',label:'Intensity',channel:['twin_channel',1],help:'Profundidad del vibrato óptico; en 0 está apagado.'}
  ]},

@@ -18,10 +18,12 @@ function junction(g,vt){
     }
     tab[j]=(a+b)*.5
   }
-  return v=>{
+  const solve=v=>{
     const f=Math.min(N-1e-6,N*Math.sqrt(Math.abs(v)/span)),i=f|0
     return Math.sign(v)*(tab[i]+(tab[i+1]-tab[i])*(f-i))
   }
+  solve.table=tab
+  return solve
 }
 // FIR simétrico a 8x, subida polifásica y bajada con pares de muestras.
 // 24 muestras de retardo de ida y vuelta. La rama directa se alinea en el banco.
@@ -38,9 +40,9 @@ function lowpass(){
 }
 const taps=lowpass()
 class Pedal {
-  constructor(rate,id){
-    this.id=id; this.rate=rate; this.fs=OS*rate
-    this.s=new Float64Array(12);this.up=new Float64Array(32);this.down=new Float64Array(256); this.j=0
+  constructor(rate,id,os=OS){
+    this.id=id; this.rate=rate; this.fs=os*rate
+    this.s=new Float64Array(12);this.phase=new Float64Array(8);this.up=new Float64Array(32);this.down=new Float64Array(256); this.j=0
     this.slew=rc(24,rate);this.a=rc(7.2,this.fs);this.b=rc(720,this.fs)
     // Pi V3 · red pasiva ajustada a la respuesta de ElectroSmash §4.1.
     // Polos efectivos de la mezcla: valle de 6,5 dB a 1 kHz con Tone al centro.
@@ -81,13 +83,13 @@ class Pedal {
       this.cut=rc(1/(2*Math.PI*(1500+100000*curve(t,4))*3.3e-9),fs)
       this.output=curve(v,3)
     }else{
-      this.gain=curve(d,2);this.output=4.5*curve(v,3)
+      // ElectroSmash Big Muff Pi §3.1 y §5. Controles lineales de 100 kΩ.
+      // Divisor de Sustain con R23 en serie. A cero queda 1/101.
+      this.gain=(1+100*d)/101;this.output=4.5*v
     }
   }
   lp(i,x,a){return this.s[i]+=a*(x-this.s[i])}
-  process(x){
-    const j=this.j=(this.j+1)&31
-    this.up[j]=x
+  follow(){
     if(this.D!==this.drive||this.T!==this.tone||this.V!==this.level){
       this.D+=this.slew*(this.drive-this.D);this.T+=this.slew*(this.tone-this.T);this.V+=this.slew*(this.level-this.V)
       if(Math.abs(this.D-this.drive)+Math.abs(this.T-this.tone)+Math.abs(this.V-this.level)<1e-7){
@@ -95,9 +97,40 @@ class Pedal {
       }
       this.update()
     }
-    for(let p=0;p<OS;p++){
-      let u=0
-      for(let i=p,q=j;i<=L;i+=OS,q--)u+=OS*taps[i]*this.up[q&31]
+  }
+  interpolate(x){
+    const j=this.j=(this.j+1)&31
+    this.up[j]=x
+    // Calcula todas las fases en paralelo con una lectura por muestra.
+    // Se conserva el FIR, el orden de acumulación y la última fase parcial.
+    const up=this.up,phase=this.phase
+    let a=0,b=0,c=0,d=0,e=0,f=0,g=0,h=0
+    for(let i=0,q=j;i<192;i+=8,q--){
+      const v=up[q&31]*8
+      a+=v*taps[i+0]
+      b+=v*taps[i+1]
+      c+=v*taps[i+2]
+      d+=v*taps[i+3]
+      e+=v*taps[i+4]
+      f+=v*taps[i+5]
+      g+=v*taps[i+6]
+      h+=v*taps[i+7]
+    }
+    a+=up[(j-24)&31]*8*taps[192]
+    phase[0]=a
+    phase[1]=b
+    phase[2]=c
+    phase[3]=d
+    phase[4]=e
+    phase[5]=f
+    phase[6]=g
+    phase[7]=h
+    return phase
+  }
+  shape(phase,weight,trim){
+    this.follow()
+    for(let p=0;p<phase.length;p++){
+      let u=phase[p]
       u-=this.lp(0,u,this.a)
       let y
       if(this.id===0){
@@ -129,13 +162,30 @@ class Pedal {
         const lo=this.lp(7,z,this.c),hi=z-this.lp(8,z,this.m)
         y=.8934*((1-this.T)*lo+this.T*hi)
       }
-      this.down[j*OS+p]=(y-this.lp(9,y,this.g))*this.output
+      const wet=(y-this.lp(9,y,this.g))*this.output*trim
+      phase[p]=weight===1?wet:phase[p]+weight*(wet-phase[p])
     }
+  }
+  decimate(){
+    const j=this.j,phase=this.phase
+    for(let p=0;p<8;p++)this.down[j*OS+p]=phase[p]
     const end=OS*j
     let sum=taps[L/2]*this.down[(end-L/2)&255]
-    for(let i=0;i<L/2;i++)sum+=taps[i]*(this.down[(end-i)&255]+this.down[(end-L+i)&255])
+    const down=this.down
+    for(let i=0;i<96;i+=4){
+      const a=end-i,b=end-192+i
+      sum+=taps[i+0]*(down[(a-0)&255]+down[(b+0)&255])
+      sum+=taps[i+1]*(down[(a-1)&255]+down[(b+1)&255])
+      sum+=taps[i+2]*(down[(a-2)&255]+down[(b+2)&255])
+      sum+=taps[i+3]*(down[(a-3)&255]+down[(b+3)&255])
+    }
     return sum
   }
+  process(x){
+    this.shape(this.interpolate(x),1,1)
+    return this.decimate()
+  }
+
 }
 
 // Techo de monitorización. El medidor y el control trabajan después del pedal.

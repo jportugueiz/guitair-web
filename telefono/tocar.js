@@ -1,5 +1,5 @@
 import {connectPhone} from './conexion.js';
-import {createInstrument} from './instrumento.js';
+import {createInstrument} from './instrumento.js?v=151';
 
 const get = id => document.getElementById(id);
 const guitar = get('guitar'), select = get('instrument'), neck = get('neck'), pick = get('pick');

@@ -169,6 +169,36 @@ function validateHierarchy(value) {
   exactKeys(value, HIERARCHY_KEYS, 'jerarquía');
   return Object.fromEntries(HIERARCHY_KEYS.map(k => [k, text(value[k], k)]));
 }
+
+function validateBoard(board) {
+  const hasMic=isObject(board)&&Object.hasOwn(board,'mic');
+  exactKeys(board,hasMic?['layout','orbit','rack','mic']:['layout','orbit','rack'],'pedalera');
+  if(hasMic){
+    const m=board.mic;
+    exactKeys(m,['model','position','distance','angle'],'micrófono');
+    if(!['direct', 'dynamic', 'ribbon', 'condenser', 'shure-sm57', 'sennheiser-md-421-ii', 'royer-r-121', 'sennheiser-e609', 'sennheiser-e906', 'beyerdynamic-m-160', 'akg-c414-xlii', 'neumann-u-87-ai', 'electro-voice-re20', 'akg-d112'].includes(m.model))throw new ValidationError('Micrófono desconocido.');
+    integer(m.position,-100,100,'Posición');
+    integer(m.distance,2,100,'Distancia');
+    integer(m.angle,0,75,'Ángulo');
+  }
+  const {layout,orbit,rack}=board;
+  if(!Array.isArray(layout)||layout.length>64||layout.some(id=>typeof id!=='string'||!/^[a-z0-9_-]{1,40}$/i.test(id))||new Set(layout).size!==layout.length)
+    throw new ValidationError('Orden de pedalera inválido.');
+  const unit=v=>Number.isFinite(v)&&v>=0&&v<=1;
+  const keys=['mix','drive','pitch','space','feedback'];
+  exactKeys(orbit,[...keys,'enabled'],'Órbita');
+  if(!keys.every(k=>unit(orbit[k]))||typeof orbit.enabled!=='boolean')throw new ValidationError('Ajustes de Órbita inválidos.');
+  if(rack!==null){
+    const fields=['mask','controls']
+    if(rack.expressionSteps===10)fields.push('expressionSteps')
+    if(typeof rack.dropMomentary==='boolean')fields.push('dropMomentary')
+    exactKeys(rack,fields,'banco de efectos');
+    integer(rack.mask,0,127,'Pedales');
+    if(!Array.isArray(rack.controls)||rack.controls.length!==7||!rack.controls.every((row,i)=>Array.isArray(row)&&row.length===(i===3?7:3)&&row.every(unit)))
+      throw new ValidationError('Ajustes de pedales inválidos.');
+  }
+  return clone(board);
+}
 function validatePresets(value, specs) {
   if (!Array.isArray(value) || value.length > MAX_PRESETS)
     throw new ValidationError(`Máximo ${MAX_PRESETS} presets por biblioteca.`);
@@ -183,11 +213,12 @@ function validatePresets(value, specs) {
       throw new ValidationError(`Cada preset requiere 1..${MAX_VERSIONS} versiones.`);
     let previous = 0;
     const versions = preset.versions.map(version => {
-      exactKeys(version, ['version', 'params', 'verified', 'created_at'], 'versión');
+      const extra=Object.hasOwn(version,'board');
+      exactKeys(version, ['version', 'params', 'verified', 'created_at',...(extra?['board']:[])], 'versión');
       integer(version.version, 1, 2 ** 31 - 1, 'Versión');
       if (version.version <= previous) throw new ValidationError('Las versiones deben ser crecientes.');
       previous = version.version;
-      return {version: version.version, params: validateParams(version.params, specs),
+      return {...(extra?{board:validateBoard(version.board)}:{}),version: version.version, params: validateParams(version.params, specs),
         verified: boolean(version.verified, 'verified'), created_at: text(version.created_at, 'Fecha', 50)};
     });
     return {id, name: text(preset.name, 'Nombre'), hierarchy: validateHierarchy(preset.hierarchy), origin: preset.origin, versions};
@@ -461,7 +492,21 @@ export class StateStore {
     if (expected !== null && (!Number.isSafeInteger(expected) || expected !== this.revision))
       throw new StaleState('El estado cambió desde la propuesta; vuelve a prepararla.');
   }
-  _commit(operation, kind, reason, observe = false) {
+
+  _snapshotBoard(){
+    const current=clone(this._document.current);
+    if(this.board)current.board=validateBoard(this.board.read());
+    return current;
+  }
+  _boardChange(board,verified=false){
+    if(!board||!this.board)return null;
+    const old=validateBoard(this.board.read());
+    if(equal(old,board))return null;
+    if(Boolean(old.rack)!==Boolean(board.rack))throw new ValidationError('La pedalera corresponde a otra edición.');
+    if(this.concert&&!verified)throw new ConcertLocked('Modo concierto: verifica la pedalera antes de cargarla.');
+    return clone(board);
+  }
+  _commit(operation, kind, reason, observe = false, board = null) {
     if (this._committing) throw new ValidationError('Transacción de estado en curso.');
     text(reason, 'Motivo', 240);
     const before = clone(this._document), previous = clone(this._previous), undo = clone(this._undo), redo = clone(this._redo);
@@ -482,6 +527,7 @@ export class StateStore {
         if (accepted && typeof accepted.then === 'function') throw new ValidationError('beforeCommit debe ser síncrono.');
         if (accepted === false) throw new ValidationError('El motor rechazó el cambio de audio.');
       }
+      if(board)this.board.write(board);
       // localStorage failure retains the real accepted audio state and visibly falls back to memory.
       this._persist();
     } catch (error) {
@@ -521,11 +567,12 @@ export class StateStore {
     const source = this[sourceName];
     if (!source.length) return false;
     const restored = this._restoredCurrent(source.at(-1)); this._concertCheck(restored.params);
-    const current = clone(this._document.current); restored.concert = this.concert;
+    const current = source.at(-1).board?this._snapshotBoard():clone(this._document.current);
+    const board=this._boardChange(restored.board);delete restored.board;restored.concert = this.concert;
     return this._commit(() => {
       this._document.current = restored; this[sourceName].pop(); this[targetName].push(current);
       this[targetName] = this[targetName].slice(-64); return true;
-    }, kind, kind);
+    }, kind, kind,false,board);
   }
   undo() { return this._navigate('_undo', '_redo', 'Deshacer'); }
   redo() { return this._navigate('_redo', '_undo', 'Rehacer'); }
@@ -554,6 +601,7 @@ export class StateStore {
       const version = preset.versions.length ? preset.versions.at(-1).version + 1 : 1;
       integer(version, 1, 2 ** 31 - 1, 'Versión');
       const entry = {version, params: this.params, verified, created_at: now()};
+      if(this.board)entry.board=validateBoard(this.board.read());
       preset.name = name; preset.hierarchy = hierarchy; preset.versions.push(entry); preset.versions = preset.versions.slice(-MAX_VERSIONS);
       this._document.current.preset_id = preset.id; this._document.current.preset_version = version;
       return this._flatten(preset, entry);
@@ -569,11 +617,11 @@ export class StateStore {
     const [preset, entry] = this._find(id, version);
     const merged={...clone(entry.params),...Object.fromEntries(Object.entries(this.params).filter(([k])=>k.startsWith('master_eq31_')))};this._concertCheck(merged, entry.verified);
     return this._commit(() => {
-      this._previous = clone(this._document.current); this._undo.push(clone(this._document.current));
+      this._previous = this._snapshotBoard(); this._undo.push(clone(this._previous));
       this._undo = this._undo.slice(-64); this._redo = [];
       Object.assign(this._document.current, {params: merged, preset_id: preset.id, preset_version: entry.version});
       return this.params;
-    }, 'load', `Cargar: ${this._presetName(preset)}`);
+    }, 'load', `Cargar: ${this._presetName(preset)}`,false,this._boardChange(entry.board,entry.verified));
   }
   previewPrevious() {
     if (!this._previous) throw new ValidationError('Todavía no hay un preset anterior en esta sesión.');
@@ -584,14 +632,15 @@ export class StateStore {
     const restored = this._restoredCurrent(this._previous); let verified = false;
     if (restored.preset_id) {
       const entry = this.getPreset(restored.preset_id, restored.preset_version);
-      verified = entry.verified && equal(entry.params, restored.params);
+      verified = entry.verified && equal(entry.params, restored.params) && (!restored.board||!!entry.board&&equal(entry.board,restored.board));
     }
     this._concertCheck(restored.params, verified); restored.concert = this.concert;
+    const board=this._boardChange(restored.board,verified);delete restored.board;
     return this._commit(() => {
-      this._previous = clone(this._document.current); this._undo.push(clone(this._document.current));
+      this._previous = this._snapshotBoard(); this._undo.push(clone(this._previous));
       this._undo = this._undo.slice(-64); this._redo = []; this._document.current = restored;
       return this.params;
-    }, 'previous', 'Preset anterior');
+    }, 'previous', 'Preset anterior',false,board);
   }
   setConcert(enabled) {
     boolean(enabled, 'El modo concierto');

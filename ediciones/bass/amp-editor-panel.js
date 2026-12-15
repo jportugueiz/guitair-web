@@ -29,7 +29,7 @@ export const PANELS={
  19:{"w":1250,"h":247,"k":[["GAIN","gain",187,135,41,0],["BASS","bass",311,137,33,0],["MID","mid",423,137,32,0],["TREBLE","treble",845,138,32,0],["REVERB","reverb",974,136,34,0],["MASTER","master",1115,132,45,30]],"t":[],"p":[],"c":[],"e":[],"l":[],"m":[]},
  20:{"w":234,"h":310,"k":[["VOLUME","master",98,51,22,0],["TONE","character",129,122,19,0],["PRESENCE","presence",159,183,20,0],["REVERB","reverb",182,251,20,0]],"t":[["I / O","amp_enabled",174,77,12,26,true]],"p":[],"c":[],"e":[],"l":[[167,36,11,10]],"m":[]},
  21:{"w":1254,"h":180,"k":[["GAIN","gain",243,79,31,0],["BASS","bass",378,79,31,0],["MID","mid",513,79,31,0],["TREBLE","treble",645,79,31,0],["PRESENCE","presence",778,79,31,0],["REVERB","reverb",912,78,31,0],["MASTER","master",1042,76,32,25]],"t":[["POWER","amp_enabled",1176,99,13,29,true]],"p":[],"c":[],"e":[],"l":[[1176,50,13,13]],"m":[]},
- 22:{"w":519,"h":305,"k":[["GAIN","gain",59,82,24,0],["BASS","bass",150,80,25,0],["LOW MID","lowmid",233,79,24,0],["HIGH MID","highmid",313,79,24,0],["TREBLE","treble",389,80,25,0],["MASTER","master",470,80,24,0]],"t":[["DEEP",null,176,214,23,33,true],["CONTOUR",null,266,214,23,33,true],["BRIGHT",null,356,214,23,33,true]],"p":[],"c":[],"e":[],"l":[[463,220,16,16]],"m":[]},
+ 22:{"w":519,"h":305,"k":[["GAIN","gain",59,82,24,0],["BASS","bass",150,80,25,0],["LOW MID","lowmid",233,79,24,0],["HIGH MID","highmid",313,79,24,0],["TREBLE","treble",389,80,25,0],["MASTER","master",470,80,24,0]],"t":[],"p":[],"c":[],"e":[],"l":[[463,220,16,16]],"m":[]},
  23:{"w":1244,"h":249,"k":[["GAIN","gain",212,137,42,-68],["BASS","bass",377,142,38,28],["LOW MID","lowmid",503,142,38,28],["HIGH MID","highmid",627,142,38,29],["TREBLE","treble",750,142,39,29],["BLEND","blend",901,141,39,33],["MASTER","master",1063,138,55,57]],"t":[["POWER","amp_enabled",1185,143,14,31,true]],"p":[],"c":[],"e":[],"l":[[1187,71,16,16]],"m":[]},
  24:{"w":1254,"h":243,"k":[["GAIN","gain",234,122,40,-81],["BASS","bass",394,121,40,0],["LOW MID","lowmid",552,119,42,0],["HIGH MID","highmid",711,119,43,0],["TREBLE","treble",869,119,43,0],["MASTER","master",1028,122,41,29]],"t":[["POWER","amp_enabled",1173,120,14,31,true]],"p":[],"c":[],"e":[],"l":[],"m":[]},
  25:{"w":1600,"h":449,"k":[["GAIN","gain",470,251,39,-103],["TREBLE","treble",672,251,45,0],["MIDRANGE","lowmid",834,251,45,0],["BASS","bass",999,253,44,0],["MASTER","master",1161,251,45,0]],"t":[],"p":[],"c":[],"e":[["BRIGHT","aguilar_bright",323,217,12],["DEEP","aguilar_deep",323,276,12]],"l":[],"m":[{"kind":"bar","x":1304,"y":177,"w":30,"h":134,"n":13}]},
@@ -109,7 +109,24 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   Object.assign(el.style,{backgroundImage:`url("${src}")`,backgroundSize:`${geo.w/(2*hw)*100}% ${geo.h/(2*hh)*100}%`,
    backgroundPosition:`${(x-hw)/(geo.w-2*hw)*100}% ${(y-hh)/(geo.h-2*hh)*100}%`});
  }
- function place(el,x,y,hw,hh){Object.assign(el.style,{left:pct(x-hw,geo.w),top:pct(y-hh,geo.h),width:pct(2*hw,geo.w),height:pct(2*hh,geo.h)});}
+ function place(el,x,y,hw,hh){el.dataset.tipSide=x>geo.w*.70?'right':x<geo.w*.30?'left':'center';Object.assign(el.style,{left:pct(x-hw,geo.w),top:pct(y-hh,geo.h),width:pct(2*hw,geo.w),height:pct(2*hh,geo.h)});}
+ // Los filtros de corte del EQ de 8 bandas no tienen ganancia ajustable.
+ function mareaEq(){
+  const el=document.createElement('figcaption');el.className='ae-marea-eq';
+  el.innerHTML='<b>EQ compartido de 8 bandas</b><span>LOW MID<small></small></span><span>HIGH MID<small></small></span>';
+  const bands=[250,2000].map((hz,i)=>{
+   const key='eq8_'+hz+'_db',freq=i?'2 kHz':'250 Hz';
+   const text=el.querySelectorAll('small')[i];
+   const controls=[after.querySelector('[data-parameter="'+key+'"]'),knobs.find(k=>k.info?.key===key)?.el].filter(Boolean);
+   return ()=>{
+    const cut=store.params['eq8_'+hz+'_type']>=3;
+    text.textContent=freq+(cut?' · Corte':'');
+    text.classList.toggle('cut',cut);
+    for(const dial of controls)dial.disabled=cut;
+   };
+  });
+  return {el,refresh(){for(const update of bands)update();}};
+ }
  function refresh(){
   const params=store.params;
   for(const k of knobs){
@@ -178,12 +195,6 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
   const spec=catalog.specs[key];
   if(!spec){
    disabled(el,tip,text);
-   if(key===null){
-    face.style.display='none';
-    el.setAttribute('aria-label',text+' · Fijo en este modelo');
-    el.title=tip.textContent=el.getAttribute('aria-label');
-    el.onclick=()=>status(el.title);
-   }
    return {el};
   }
   const name=(key==='amp_enabled'?'Encendido del amplificador':spec.label)+(text?' ('+text+')':'');
@@ -278,6 +289,7 @@ export function mountAmpPanel(after,{store,catalog,param,set,setRaw,status,show:
    heat=store.params.amp_enabled?1:0;
    knobs=geo.k.map(spec=>knob(spec,src));
    others=[...geo.t.map(s=>lever(s,src,false)),...geo.p.map(([text,key,x,y,r])=>lever([text,key,x,y,r,r,true],src,true)),...geo.c.map(s=>input(s)),...geo.e.map(s=>led(s,src))];
+   if(type===22)others.push(mareaEq());
    bars=geo.m.filter(m=>m.kind==='bar').map(m=>bar(m,src));
    box.append(...bars.map(b=>b.el),...knobs.map(k=>k.el),...others.map(o=>o.el));refresh();wake();
   },

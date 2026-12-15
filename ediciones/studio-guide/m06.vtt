@@ -1,0 +1,7 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.500
+Sitúa el cursor donde deben empezar. En General abre Archivos y pulsa elige archivos o arrastra los audios al recuadro.
+
+00:00:12.500 --> 00:00:22.280
+Cada archivo se agrega a una pista nueva. Si Estudio no reconoce el formato, importa una copia en WAV.

@@ -2,10 +2,12 @@ import {centers} from './instrument-fit.js?v=pickup-41';
 
 // Factory bands only, in dB. User calibrations keep the literal band values.
 // The two PAF transfers share the PB3 reference used by the physical voices.
+const legacyBridge335=[0,0,0,0,.1,.1,-2.8,-1.2];
 export const electricBands={
  42:[-0.4,-0.6,-0.5,-0.4,0.1,0.8,1.6,-0.3],
  4:[0,0,0,0,.2,-.8,-2.4,.1],
- 6:[0,0,0,0,.1,.1,-2.8,-1.2],
+ // ES-335 bridge only. Audiofanzine, 5 paired Bridge DIs, see INSTRUMENTOS-REFERENCIAS-146.md.
+ 6:[0,.2,.4,.4,.3,-.3,-3.5,-.9],
  18:[0,0,0,0,0,-.2,-1.1,-.3], // measured production bridge, 4.46 kHz under 200k/470 pF
  19:[1.5,1.5,1,-.8,-1.5,-1.5,.1,.4],
  21:[-.6,-1.2,-1.2,-1.8,-2.3,.8,5.1,1],
@@ -43,7 +45,9 @@ const position={
 };
 const keys=centers.map(hz=>'instrument_'+hz+'_db');
 export function recordedInput(params){
- const v=params.instrument_voice,base=electricBands[v];
+ const v=params.instrument_voice;
+ // Preserve the recorded-input transfer for previously saved factory rigs.
+ const base=v===6&&equal(legacyBridge335,keys.map(k=>params[k]))?legacyBridge335:electricBands[v];
  if(!base||params.bypass||Number(params.instrument_source||0)!==0||
     !equal(base,keys.map(key=>params[key])))return params;
  const result={...params,instrument_source:6};

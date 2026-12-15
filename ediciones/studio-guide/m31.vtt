@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.830
+Pulsa S para aislar una pista y vuelve a pulsar para recuperar el conjunto. M silencia el canal.
+
+00:00:08.830 --> 00:00:19.850
+Arrastra verticalmente la perilla de panorama para desplazar la pista hacia izquierda o derecha. Doble clic vuelve al centro.
+
+00:00:19.850 --> 00:00:28.120
+Si cambia otra pista, revisa Grupo en el inspector y los botones M y S de los canales enlazados.

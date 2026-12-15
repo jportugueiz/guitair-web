@@ -1,0 +1,224 @@
+html.gh-open,html.gh-open body{overflow:hidden!important}
+#ga-home[hidden]{display:none!important}
+#ga-home{position:fixed;inset:0;z-index:2147483000;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 35% 0,#1f262c,transparent 65%),#080a0d;color:#f2f7fa;font:15px/1.4 Inter,system-ui,sans-serif;--ice:#6eefff;--rim:#353c43;scrollbar-color:#40474c #080a0d}
+#ga-home *{box-sizing:border-box}
+#ga-home .gh-frame{max-width:1640px;margin:auto;width:94%;padding-bottom:32px}
+#ga-home header,#ga-home nav,#ga-home .gh-line{display:flex;align-items:center;gap:14px}
+#ga-home header{padding:18px 0;border-bottom:1px solid var(--rim)}
+#ga-home header img{width:clamp(166px,17vw,255px);max-height:61px;object-fit:contain}
+#ga-home .gh-ed{border-left:1px solid #48535b;padding-left:18px;text-transform:uppercase;font:600 13px monospace;letter-spacing:.1em;color:var(--edition)}
+#ga-home nav{margin-left:auto;gap:8px}
+#ga-home button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;color:inherit;background:linear-gradient(#282d32,#14181c);border-radius:9px;box-shadow:inset 0 1px #ffffff18,0 3px 6px #0008;border:1px solid #3c454d;padding:11px 17px;font-size:14px;font-weight:600;text-align:left;transition:border-color .15s,filter .15s}
+#ga-home button:hover{border-color:var(--ice);filter:brightness(1.12)}
+#ga-home button:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+#ga-home button:disabled{opacity:.52;cursor:default}
+#ga-home .gh-line{justify-content:space-between;margin:clamp(14px,2.7vh,32px) 0 15px}
+#ga-home :is(h1,h2){font-size:clamp(20px,1.7vw,27px);margin:0;letter-spacing:-.03em}
+#ga-home .gh-state{font-size:13px;color:#c5d1d9}
+#ga-home .gh-state:before{content:'';display:inline-block;width:7px;height:7px;background:var(--ice);border-radius:100%;margin-right:10px;box-shadow:0 0 9px #00cef8}
+#ga-home .gh-grid,#ga-home .gh-tools{display:grid;grid-template-columns:1.17fr 1fr;gap:clamp(10px,1vw,18px)}
+#ga-home .gh-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ga-home :is(.gh-grid,.gh-tools) button{display:flex;align-items:center;overflow:hidden;padding:clamp(20px,2vw,36px);border-radius:16px;background:linear-gradient(120deg,#20252a,#0b0f13);isolation:isolate}
+#ga-home .gh-grid button{min-height:clamp(150px,21vh,244px)}
+#ga-home .gh-grid .gh-main{grid-row:span 2;align-items:flex-start;flex-direction:column;justify-content:space-between;background:#0a0c10}
+#ga-home .gh-main img{position:absolute;right:-7%;width:96%;height:100%;top:0;object-fit:cover;object-position:48% 50%;z-index:-2}
+#ga-home .gh-main:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0c1014 3%,#0c1014ee 21%,#0c10146b 55%,transparent 85%),linear-gradient(0deg,#030607aa,transparent 42%);z-index:-1}
+#ga-home strong,#ga-home button span,#ga-home small{display:block}
+#ga-home strong{font-size:clamp(25px,2.1vw,38px);line-height:1.15;letter-spacing:-.04em}
+#ga-home small{font:600 12px monospace;color:var(--ice);letter-spacing:.13em;margin-bottom:12px}
+#ga-home .gh-main small{color:var(--edition)}
+#ga-home .gh-main strong{font-size:clamp(33px,3vw,54px)}
+#ga-home button span{font-size:clamp(13px,1vw,16px);color:#b8c4cc;margin-top:7px;font-weight:450}
+#ga-home b{padding:13px 20px;background:linear-gradient(#95f3ff,#29c6df);border-radius:9px;color:#061116;font-size:16px;box-shadow:0 3px 15px #000a}
+#ga-home .gh-grid :is(svg,section){width:39%;margin-left:auto;mask-image:linear-gradient(90deg,transparent,#000 23%)}
+#ga-home .gh-studio svg{background:repeating-linear-gradient(90deg,#99bcd51f 0 1px,transparent 1px 10%);stroke-width:1.7}
+#ga-home .gh-show section{display:grid;gap:6px;transform:perspective(400px) rotateY(-18deg)}
+#ga-home .gh-show i{font:600 12px monospace;letter-spacing:.08em;padding:8px 0 8px 25%;background:linear-gradient(#343a40,#161b21);border:1px solid #51565a;border-radius:6px;color:#bac2cb}
+#ga-home .gh-show i:nth-child(2){color:var(--ice);border-color:#24b4cb;background:linear-gradient(#1b454b,#0c242b);box-shadow:inset 0 0 10px #00f1ff33}
+#ga-home .gh-tools button{min-height:clamp(148px,22vh,236px);flex-direction:column;align-items:flex-start;justify-content:flex-end;background:linear-gradient(125deg,#1f252b,#080b0f);padding:clamp(16px,1.5vw,25px)}
+#ga-home .gh-tools strong{font-size:clamp(18px,1.4vw,25px)}
+#ga-home .gh-tools button:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#101419 0%,#101419e6 28%,transparent 70%);z-index:-1}
+#ga-home .gh-tools :is(img,svg,section){position:absolute;z-index:-2}
+#ga-home .gh-guitar{width:62%;right:4%;bottom:-45%;transform:rotate(36deg);mask-image:radial-gradient(ellipse,#000 50%,transparent 71%)}
+#ga-home .gh-amp{width:86%;right:-4%;top:4%;mask-image:linear-gradient(90deg,transparent,#000 25%)}
+#ga-home .gh-tools section{right:4%;top:6%;width:86%;display:flex;transform:rotate(-9deg)}
+#ga-home .gh-tools i{flex:1;aspect-ratio:3/4;background-size:400% 100%;border-radius:10px}
+#ga-home .gh-tools svg{stroke:var(--ice);stroke-width:2.5;stroke-linecap:round;width:55%;height:80%;top:-3%;right:4%;filter:drop-shadow(0 0 6px #23e8ff66)}
+@media(max-width:1000px){#ga-home .gh-tools{grid-template-columns:repeat(2,minmax(0,1fr))}#ga-home .gh-grid :is(svg,section){width:30%}#ga-home header{flex-wrap:wrap}#ga-home .gh-ed{font-size:11px}#ga-home nav{flex-wrap:wrap}#ga-home nav button{padding:10px}}
+@media(max-width:720px){#ga-home .gh-grid{grid-template-columns:1fr}#ga-home .gh-grid .gh-main{min-height:240px}#ga-home nav{width:100%;margin:0}#ga-home nav button{flex:auto;text-align:center;font-size:12px}#ga-home .gh-line button{font-size:12px;padding:10px}#ga-home .gh-tools button{padding:12px}#ga-home .gh-tools strong{font-size:16px}#ga-home .gh-tools button span{font-size:12px}#ga-home .gh-grid button{min-height:126px}#ga-home .gh-grid :is(svg,section){width:32%}#ga-home .gh-show i{font-size:10px;letter-spacing:0;padding:5px 0 5px 17%}#ga-home .gh-ed{padding-left:8px}}
+
+#ga-home .gh-studio svg{height:auto!important;max-height:110px;aspect-ratio:260/105;flex-shrink:0}
+#ga-home .gh-tools i{background-size:400% 200%}
+#ga-home .gh-tools strong,#ga-home .gh-grid strong{font-weight:700}
+#ga-home .gh-tools button span,#ga-home .gh-grid button span{font-weight:400}
+@media(min-width:1001px) and (max-height:760px){#ga-home header{padding:10px 0}#ga-home .gh-line{margin:12px 0}#ga-home .gh-tools button{min-height:140px}#ga-home .gh-grid button{min-height:142px}}
+
+@media(min-width:761px) and (max-width:860px){
+ #app .app-header{flex-wrap:wrap!important;height:auto!important;gap:6px!important;padding-block:6px}
+ #app .app-header .header-actions{flex:1 0 100%;min-width:0;gap:6px!important;flex-wrap:wrap;justify-content:center}
+ #app .app-header .brand{margin-inline:auto}
+}
+/* Cabecera compartida. Los controles absorben el ancho de cada grupo. */
+#app#app .app-header .header-actions,
+#app#app .engine-bar :is(.engine-controls,.engine-options),
+#app#app .console-navigation :is(.console-tabs,.console-tools){
+ gap:7px!important; min-width:0; align-items:center!important
+}
+#app#app .app-header .header-actions{flex-grow:1!important;max-width:none!important}
+#app#app .app-header .header-actions>button,
+#app#app .engine-bar :is(.engine-controls,.engine-options)>:is(button,a),
+#app#app .console-navigation .console-tabs>.console-tab,
+#app#app .console-navigation .console-tools>:is(button,details){
+ flex-grow:1!important;max-width:none!important;margin-inline:0!important;justify-content:center!important;text-align:center!important
+}
+#app#app .console-navigation .console-tools details>summary{width:100%!important;text-align:center;box-sizing:border-box}
+@media(min-width:861px){
+ #app#app .app-header{gap:12px!important}
+ #app#app .app-header .header-actions>button{height:36px!important;min-height:36px!important}
+ #app#app .app-header .header-actions>#help-button{flex-grow:.45!important}
+ #app#app #help-button::after{content:" Ayuda";font:600 14px system-ui;margin-left:6px}
+ #app#app #help-button{display:flex;align-items:center}
+}
+@media(min-width:1200px){
+ #app#app .engine-bar{grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr) minmax(300px,.86fr)!important;gap:9px!important}
+ #app#app .engine-bar :is(.engine-controls,.engine-options)>:is(button,a){height:42px!important;min-height:42px!important}
+ #app#app .console-navigation{gap:8px!important}
+ #app#app .console-navigation .console-tools{flex:1 0 315px!important;max-width:none!important}
+ #app#app .console-navigation .console-tabs{flex:1.6 1 550px!important}
+ #app#app .console-navigation .console-tabs>.console-tab,
+ #app#app .console-navigation .console-tools>button,
+ #app#app .console-navigation .console-tools details>summary{height:38px!important;min-height:38px!important;line-height:normal}
+ #app#app .console-navigation .console-tools details>summary{display:flex!important;align-items:center;justify-content:center;gap:6px}
+}
+#app#app .app-header .brand:focus-visible{outline-offset:-1px;border-radius:4px}
+@media(min-width:1400px){
+ #app#app .app-header .header-actions>button,
+ #app#app .console-navigation :is(.console-tab,.console-tools>button,.console-tools summary){font-size:14px!important}
+}
+@media(max-width:860px){
+ #app#app .app-header .header-actions{width:100%;flex-basis:100%!important}
+ #app#app .app-header .header-actions>button{min-height:40px!important;height:auto!important}
+ #app#app #help-button::after{content:" Ayuda";font:600 13px system-ui;margin-left:5px}
+ #app#app #help-button{display:flex;align-items:center}
+}
+@media(max-width:580px){
+ #app#app .app-header .header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #app#app .app-header .header-actions>button{min-width:0!important;width:100%!important;height:44px!important;padding-inline:4px!important;white-space:normal!important}
+}
+@media(min-width:1200px) and (max-width:1320px){
+ #app#app .engine-bar{height:auto!important;min-height:60px!important}
+}
+#app#app .app-header .header-actions>#prepare-show{max-height:none!important;height:36px!important;min-height:36px!important}
+@media(max-width:860px){
+ #app#app .app-header .header-actions>#prepare-show{height:44px!important;min-height:44px!important}
+}
+@media(min-width:1000px){
+ #app#app .engine-bar{display:grid!important;grid-template-columns:minmax(0,1.55fr) minmax(360px,1fr)!important;height:auto!important;gap:8px!important}
+ #app#app .engine-bar .engine-options{grid-column:1/-1!important;display:flex!important;width:100%!important}
+ #app#app .engine-options :is(#sample-rate-label,.bar-divider){display:none!important}
+ #app#app .console-navigation{display:grid!important;grid-template-columns:minmax(0,1fr)!important;height:auto!important;gap:7px!important}
+ #app#app .console-navigation .console-identification{display:none!important}
+ #app#app .console-navigation :is(.console-tabs,.console-tools){display:flex!important;width:100%!important;max-width:none!important;grid-column:1/-1!important;grid-row:auto!important}
+ #app#app .console-navigation .console-tools>:is(#library-toggle,#inspector-toggle){display:flex!important;align-items:center}
+}
+@container (min-width:840px){
+ body:not(.guitair-live) #app#app#app#app#app#app #my-board{
+  --face:calc(27cqw - 27px);
+  grid-template-columns:repeat(4,minmax(0,1fr))!important
+ }
+}
+/* Escritorio de trabajo: una superficie central, dos listas independientes */
+body:not(.guitair-live,.section-focus,.master31-focus) #app#app .main-stage>:is(#graphic-eq-panel,#master-eq31-panel):not(.desk-active),
+body:has(.desk-active):not(.guitair-live,.section-focus,.master31-focus) #app#app .chain-section{display:none!important}
+body:not(.guitair-live,.section-focus,.master31-focus) #app#app .main-stage{gap:10px!important;align-content:start!important;min-width:0}
+body:not(.guitair-live,.section-focus,.master31-focus) #app#app .scene-header{min-height:0!important;padding:10px 14px!important}
+#app#app .scene-header h1,#app#app .scene-header h2{font-size:clamp(18px,1.45vw,25px)!important}
+#app#app .scene-header .breadcrumb{display:none}
+#app#app .meter-panel{padding:10px 14px!important;min-height:0!important}
+#app#app .workspace{scrollbar-color:#485158 #0c0d0e}
+#app#app .parameter-group>summary{min-height:36px!important;padding:9px 12px!important}
+@media(min-width:1100px){
+ body:not(.guitair-live,.section-focus,.master31-focus) #app#app .workspace{align-items:start!important;grid-template-columns:clamp(210px,15vw,245px) minmax(0,1fr) clamp(275px,19vw,345px)!important;gap:12px!important;margin-top:10px!important}
+ body:not(.guitair-live,.section-focus,.master31-focus) #app#app .workspace>:is(.library,.inspector){position:sticky!important;top:8px!important;height:clamp(490px,calc(100dvh - 265px),850px)!important;min-height:0!important;align-self:start!important;display:flex!important;flex-direction:column!important;overflow:auto!important;padding:12px!important;gap:9px!important;box-sizing:border-box}
+ #app#app :is(#preset-list,#inspector-groups){flex:1 1 0!important;min-height:130px!important;overflow:auto!important;scrollbar-width:thin;overscroll-behavior:contain;scrollbar-color:#515b61 #0b0c0e}
+ #app#app :is(.library-heading,.inspector-heading,.library-bottom,.library-actions,.inspector-footer){padding:0!important;margin:0!important;flex:none!important}
+ #app#app :is(.library-heading,.inspector-heading) h2{font-size:20px!important;margin:4px 0!important}
+ #app#app :is(.library-heading,.inspector-heading) .section-eyebrow,#app#app .inspector-heading p{display:none!important}
+ #app#app #preset-list button{padding:8px!important;min-height:40px!important;margin:0!important}
+ #app#app #preset-list button small{display:none!important}
+ #app#app .library-actions button{min-height:34px!important;padding:6px!important;height:auto!important}
+ #app#app .library-bottom p:not(.library-warning){display:none!important}
+ #app#app .inspector-footer{font-size:12px!important}
+}
+body:is(.section-focus,.master31-focus) #app#app#app{grid-template-rows:auto auto auto minmax(0,1fr) auto!important}
+#app#app #desk-group{width:100%;min-width:0;min-height:43px;border:1px solid #46636b;background:#101417;color:#e9fbff;padding:7px 10px;border-radius:8px;font:600 16px system-ui}
+#app#app #desk-group:focus{outline:2px solid #67efff}
+#app#app .inspector:has(#desk-group) :is(#inspector-title,.inspector-heading>p,.parameter-group:not([open]),.parameter-group>summary){display:none!important}
+#app#app .inspector:has(#desk-group) .parameter-group[open]{margin:0!important}
+@media(min-width:861px){
+ #app#app .app-header .model-plaque small,#app#app .app-header .header-center{display:none!important}
+ #app#app .app-header{height:50px!important;min-height:50px!important;padding-block:0!important}
+ #app#app .app-header .brand,#app#app .model-plaque,#app#app .guitair-logo{height:44px!important;min-height:0!important;object-fit:contain}
+ #app#app .engine-bar{padding:5px 9px!important;gap:5px!important}
+ #app#app .console-navigation{padding:6px 9px!important;gap:5px!important}
+}
+@container (min-width:760px){
+ body:not(.guitair-live) #app#app#app#app#app#app #my-board{
+  --face:min(calc(27cqw - 27px),clamp(195px,calc(100dvh - 650px),365px));
+  grid-template-columns:repeat(4,minmax(0,1fr))!important
+ }
+}
+@media(max-width:1320px){
+ #app#app .console-navigation .console-tabs{flex-wrap:wrap!important;overflow:visible!important}
+ #app#app .console-navigation .console-tabs>.console-tab{min-width:0!important;padding-inline:6px!important}
+ #app#app .console-navigation{height:auto!important}
+}
+@media(max-width:1099px){
+ body:not(.library-open) #app#app .workspace>#preset-library,body:not(.inspector-open) #app#app .workspace>#effect-inspector{display:none!important}
+ #app#app .workspace>:is(.library,.inspector){max-width:100vw!important;box-sizing:border-box}
+ #app#app .inspector-heading:has(#desk-group){padding-right:42px!important}
+}
+@container (min-width:540px) and (max-width:759px){
+ body:not(.guitair-live) #app#app#app#app#app#app #my-board{--face:240px;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:600px){
+ #app#app #live-dock .looper-transport,#app#app #live-dock .soundcheck-actions{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;width:100%!important;min-width:0!important;height:auto!important
+ }
+ #app#app #live-dock :is(.looper-transport,.soundcheck-actions)>button{width:100%!important;min-width:0!important;padding-inline:2px!important;white-space:normal!important}
+ #app#app #live-dock,#app#app #live-dock #looper-deck{height:auto!important;max-height:none!important}
+}
+@media(max-width:600px){
+ #app#app #live-dock .looper-transport .transport-button small{font-size:10px!important;letter-spacing:0!important;overflow-wrap:anywhere}
+}
+/* Biblioteca: acciones persistentes y lista al final */
+#app#app #preset-library .library-file-actions,
+#app#app #preset-library .library-actions{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important
+}
+#app#app #preset-library .library-actions>button{grid-column:1/-1}
+#app#app #preset-library :is(.library-actions,.library-file-actions)>button{
+ width:100%!important;min-width:0!important;min-height:36px!important;padding:5px 3px!important;justify-content:center;white-space:normal
+}
+#app#app #preset-library .library-bottom{border:0!important;margin:0!important;padding:0!important}
+#app#app #preset-library .search-field{flex:none;margin:0!important}
+#app#app #preset-library #preset-list{margin:0!important;padding-top:0!important;scroll-padding-block:5px}
+@media(max-width:1099px){
+ body.library-open #app#app .workspace>#preset-library{
+  display:flex!important;flex-direction:column!important;gap:8px!important;
+  max-height:100dvh!important;height:100dvh!important;min-height:0!important;overflow:auto!important;padding:12px!important
+ }
+ #app#app #preset-library>:not(#preset-list){flex:none!important}
+ #app#app #preset-library #preset-list{flex:1 1 0!important;min-height:120px!important;overflow:auto!important;overscroll-behavior:contain}
+ #app#app #preset-library .library-bottom p:not(.library-warning){display:none!important}
+}
+#app#app #preset-library #preset-list{scroll-snap-type:y proximity}
+#app#app #preset-list button{scroll-snap-align:start}
+.desk-controls-heading{display:none}
+@media(min-width:1100px){
+ body:not(.guitair-live,.section-focus,.master31-focus) #app#app .console-navigation .console-tools>#inspector-toggle{display:none!important}
+ body:not(.guitair-live,.section-focus,.master31-focus) #app#app .console-tools>.desk-controls-heading{
+  display:flex;order:99;flex:0 1 18%;align-items:center;justify-content:center;
+  color:#dfe8eb;text-transform:uppercase;letter-spacing:.1em;font-size:14px;font-weight:700
+ }
+}

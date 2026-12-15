@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.150
+Pulsa el botón de dinámica de la pista y busca el compresor en el inspector.
+
+00:00:06.150 --> 00:00:12.270
+Baja el umbral hasta que los sonidos fuertes muestren algo de reducción.
+
+00:00:12.270 --> 00:00:17.180
+Ajusta la relación para decidir cuánto se suavizan los picos.
+
+00:00:17.180 --> 00:00:24.150
+El ataque marca cuánto tarda en actuar. La liberación controla cómo recupera el nivel.

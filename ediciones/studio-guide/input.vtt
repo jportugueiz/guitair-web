@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.840
+En Grabar, añade una pista y busca Entrada en el inspector.
+
+00:00:05.840 --> 00:00:11.260
+Selecciona Micrófono o interfaz y elige tu dispositivo.
+
+00:00:11.260 --> 00:00:17.640
+Si conectaste la guitarra a la primera entrada, elige entrada uno en mono.
+
+00:00:17.640 --> 00:00:25.590
+Usa audífonos. Activa la i para escuchar la entrada y comprueba que se mueva el medidor.

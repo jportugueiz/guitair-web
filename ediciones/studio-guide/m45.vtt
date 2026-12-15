@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.320
+En el bus abre FX → Añadir plugin → Dinámica. Prueba Compresor de bus y ajusta Umbral y Relación mientras suenan las pistas.
+
+00:00:12.320 --> 00:00:30.110
+Usa Limitador para controlar picos y ajusta su Liberación. En Utilidad abre Ganancia / Polaridad si necesitas compensar nivel o invertir polaridad.
+
+00:00:30.110 --> 00:00:36.040
+Compara la suma con las demás pistas en mono antes de conservar la inversión.

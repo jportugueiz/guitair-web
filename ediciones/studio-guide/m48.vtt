@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.560
+Pulsa + Bus o Ctrl+Mayús+T. Ponle un nombre, por ejemplo Guitarras.
+
+00:00:06.560 --> 00:00:18.060
+En cada pista selecciona ese bus como Salida en el inspector o en el canal de Mezclar. Comprueba que el bus sale al Master.
+
+00:00:18.060 --> 00:00:31.240
+Mueve su fader para controlar el conjunto. Si quieres mantener la ruta directa usa un envío en vez de cambiar Salida.

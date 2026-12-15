@@ -77,3 +77,56 @@ body .vm i{
  background:var(--segments),linear-gradient(0deg,#008fff,#00e0fc 64%,#b6ffff 84%,#ff3953 84%) bottom/100% 100cqh!important;
  box-shadow:0 0 8px #00deff66
 }
+/* Los indicadores de envío vienen pintados en la tapa del mando. */
+.knobs .hwknob[title^="Envío a delay"]{filter:hue-rotate(142deg) saturate(1.5)}
+.knobs .hwknob[title^="Envío a reverb"]{filter:hue-rotate(-46deg) saturate(1.3)}
+/* Mixer geometry. Keep titles and the calibrated fader travel independent of the viewport. */
+:root{--console:clamp(340px,39vh,420px)}
+.console .strips{overflow:auto;min-height:0;align-items:stretch;padding:6px 8px;scrollbar-width:thin;scrollbar-color:#47545d #080b0e}
+.console .strips .strip{min-height:282px;box-sizing:border-box;row-gap:4px!important}
+.console .strip>.nm{min-height:22px;line-height:18px;padding:0;align-self:stretch;min-width:0}
+.console .strip:not(.master):not(.fxret) .nm::before{line-height:18px;vertical-align:middle}
+.console .strip:not(.master):not(.fxret){
+ grid-template-rows:3px 22px auto auto auto auto minmax(0,1fr) 19px;
+ grid-template-columns:72px minmax(0,1fr);width:184px
+}
+.console .strip:not(.master):not(.fxret) .fadebox,.console .strip.fxret .fadebox{min-height:156px}
+.console .strip .bzfader{width:55px}
+.console .strip .bzfader :is(.slot,.cap){left:36px}
+.console .strip .bzfader .scale{width:18px}
+.console .strip .bzfader .scale span{font-size:8px;line-height:9px}
+.console .strip .bzfader .scale span:last-child{bottom:-6px!important}
+.console .strip .db{min-height:18px;line-height:18px;padding-inline:4px}
+.console .strip.master{
+ width:362px;grid-template-columns:108px 86px minmax(0,1fr);column-gap:10px;
+ grid-template-rows:3px 22px 1fr auto auto auto auto 1fr 19px;
+ grid-template-areas:"cap cap cap" "title title title" ". f stats" "limit f stats" "gain f stats" "monitor f stats" "compare f stats" ". f stats" ". db stats"
+}
+.console .strip.master>.cap{grid-area:cap}
+.console .strip.master>.nm{grid-area:title}
+.console .strip.master>.ins{grid-area:limit;gap:4px}
+.console .strip.master>.lim-gr{grid-area:gain;line-height:18px}
+.console .strip.master>.ins.mon{grid-area:monitor}
+.console .strip.master>.ins.ab{grid-area:compare}
+.console .strip.master>.ins button{flex:1 1 100%;min-height:27px}
+.console .strip.master>.fadebox{grid-area:f;min-height:174px;align-self:stretch}
+.console .strip.master>.db{grid-area:db;text-align:center}
+.console .strip.master>.mreadout{grid-area:stats!important}
+.console .strip.master .mreadout b{font-size:19px}
+@media(pointer:coarse){
+ .console .strips .strip{min-height:410px}
+ .console .strip:not(.master):not(.fxret){width:238px}
+ .console .strip.master>.ins button{min-height:35px}
+}
+
+/* Two equal control rows with clearance for focus rings and the next track. */
+#arrange .lane.auto .thead .body.au{
+ display:grid;grid-template-rows:repeat(2,minmax(0,1fr));grid-template-columns:minmax(0,1fr);
+ min-height:0;gap:6px!important;padding:6px 8px!important
+}
+#arrange .lane.auto .aurow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,36px);gap:5px}
+#arrange .lane.auto .body.au :is(select,.tb){
+ width:100%;min-width:0;min-height:0!important;height:100%;padding-block:0;box-sizing:border-box
+}
+#arrange .lane.take .body.tk{align-items:center;padding-block:6px!important}
+@media(pointer:coarse){#arrange .lane.auto .aurow{grid-template-columns:minmax(0,1fr) repeat(3,44px)}}

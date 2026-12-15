@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:09.920
+Usa audífonos. Activa I en la pista y toca. Comprueba el medidor y que M esté apagado.
+
+00:00:09.920 --> 00:00:19.150
+Si se oye dos veces, desactiva la monitorización directa de la interfaz o apaga I para conservar solo la directa.
+
+00:00:19.150 --> 00:00:31.360
+Si el medidor no reacciona, revisa permiso, dispositivo, canal y ganancia física. El fader de mezcla no corrige una entrada saturada.

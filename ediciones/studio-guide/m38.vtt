@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.730
+En el compresor de la pista que debe bajar, elige en Sidechain la pista que va a disparar la reducción. Reproduce ambas.
+
+00:00:10.730 --> 00:00:21.220
+Baja el umbral y observa si la reducción coincide con la llave. PA lateral reduce la influencia de los graves en el detector.
+
+00:00:21.220 --> 00:00:34.200
+Prueba Detector RMS para responder al nivel medio y Liberación auto para adaptar la recuperación. Vuelve a Interna para usar la propia pista.

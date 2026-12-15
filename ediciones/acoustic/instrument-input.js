@@ -1,8 +1,8 @@
 import {centers,calibrate} from './instrument-fit.js?v=acoustic-56';
 const targets={
- electric:[[33,'Benzai Vesper'],[34,'Benzai Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
- acoustic:[[39,'Benzai Lumbre'],[40,'Concierto · 1937'],[41,'Negra · 1975'],[35,'Benzai Ámbar'],[36,'Benzai Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
- bass:[[37,'Benzai Umbral'],[38,'Benzai Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
+ electric:[[33,'GuitAIr Vesper'],[34,'GuitAIr Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
+ acoustic:[[39,'GuitAIr Lumbre'],[40,'Concierto · 1937'],[41,'Negra · 1975'],[35,'GuitAIr Ámbar'],[36,'GuitAIr Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
+ bass:[[37,'GuitAIr Umbral'],[38,'GuitAIr Vector V'],[12,'Precision Bass'],[13,'Jazz Bass'],[14,'StingRay · 4 cuerdas'],[15,'4001'],[16,'500/1']]
 };
 // Karoryfer Fashionbass (Killer KB-Simmony, pastilla de mástil, CC0) → Project16 4001 «Fingered1» = pastilla de puente
 // (CC BY-NC-SA, solo para medir). 9 alturas comunes, 60 Hz–2,6 kHz; encima las muestras son suelo de ruido.
@@ -11,16 +11,16 @@ const fashionTo4001=[5.5,5.5,5.6,-.8,-4.9,-8,-1.2,-.2];
 // Starting voicings, expressed in dB at the eight instrument-filter centres.
 // These are design choices; the separately labelled source-pair measurements remain available.
 const instrumentReference={
- 39:'Benzai Lumbre · Desde cuerdas de acero a nylon de concierto con tapa de cedro. Graves redondos, agudos de caída suave y cuerpo en 91, 205 y 225 Hz.',
- 40:'Concierto 1937 · Desde cuerdas de acero a nylon, abeto y palosanto. Ataque definido. Reconstrucción tonal inspirada en la guitarra de Segovia, con resonancia principal estimada en 98 Hz.',
- 41:'Negra 1975 · Desde cuerdas de acero a nylon flamenco. Brillo en la pulsación y caja ligera. Perfil basado en medidas de dos instrumentos de la misma familia, de 1964 y 1984.',
+ 39:'GuitAIr Lumbre · Desde cuerdas de acero a nylon de concierto con tapa de cedro. Graves redondos, agudos de caída suave y cuerpo en 91, 205 y 225 Hz.',
+ 40:"Concierto 1937 · Inspirado en la Hauser de Segovia. El perfil usa resonancias estimadas y una respuesta que cambia con el ataque. Falta una medición directa del ejemplar de 1937.",
+ 41:"Negra 1975 · Inspirado en la Conde de Paco de Lucía. El modelo toma como referencia instrumentos de la misma familia de 1964 y 1984. Falta una medición directa del ejemplar de 1975.",
  36:'Arpegios nítidos, bajo contenido y resonancia abierta en los medios.',
  35:'Caja de hombros redondeados. Graves de madera y rasgueo suave para acompañar la voz.',
  15:"4001 · perfil medido con DI reales: 4003 (misma familia de pastillas que el 4001 de los 70) frente a Precision, Jazz y Thunderbird de la misma sesión y el mismo intérprete (reamping.it). Error espectral en bloques reservados: 1,7 → 1,1 dB (diseño anterior → medido). Notas sueltas de un 4001 de Project16, independientes, también mejoran (9,4 → 8,7 dB), pero ese ejemplar suena mucho más oscuro: las cuerdas y la pastilla elegida pesan más que el modelo.",
  13:"Pastilla de puente Jazz Pure Vintage 62 · circuito nominal, 7,5 kΩ y 3,35 H.",
  14:"StingRay de 2 bandas · humbucker en paralelo (1,9 kΩ, ~0,76 H) cargado por el previo original de 1976, con graves y agudos en posición plana (perillas a mediodía; ±0,3 dB). Salida activa: el cable no recorta los agudos. Circuito calculado, sin DI.",
  12:"Pastilla Precision Pure Vintage 63 · circuito nominal, 12 kΩ y 7 H.",
- 10:"D-18 · el perfil general comparte la base de la D-28. Si tu entrada es una D-28 microfoneada, abre de nuevo Guitarras y elige Entrada específica. El ajuste experimental combina mediciones del cuerpo y grabaciones de cuerdas pulsadas. No se ha validado con piezo.",
+ 10:"D-18 · Perfil experimental basado en grabaciones y mediciones de varios ejemplares. La diferencia con la D-28 es sutil. Abre de nuevo Guitarras para recuperar el perfil anterior. Si usas una D-28 con micrófono, puedes elegir la entrada específica. Esa opción no se ha probado con piezo.",
  11:"814ce V-Class · perfil espectral relativo de la sesión microfoneada Sweetwater (KM 184, sonido acústico; no es la salida del previo ES2). Ganancias reajustadas para que los 8 picos solapados reproduzcan ese perfil por octavas: error en tomas acústicas reales no usadas en el ajuste 0,69 → 0,26 dB.",
  9:"SJ-200 Deluxe (fondo y aros de palo de rosa) · perfil relativo a la media de las cuatro guitarras de la sesión microfoneada Sweetwater (D-28, J-45, SJ-200 y 814ce). En graves coincide con un modelo físico del cuerpo jumbo, con la resonancia de aire unos 4 Hz por debajo de la D-28: error de forma 0,7 dB. Medios y agudos salen de una sola toma, sin una segunda que los confirme.",
  8:"J-45 Vintage · perfil espectral relativo de la sesión microfoneada Sweetwater: diferencia frente a la media de sus cuatro guitarras (D-28, J-45, SJ-200 y 814ce), dentro de ±1,5 dB. El grave (+1,4 dB en 63 Hz, −0,5 dB en 125 Hz) es compatible con los modos medidos en una J-45 de 1968 (90 y 180 Hz); por encima de 500 Hz no hay medida pública que lo confirme.",
@@ -41,23 +41,22 @@ const voicings={
  2:[0,0,0,-.1,.3,-3.6,3.2,6.9],3:[0,0,.1,.7,-4.7,-7.2,4.8,6.6],
  4:[0,0,0,0,0,0,0,-6],5:[0,0,0,-.1,.2,-2.3,-.2,4.1],
  6:[0.0,-0.0,0.0,-0.1,0.1,-1.9,3.6,3.8],
- // 7, 8 y 9 (y 10 = 7): ganancias de los 8 picos (que se solapan) reajustadas para que la huella por octavas
+ // 7, 8 y 9: ganancias de los 8 picos (que se solapan) reajustadas para que la huella por octavas
  // realizada reproduzca el perfil Sweetwater; ridge hacia las anteriores con el λ mayor cuyo error de desarrollo
  // (GuitarSet 00–02) es ≤ 0,30 dB; verificación con 03–05 (método de inst11): D-28 λ 0,5 (inst07); J-45 λ 1,0,
  // 0,30 → 0,24 dB; SJ-200 λ 0,2, 0,89 → 0,33 dB.
  7:[-3.6,0.6,1.9,-0.9,1.0,-0.1,0.6,0.6],8:[1.8,-1.0,0.0,0.2,-0.3,0.6,-0.9,-0.4],
  9:[5.4,1.4,-2.9,3.5,-7.2,1.3,0.2,-0.6],
+ // D-18 experimental. Contraste 209 de cuerdas e impactos sumado a la referencia D-28.
+ // Solo al elegir el perfil general. Los presets conservan sus ocho ganancias.
+ 10:[-3.6,0.3,2.1,-1.7,1.3,-0.3,0,0.6],
  11:[-3.6,-0.5,0.7,-2.2,6.0,-1.6,0.5,0.5],
  12:[0.0,0.0,0.0,0.0,0.1,0.4,-3.3,-4.0],13:[-0.0,-0.0,-0.0,-0.0,-0.1,-0.4,3.3,4.0],
  14:[0,-.1,-.2,-.1,.1,-1.5,.1,9],15:[1.1,1,.9,1.1,.3,1.7,-.5,-4],
  16:[1.7,2.6,1.3,-.6,-1.4,-2.5,-3.2,-2]
 };
-// D-18 (caoba) = D-28 (palo de rosa). Diferencial medido en tres fuentes (inst10): dos D-18 de 1936 y una
-// D-28 de 1935 en las mismas tomas (≤0,4 dB por octava, no se transfiere a tomas reservadas: 0,975 → 0,995 dB),
-// impactos de Rau D-18V/D-28 (3,99 → 3,72 dB, ganancias saturadas: modos de cada ejemplar) y seis Fylde
-// idénticas salvo fondo y aros (Carcagno et al., JASA 2018: diferencias marginales, indistinguibles a ciegas).
-// La voz 10 sigue a la 7 aunque se recalibre la D-28; su calibración de usuario sigue siendo propia.
-voicings[10]=voicings[7];
+// Curva de la D-18 anterior a 285, conservada aunque se revise la D-28.
+const previousD18=['Perfil anterior · base D-28',[-3.6,0.6,1.9,-0.9,1.0,-0.1,0.6,0.6]];
 // Edición acústica: no hay selector de pastilla (no hay conversión de pastilla eléctrica).
 // Un preset con instrument_source>0 (por ejemplo, importado de la eléctrica) se devuelve a 0 al
 // cargarse, para que no aplique una conversión que el usuario no ve. El motor 202v tampoco la
@@ -123,19 +122,33 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  function selectedCapture(v){
   return edition==='acoustic'&&acousticInputs[v]?.find(([,g])=>centers.every((f,i)=>Math.abs(store.params['instrument_'+f+'_db']-g[i])<.01));
  }
+ function d18Profile(v,gains){
+  if(edition!=='acoustic'||v!==10)return null;
+  const values=gains||centers.map(f=>store.params['instrument_'+f+'_db']);
+  const matches=bands=>bands.every((g,i)=>Math.abs(values[i]-g)<.01);
+  if(matches(previousD18[1]))return {caption:'Perfil anterior',status:'D-18 · '+previousD18[0],choice:previousD18};
+  if(matches(voicings[10]))return {caption:'Perfil experimental',status:'D-18 · EQ de 8 bandas experimental'};
+  const input=acousticInputs[10].find(([,bands])=>matches(bands));
+  if(input)return {caption:'D-28 con micrófono',status:'Activo · '+input[0]+' → D-18',choice:input};
+  return {caption:'Ajuste personal'};
+ }
  function showCapture(v,label){
   capture.replaceChildren();
   const options=acousticInputs[v];
   if(!options)return;
-  const selected=selectedCapture(v);
-  if(selected)signal.textContent='Activo · '+selected[0]+' → '+label;
+  const d18=d18Profile(v);
+  const selected=d18?.choice||selectedCapture(v);
+  if(d18?.status)signal.textContent=d18.status;
+  else if(selected)signal.textContent='Activo · '+selected[0]+' → '+label;
   const choices=options.slice();
+  if(v===10)choices.push(previousD18);
   if(!isDesignVoice(v))choices.push(['Volver al perfil general',voicings[v]]);
   for(const choice of choices){
    const button=document.createElement('button');
    button.type='button';
    button.textContent=(options.includes(choice)?'Entrada específica · ':'')+choice[0];
    button.setAttribute('aria-pressed',String(selected===choice));
+   if(choice===previousD18&&selected===choice)button.disabled=true;
    button.onclick=()=>{
     if(Number(store.params.instrument_voice)!==v)return;
     if(commit(v,choice[1],choice[0]+' · '+label)){rememberActive();gallery.close();}
@@ -161,6 +174,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  direct.onclick=()=>{if(useOriginal())gallery.close();};
  gallery.querySelector('header button').onclick=()=>gallery.close();
  document.body.append(gallery);
+ let d18Note;
  const choose=document.createElement('button');choose.type='button';select.hidden=true;select.after(choose);
  choose.onclick=openGallery;
  for(const [id,label] of targets[edition]){
@@ -169,34 +183,38 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const caption=document.createElement('span');caption.textContent=label;
   if(id>=33)card.dataset.character=id>=39?'Nylon':id%2?'Vintage':'Tech';
   if(edition==='acoustic'&&id===10){
-   const note=document.createElement('small');note.textContent='Base D-28 · calibrable';note.style.display='block';caption.append(note);
+   d18Note=document.createElement('small');d18Note.style.display='block';caption.append(d18Note);
   }
   card.append(image,caption);gallery.querySelector('.ii-gallery-grid').append(card);
   card.onclick=()=>{
    rememberActive();
    const profile=remembered.get(id)||{voice:id,gains:voicings[id]};
    if(!commit(profile.voice,profile.gains,'Perfil de entrada · '+label))return;
-   if(Number(select.value)!==id){select.value=String(id);q('.ii-target').value='';show();}
-   choose.textContent=label;gallery.close();
+   syncActiveTarget();gallery.close();
    anchor.dispatchEvent(new CustomEvent('benzai-instrument-selected',{bubbles:true,detail:{label}}));
   };
  }
  function openGallery(preview){
   syncActiveTarget();
   const voice=Number(store.params.instrument_voice);
+  if(d18Note){
+   // The card describes the profile it will restore, even after switching to another guitar.
+   const saved=voice===10?null:remembered.get(10)?.gains||voicings[10];
+   d18Note.textContent=d18Profile(10,saved).caption;
+  }
   direct.setAttribute('aria-pressed',String(!voice));
   for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(!!voice&&card.dataset.id===select.value));
   const active=voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===voice)?.[1];
   resume.hidden=voice!==0||!previousProfile;
   if(previousProfile)resume.textContent='Reactivar '+(previousProfile.voice===1?'ProBucker 3 → TV Classic':targets[edition].find(([id])=>id===previousProfile.voice)?.[1]||'emulación');
   const isVoicing=isDesignVoice(voice);
-  signal.textContent=voice===0?'Señal original · emulación desactivada':(isVoicing&&instrumentReference[voice]?'Perfil de referencia · ':isVoicing?'Perfil tonal de diseño · ':'Emulación activa · ')+(active||voice);
+  signal.textContent=voice===0?'Señal original · emulación desactivada':(voice>=7&&voice<=16?'EQ de 8 bandas · ':voice===40||voice===41?'Recreación tonal · ':voice>=33?'Diseño propio · ':isVoicing?'Perfil tonal · ':'Emulación activa · ')+(active||voice);
   if(edition==='acoustic')showCapture(voice,active);
   if(preview?.values){
    const current=String(preview.values.instrument_voice);
    direct.setAttribute('aria-pressed','false');
    for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
-   signal.textContent='Probador · Benzai '+preview.model+' · elige un modelo para comparar.';
+   signal.textContent='Probador · GuitAIr '+preview.model+' · elige un modelo para comparar.';
    resume.hidden=true;
    showCapture(0,'');
   }
@@ -241,6 +259,8 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   }
   const active=Number(store.params.instrument_voice);
   const current=targets[edition].find(([id])=>id===active);
+  const d18=d18Profile(active);
+  if(d18?.status){status(d18.status);return;}
   const inputProfile=selectedCapture(active);
   if(inputProfile){status('Activo · '+inputProfile[0]+' → '+current[1]);return;}
   const measuredPair=active===15&&centers.every((frequency,i)=>Math.abs(store.params['instrument_'+frequency+'_db']-fashionTo4001[i])<.01);
@@ -252,7 +272,7 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const changes={instrument_voice:voice};
   centers.forEach((f,i)=>changes['instrument_'+f+'_db']=gains?.[i]||0);
   if(voice&&store.params.bypass)changes.bypass=false;
-  try{apply(changes,label);status(label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
+  try{apply(changes,label);status(d18Profile(voice,gains)?.status||label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
  }
  q('.ii-bypass').onclick=useOriginal;
  q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
@@ -282,9 +302,9 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
  let lastVoice;
  function syncActiveTarget(){
   const voice=Number(store.params.instrument_voice);
-  if(voice===lastVoice)return;
+  const target=voice===1?2:voice>16&&voice<=32?voice-16:voice;
+  if(voice===lastVoice&&(!voice||Number(select.value)===target))return;
   lastVoice=voice;
-  const target=voice===1?2:voice;
   if(targets[edition].some(([id])=>id===target)&&Number(select.value)!==target){
    select.value=String(target);
    q('.ii-target').value='';

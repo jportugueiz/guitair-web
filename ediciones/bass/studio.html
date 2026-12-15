@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-edition="bass">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GuitAIr Studio PRO</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="./assets/benzai/guitair-icon.svg">
 <link rel="stylesheet" href="./studio-daw.css?v=eq81">
 <link rel="stylesheet" href="./led-eq.css?v=eq81">
 <link rel="stylesheet" href="./studio-eq.css?v=eq81">
-<link rel="stylesheet" href="../studio-black.css?v=1">
+<link rel="stylesheet" href="../studio-black.css?v=lanes107">
+<link rel="stylesheet" href="../studio-views.css?v=116">
 </head>
-<body>
+<body data-view="all">
 <header class="bar">
-  <div class="logo"><b>GuitAIr</b><span>ESTUDIO</span></div>
+  <div class="logo"><img src="./assets/benzai/guitair-logo.svg" alt="GuitAIr powered by Benzai" width="122" height="22"><span>ESTUDIO</span></div>
   <div class="transport" role="toolbar" aria-label="Transporte">
     <button id="t-home" aria-label="Ir al inicio" title="Inicio · Inicio / Enter">⏮</button>
     <button id="t-stop" aria-label="Detener" title="Detener">■</button>
@@ -29,9 +30,28 @@
   <div class="transport">
     <button id="t-click" class="tog" title="Metrónomo · C" aria-label="Metrónomo">CLIC</button>
   </div>
-  <div class="right"><span id="hdr-lufs" class="chip lufs" title="Sonoridad integrada de la mezcla">— LUFS</span><button id="ai-open" title="AInstein ingeniero: mezcla asistida y máster a un destino">AInstein</button><button id="export" class="primary">Exportar</button></div>
+  <div class="right"><span id="hdr-lufs" class="chip lufs" title="Sonoridad integrada de la mezcla">— LUFS</span><button id="ai-open" hidden title="AInstein ingeniero: mezcla asistida y máster a un destino">AInstein</button><button id="export" class="primary">Exportar</button></div>
 </header>
-<nav class="tools2" aria-label="Edición y vista">
+<nav id="studio-views" aria-label="Vistas de Estudio">
+<button id="guide-open" aria-haspopup="dialog">Ayuda · AInstein</button>
+<button data-mode="all">General</button>
+<button data-mode="record" title="Preparar pistas. Pulsa el círculo rojo para grabar.">Grabar</button>
+<button data-mode="edit">Editar</button>
+<button data-mode="mix">Mezclar</button>
+<button data-mode="master">Masterizar</button>
+<select id="lane-size" aria-label="Altura de pistas"><option>Pista · Normal</option><option value="144">Pista · Grande</option><option value="208">Pista · XL</option><option value="288">Pista · XXL</option></select>
+<button id="show-browser" aria-pressed="false">Archivos</button>
+<button id="show-inspector" aria-pressed="false">Inspector</button>
+<button id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa">⛶ <span>Pantalla completa</span></button>
+</nav>
+<dialog id="studio-guide" aria-labelledby="guide-title">
+<div class="guide-head"><strong id="guide-title">AInstein · Estudio</strong><button id="guide-engineer" title="Abrir el ingeniero para analizar, mezclar y masterizar">Ingeniero de mezcla</button><button id="guide-close">Cerrar ✕</button></div>
+<div class="guide-main"><div class="guide-side"><div id="guide-chat" role="log" aria-label="Preguntas de esta sesión" aria-live="polite"></div><form id="guide-search"><label for="guide-question">Pregunta sobre Estudio</label><input type="search" id="guide-question" maxlength="300" placeholder="¿Cómo mezclo las pistas?"><button>Enviar</button></form>
+<div id="guide-answer" role="status"></div><div id="guide-topics" aria-label="Manual de Estudio"></div></div>
+<div class="guide-screen"><div class="guide-caption"><h2 id="guide-name"></h2><button id="guide-go">Mostrar en Estudio ↗</button></div><video controls playsinline preload="metadata" aria-labelledby="guide-name"></video>
+<div id="guide-steps" aria-label="Pasos del video"></div><p id="guide-tip"></p><div class="guide-controls"><button id="guide-prev">‹ Anterior</button><button id="guide-repeat">Repetir</button><button id="guide-next">Siguiente ›</button></div></div></div>
+</dialog>
+<nav id="tools-row" class="tools2" aria-label="Edición y vista">
   <div class="tools" role="toolbar" aria-label="Herramientas de edición">
     <button id="e-undo" aria-label="Deshacer" title="Deshacer · Ctrl+Z">↶</button><button id="e-redo" aria-label="Rehacer" title="Rehacer · Ctrl+Shift+Z">↷</button>
     <i class="sep"></i>
@@ -42,7 +62,7 @@
     <select id="grid" title="Valor de cuadrícula" aria-label="Valor de cuadrícula"><option value="1">1 compás</option><option value="0.25" selected>1/4</option><option value="0.125">1/8</option><option value="0.0625">1/16</option></select>
   </div>
   <div class="recopts" role="toolbar" aria-label="Grabación"><button id="t-punch" class="tog" title="Punch: graba solo dentro del ciclo">PUNCH</button><button id="t-count" class="tog on" title="Cuenta previa de 1 compás">PRE 1</button></div>
-  <div class="view" role="toolbar" aria-label="Vista"><button id="z-fit" title="Ver todo · Z" aria-label="Ver todo">⤢</button><select id="wave-scale" aria-label="Altura de onda" title="Altura visual de la onda"><option value="1">Onda ×1</option><option value="2">Onda ×2</option><option value="4">Onda ×4</option><option value="8">Onda ×8</option><option value="16">Onda ×16</option></select><button id="z-out" title="Alejar · −" aria-label="Alejar">−</button><button id="z-in" title="Acercar · +" aria-label="Acercar">+</button><button id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button><button id="help" title="Atajos · ?" aria-label="Atajos de teclado">?</button></div>
+  <div class="view" role="toolbar" aria-label="Vista"><button id="z-fit" title="Ver todo · Z" aria-label="Ver todo">⤢</button><select id="wave-scale" aria-label="Altura de onda" title="Altura visual de la onda"><option value="1">Onda ×1</option><option value="2">Onda ×2</option><option value="4">Onda ×4</option><option value="8">Onda ×8</option><option value="16">Onda ×16</option></select><button id="z-out" title="Alejar · −" aria-label="Alejar">−</button><button id="z-in" title="Acercar · +" aria-label="Acercar">+</button><button id="help" title="Atajos · ?" aria-label="Atajos de teclado">?</button></div>
 </nav>
 <div class="work">
   <aside class="browser">
@@ -57,12 +77,12 @@
     <div class="ruler-row"><div class="corner"><button disabled data-session-start id="add-track" title="Nueva pista de audio · Ctrl+T">+ Pista</button><button disabled data-session-start id="add-bus" title="Nuevo bus auxiliar · Ctrl+Mayús+T">+ Bus</button><button disabled data-session-start id="add-vca" title="Nuevo VCA">+ VCA</button><span id="proj-name" contenteditable="true" spellcheck="false">Proyecto sin título</span></div><div id="rspace" class="lcont"><canvas id="ruler" height="34"></canvas><i id="playhead" aria-hidden="true"></i></div></div>
     <div id="lanes"></div>
     <div id="cursor"></div>
-    <div id="empty" class="empty"><h3>Tu sesión está vacía</h3><p>Elige una toma a la izquierda, arrastra audio, o pulsa <b>+ Pista</b>, arma ● y graba.</p></div>
+    <div id="empty" class="empty"><h3>Tu sesión está vacía</h3><p>Elige una toma en General, arrastra audio, o pulsa <b>+ Pista</b>, activa R y graba.</p></div>
   </section>
   <aside class="inspector" id="inspector"></aside>
 </div>
 <section class="console" id="console">
-  <div class="console-head"><span>MEZCLADOR</span><button id="console-toggle" aria-label="Mostrar u ocultar el mezclador" title="Mostrar / ocultar mezclador · X">▾</button></div>
+  <div class="console-head"><span id="mixer-label">MEZCLADOR</span><button id="console-toggle" aria-label="Mostrar u ocultar el mezclador" title="Mostrar / ocultar mezclador · X">▾</button></div>
   <div class="strips" id="strips"></div>
 </section>
 <footer class="status"><span id="status" role="status">Cargando sesión…</span><span><span id="saved"></span> · <span id="rate"></span></span></footer>
@@ -82,6 +102,6 @@
 <dialog id="dlg-help"><form method="dialog" class="dlg wide"><h2>Atajos de teclado</h2>
   <div class="keys"><span><kbd>Espacio</kbd> reproducir / pausa</span><span><kbd>R</kbd> grabar</span><span><kbd>Enter</kbd> al inicio</span><span><kbd>L</kbd> ciclo</span><span><kbd>C</kbd> metrónomo</span><span><kbd>S</kbd> dividir</span><span><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicar</span><span><kbd>Supr</kbd> borrar</span><span><kbd>F</kbd> / <kbd>Mayús</kbd>+<kbd>F</kbd> fundidos</span><span><kbd>N</kbd> normalizar</span><span><kbd>M</kbd> marcador</span><span><kbd>G</kbd> cuadrícula</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</span><span><kbd>Ctrl</kbd>+<kbd>T</kbd> pista nueva</span><span><kbd>X</kbd> mezclador</span><span><kbd>Z</kbd> ver todo</span><span><kbd>+</kbd>/<kbd>−</kbd> zoom</span><span><kbd>Alt</kbd>+arrastrar: sin cuadrícula</span><span><kbd>Mayús</kbd>+arrastrar en la regla: ciclo</span><span><kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>B</kbd> separar (Pro Tools)</span><span><kbd>A</kbd> carriles de automatización</span><span><kbd>Q</kbd> mezcla / referencia A/B</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> guardar</span><span><kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>T</kbd> bus nuevo</span><span><kbd>Ctrl</kbd>+<kbd>←/→</kbd> compás</span><span>Toma: arrastra para comping</span><span>Automatización: clic = punto, doble clic = borrar, <kbd>Alt</kbd>+arrastrar = curva</span></div>
   <menu><button value="ok" class="primary">Entendido</button></menu></form></dialog>
-<script type="module" src="./studio-daw.js?v=voices82"></script>
+<script type="module" src="./studio-daw.js?v=245"></script>
 </body>
 </html>

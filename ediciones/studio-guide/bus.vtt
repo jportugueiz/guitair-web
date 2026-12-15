@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.620
+Pulsa más bus para crear un canal auxiliar.
+
+00:00:04.620 --> 00:00:12.940
+Selecciona una pista y asigna su salida al bus. Así puedes procesar varias pistas juntas.
+
+00:00:12.940 --> 00:00:17.820
+Crea un canal de control con el botón más uve ce a.
+
+00:00:17.820 --> 00:00:25.470
+Asígnalo en el inspector para manejar varios niveles juntos sin cambiar la ruta del audio.

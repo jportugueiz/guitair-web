@@ -1,5 +1,5 @@
-import {wirePedals,disconnectPedals} from './lab-pedales/rack.js?v=fx98';
-import {listDevices,openInput,bounded} from './capture-io.js?v=fx94';
+import {wirePedals,disconnectPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=292';
+import {listDevices,openInput,bounded} from './capture-io.js?v=154';
 import {BapSpectrum} from './vendor/bap/spectrum.js';
 const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
 const normalizeAction = name => String(name).replace(/[_ -]/g, '').toLowerCase();
@@ -78,8 +78,8 @@ export class PedalAudio {
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
       const [response] = await Promise.all([
-        fetch(new URL('./pedal-dsp-208v.wasm?v=vivo-3', import.meta.url)),
-        context.audioWorklet.addModule(new URL('./worklet-208-led83.js?v=led83', import.meta.url)),
+        fetch(new URL('./pedal-dsp-315electric.wasm?v=315', import.meta.url)),
+        context.audioWorklet.addModule(new URL('./worklet-224margin.js?v=224', import.meta.url)),
       ]);
       if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');
       const module = await WebAssembly.compile(await response.arrayBuffer());
@@ -110,12 +110,12 @@ export class PedalAudio {
       this.inputInfo = track ? { label: track.label, ...(track.getSettings?.() || {}) } : null;
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
       const node = this.node = new AudioWorkletNode(context, 'pedalera-dsp', {
-        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
         processorOptions: { module, channel, params: this.params },
       });
       let markReady,blocks=0,peakIn=0,peakOut=0,postPlayback
-      const flowing=live&&new Promise(resolve=>{markReady=resolve})
+      const flowing=stream&&new Promise(resolve=>{markReady=resolve})
       const ready = new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('El motor de audio no respondió.')), 20000);
         this.cancelReady = () => { clearTimeout(timeout); reject(new Error('Inicio de audio cancelado.')); };
@@ -132,7 +132,7 @@ export class PedalAudio {
               blocks++
               peakIn=Math.max(peakIn,data.metrics.input_peak||0)
               peakOut=Math.max(peakOut,data.metrics.output_peak||0)
-              if(blocks>=2&&peakIn>.001&&peakOut>.0001){
+              if(blocks>=2&&(!live||(peakIn>.001&&peakOut>.0001))){
                 markReady();markReady=null
               }
             }
@@ -160,6 +160,10 @@ export class PedalAudio {
       this.inputChannel = channel;
       this.sourceGain=context.createGain();this.source.connect(this.sourceGain);
       await wirePedals(context,this.sourceGain,node,channel);
+      this.sourceGain.connect(node,0,1);
+      const keyUpdate=()=>node.port.postMessage({type:'gate-key',active:!!(pedalMask()&15)});
+      this.unwatchKey=watchPedalMask(keyUpdate);
+      keyUpdate();
       if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.');
       await this.connectOutput(node,context,live);
       if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.');
@@ -169,7 +173,7 @@ export class PedalAudio {
       });
       context.onstatechange = () => {
         if (this.stopping || this.epoch !== epoch) return;
-        if (this.starting && live) return;
+        if (this.starting && stream) return;
         if (context.state === 'running') this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
         else if (context.state === 'suspended' || context.state === 'interrupted') {
           this.status(context.state, 'Audio interrumpido. Pulsa Iniciar para reconectar.');
@@ -193,6 +197,16 @@ export class PedalAudio {
           'E15 · El motor avanza pero la reproducción 7/8 está detenida.':
           'E16 · Se interrumpió el motor al iniciar la reproducción en 7/8.',live.signal)
         if (this.epoch!==epoch) throw new Error('Inicio de audio cancelado.')
+      }
+      // Ready only confirms module initialization. A silent input is valid,
+      // but a stalled worklet must never be reported as running.
+      if(stream&&!live){
+        const start=context.currentTime
+        await bounded(flowing,5000,()=>context.currentTime-start<.15
+          ?'E12A · Reloj de audio detenido. Comprueba la salida y prueba frecuencia automática.'
+          :'E12B · El motor no devuelve bloques de audio. Revisa la salida elegida y vuelve a iniciar.',capture.signal)
+        if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.')
+        if(track.readyState==='ended')throw Error('E4 · Se perdió la entrada mientras iniciaba el motor.')
       }
       if (demoBuffer) this.source.start();
       const base = Number.isFinite(context.baseLatency) ? context.baseLatency * 1000 : null;
@@ -233,7 +247,7 @@ export class PedalAudio {
     }
     try { this.source?.stop?.(); } catch { /* A source may already have ended. */ }
     this.source?.disconnect();
-    disconnectPedals();this.sourceGain?.disconnect();this.sourceGain=null;
+    this.unwatchKey?.();this.unwatchKey=null;disconnectPedals();this.sourceGain?.disconnect();this.sourceGain=null;
     this.stream?.getTracks().forEach(track => track.stop());
     this.node = this.source = this.stream = null;
     this.demoMode = false;
