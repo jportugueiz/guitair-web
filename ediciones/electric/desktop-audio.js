@@ -1,5 +1,5 @@
 import {monitorLevel} from './monitor-level196.js'
-import {bypassPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=292'
+import {bypassPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=324'
 import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=orbit307'
 import {ampLevel} from '../amp-levels.js?v=level110'
 const edition=document.documentElement.dataset.edition
@@ -8,7 +8,7 @@ import {routeOutput} from './fx-routing.js?v=route146';
 import {observeOutputLevel} from '../output238.mjs?v=317';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=321';
+import {PedalAudio as BrowserAudio} from './audio.js?v=324';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{

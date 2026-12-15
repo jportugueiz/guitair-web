@@ -47,7 +47,7 @@ async function renderPreview(bridge,seconds,params,asBuffer=false){
   params=recordedInput(params);
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
-  bridge.module??=bytes(asset('./pedal-dsp-321electric.wasm?v=321')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
+  bridge.module??=bytes(asset('./pedal-dsp-324electric.wasm?v=324')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
   bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di-78.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
   const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-224margin.js?v=224'))]);
   if(di.duration+.0001<seconds)throw Error('La pista DI está incompleta.');
@@ -117,7 +117,7 @@ export class WebBridge{
       });
       this.previewContexts.set(context,loaded);
     }
-    this.module??=bytes(asset('./pedal-dsp-321electric.wasm?v=321')).then(data=>WebAssembly.compile(data)).catch(error=>{
+    this.module??=bytes(asset('./pedal-dsp-324electric.wasm?v=324')).then(data=>WebAssembly.compile(data)).catch(error=>{
       this.module=null;throw error;
     });
     const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);

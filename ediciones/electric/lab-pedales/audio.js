@@ -25,6 +25,7 @@ class Banco extends AudioWorkletProcessor {
 
     // Ajuste solo de exceso de energía después del último circuito activo.
     // Cada nodo de este banco es mono. No se enlazan los dos detectores.
+    this.dryFixed=0
     this.driveTime=-Math.expm1(-1/(.025*sampleRate))
     this.driveQuick=-Math.expm1(-1/(.0005*sampleRate))
     this.driveSlew=-Math.expm1(-1/(.004*sampleRate))
@@ -175,7 +176,12 @@ class Banco extends AudioWorkletProcessor {
     const ref=(1-remaining)*dry
     const level=this.driveLevel+=(this.driveWant-this.driveLevel)*this.driveLevelRate
     const dry2=ref*ref,wet2=wet*wet/Math.max(.0001,level*level)
-    this.dryShort+=this.driveQuick*(dry2-this.dryShort)
+    // Al llegar a un punto fijo, el producto más grande del detector
+    // ya redondea exactamente a cero en Float64. Mantener el valor original
+    // y seguir procesando el circuito, el detector húmedo y cada nueva nota.
+    if(dry2===0&&this.dryShort!==this.dryFixed&&this.dryShort<1e-305&&this.dryShort*this.driveQuick===0)this.dryFixed=this.dryShort
+    const fixed=dry2===0&&this.dropLeft===0&&this.pauseLeft===0&&this.dryShort===this.dryFixed&&this.dryLong===this.dryFixed
+    if(!fixed)this.dryShort+=this.driveQuick*(dry2-this.dryShort)
     this.wetShort+=this.driveQuick*(wet2-this.wetShort)
     // Exigir una caída superior a 31 dB y comprobar cada nueva muestra
     // hasta completar 1,25 ms. Así un cruce de cero grave no vacía por sí
@@ -205,7 +211,7 @@ class Banco extends AudioWorkletProcessor {
     }else if(this.pauseLeft>this.pauseFrames&&this.dryShort>1e-7)this.pauseLeft=this.pauseFrames
     // La vía rápida detecta cortes, reentradas y fundidos breves. Seguir
     // cada cruce de cero deformaría las notas graves y tenues sostenidas.
-    if(this.dryShort<1e-6&&this.dryShort<this.dryLong*.01)this.pauseLeft=this.pauseFrames
+    if(!fixed&&this.dryShort<1e-6&&this.dryShort<this.dryLong*.01)this.pauseLeft=this.pauseFrames
     if(this.dryLong<1e-7&&this.dryShort<1e-7)this.driveArmed=true
     if(this.driveArmed&&this.dryShort>1e-6&&this.dryLong<1e-6&&this.dryShort>12*this.dryLong){
       this.driveArmed=false
@@ -216,7 +222,7 @@ class Banco extends AudioWorkletProcessor {
     if(paused)this.pauseLeft--
     const ramp=paused?Math.min(1,1.33*this.pauseLeft/this.pauseFrames):0
     const rate=this.driveTime+ramp*ramp*ramp*(this.driveQuick-this.driveTime)
-    this.dryLong+=rate*(dry2-this.dryLong)
+    if(!fixed||drop)this.dryLong+=rate*(dry2-this.dryLong)
     this.wetLong+=rate*(wet2-this.wetLong)
     // Un volumen de salida superior al centro sigue funcionando en la nota,
     // sin trasladar ese refuerzo a las pausas silenciosas.
@@ -251,7 +257,7 @@ class Banco extends AudioWorkletProcessor {
     }
     let target=loud>allowed&&loud>1e-24?Math.sqrt(allowed/loud):1
     let speed=this.dryLong<1e-6&&target<this.driveGain*.5?1:
-      paused||this.dryShort>this.dryLong*4?this.driveQuick:
+      paused||(!fixed&&this.dryShort>this.dryLong*4)?this.driveQuick:
       this.driveSlew+quiet*(this.driveQuiet-this.driveSlew)
     // El circuito entrante puede elevar el fondo antes de que se asiente
     // la medida larga. Limitarlo solo durante el cambio de combinación.

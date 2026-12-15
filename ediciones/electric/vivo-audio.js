@@ -8,7 +8,7 @@ export class WebAdapter {
   async start({ worker, params, inputId = '', channel = 0, demoUrl = null } = {}) {
     if (this.audio) await this.stop();
     try {
-      const { PedalAudio } = await import('./desktop-audio.js?v=292');
+      const { PedalAudio } = await import('./desktop-audio.js?v=324');
       this.audio = new PedalAudio({ onMetrics: m => this.onMetrics?.(m), onStatus: s => this.onStatus?.(s) });
       this.audio.set(params);
       await this.audio.start({ inputId, channel, demoUrl });

@@ -53,7 +53,7 @@ export async function wirePedals(ctx,src,dst,channel){
    status?.('Error de pedales · señal directa')
  }
  try{
-   for(const file of ['circuitos','audio'])await ctx.audioWorklet.addModule(new URL('./'+file+'.js?v=307',import.meta.url))
+   for(const file of ['circuitos','audio'])await ctx.audioWorklet.addModule(new URL('./'+file+'.js?v=324',import.meta.url))
    // Si el navegador no admite el módulo, conservar el procesador JS.
    const optionalModule=async file=>{
      try{

@@ -4,7 +4,7 @@ import {mountComparison} from './guitar-comparison.js?v=level110';
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=317';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp148';
-import {mountToneFinder} from './tone-finder.js?v=voices82';
+import {mountToneFinder} from './tone-finder.js?v=324';
 import {layouts,assets} from './amp-editor-layouts.js?v=294';
 import {PANELS,mountAmpPanel,drawAmpMeters,guardDialDrag} from './amp-editor-panel.js?v=236';
 import {profiles,micChain,printMic,wavBlob,micDefaults} from './amp-editor-mic.js?v=export-55';

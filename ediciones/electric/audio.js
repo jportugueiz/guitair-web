@@ -1,4 +1,4 @@
-import {wirePedals,disconnectPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=292';
+import {wirePedals,disconnectPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=324';
 import {listDevices,openInput,bounded} from './capture-io.js?v=154';
 import {BapSpectrum} from './vendor/bap/spectrum.js';
 const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
@@ -78,7 +78,7 @@ export class PedalAudio {
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
       const [response] = await Promise.all([
-        fetch(new URL('./pedal-dsp-321electric.wasm?v=321', import.meta.url)),
+        fetch(new URL('./pedal-dsp-324electric.wasm?v=324', import.meta.url)),
         context.audioWorklet.addModule(new URL('./worklet-224margin.js?v=224', import.meta.url)),
       ]);
       if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');

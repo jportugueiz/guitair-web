@@ -49,8 +49,8 @@ async function cachedBank(hash){
 // se leen de web-bridge.js (el mismo que carga la pedalera); como último recurso, los nombres base.
 async function engineFiles(hint){
  if(hint?.wasm&&hint?.worklet)return hint;
- let wasm='./pedal-dsp.wasm',worklet='./worklet.js';
- try{const src=await get('./web-bridge.js?v=voices82','text');
+ let wasm='./pedal-dsp-324electric.wasm',worklet='./worklet-224margin.js';
+ try{const src=await get('./web-bridge.js?v=324','text');
   const w=src.match(/['"`](\.\/pedal-dsp[\w.-]*\.wasm)/),k=src.match(/['"`](\.\/worklet[\w.-]*\.js)/);
   if(w)wasm=w[1];if(k)worklet=k[1];}catch{}
  return {wasm,worklet};
