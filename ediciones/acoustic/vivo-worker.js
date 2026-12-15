@@ -2,7 +2,7 @@
 // la web, o reenviada desde el host nativo en el escritorio), sigue la partitura y decide las escenas.
 // Envía al hilo de la página: 'commit' (en cuanto se decide) y 'state' (~15 por segundo) para la pantalla.
 import { FeatureExtractor, ScoreFollower, STATES, calibrateFromTake, calibrateWithClick } from './vivo-follower.js?v=vivo-4';
-import { Conductor } from './vivo-conductor.js?v=vivo-4';
+import { Conductor } from './vivo-conductor.js?v=oido322';
 import { EnsayoFollower, HybridFollower, ensayoValido, learnRehearsal, compactFrame } from './vivo-ensayo.js?v=vivo-4';
 
 let map = null, fe = null, fol = null, con = null, tapPort = null, rate = 48000, feOpts = {};

@@ -1,9 +1,9 @@
 // GuitAIr · Modo Vivo · conductor: decide CUÁNDO aplicar cada escena a partir de la posición del seguidor.
 //
 // Pre-armado: el cambio queda hecho ANTES de la primera nota de la nueva sección. Se dispara en la
-// última nota/compás de la sección anterior cuando el tiempo estimado hasta la frontera (a la velocidad
-// con la que el músico viene tocando) cabe en la rampa, o en cuanto la última nota se apaga / el músico
-// se detiene. Con "trails" en el motor, apagar delay/reverb no corta las colas.
+// último compás de la sección anterior cuando el tiempo estimado hasta la frontera (a la velocidad
+// con la que el músico viene tocando) cabe en la rampa y todavía está tocando.
+// Una pausa mantiene la escena. La mano del músico siempre puede cambiarla.
 // Política de seguridad (INFORME autopilot §3.5): sin confianza no hay cambio; +3 dB como máximo de
 // golpe; rampa ≥ 600 ms en subidas; perdido = mantener escena; la mano del músico siempre gana.
 
@@ -51,6 +51,12 @@ export class Conductor {
     const dt = this.lastT == null ? 0 : Math.min(0.1, st.t - this.lastT); this.lastT = st.t;
     if (st.state === STATES.FOLLOW) { if (this.followSince == null) { this.followSince = st.t; this.followPlay = 0; } else if (!st.silent) this.followPlay += dt; } else this.followSince = null;
     if (this.mode !== 'auto' || !this.autoAllowed) return out;
+    // La estimación aún puede avanzar unas tramas después de callar. Frenar tanto
+    // el prearmado como la recuperación reactiva y las propuestas en ese intervalo.
+    if (st.silent || st.silentFor > 0) {
+      if (st.silentFor >= 0.6) { this.followSince = null; this.repeatSince = null; }
+      return out;
+    }
     if (st.frozen || st.state === STATES.FROZEN) return out;
     if (st.warning) return out;                                    // error del músico: la escena sigue al mapa, no al error
     const confident = st.state === STATES.FOLLOW;
@@ -95,10 +101,8 @@ export class Conductor {
     if (sn.flags?.manual) { this.propose(n, st, out); return out; }
     const safe = safeTransition(cur.params, this.targets[n], { transitionMs: sn.transitionMs ?? 300 });
     const rem = (qb - st.qNow) * st.secPerQ;                         // s hasta la frontera, a la velocidad actual
-    const evs = this.f.ref.events, isLastNote = (() => { for (let i = st.pos + 1; i < evs.length && evs[i].section === k; i++) if (evs[i].kind === 'note') return false; return true; })();
-    const ended = isLastNote && st.silentFor >= 0.12;               // la última nota se apagó / el músico se detuvo
     const lead = Math.max(0.06, this.leadBeats * st.secPerQ);       // margen por la latencia del seguidor
-    if (ended || rem <= safe.transitionMs / 1000 + lead) { this.armedFrom = k; this.armedPos = st.pos; this.armedMeasure = st.measure; out.push(this.commit(n, ended ? 'prearmado-silencio' : 'prearmado', st.t)); }
+    if (rem <= safe.transitionMs / 1000 + lead) { this.armedFrom = k; this.armedPos = st.pos; this.armedMeasure = st.measure; out.push(this.commit(n, 'prearmado', st.t)); }
     return out;
   }
   propose(k, st, out) { if (this.proposal?.section !== k) { this.proposal = { section: k, t: st.t }; out.push({ type: 'propose', section: k, t: st.t }); } }
