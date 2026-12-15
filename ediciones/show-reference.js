@@ -15,7 +15,7 @@ export function reference(id,file){
  })
 }
 export async function readScore(file,edition){
- const [reader,mapper]=await Promise.all(['vivo-score','vivo-map'].map(name=>import(new URL('./'+name+'.js?v=vivo-4',document.baseURI))))
+ const [reader,mapper]=await Promise.all(['vivo-score','vivo-map'].map(name=>import(new URL('./'+name+'.js?v='+(name==='vivo-score'?'midi327':'vivo-4'),document.baseURI))))
  const score=await reader.parseScore(new Uint8Array(await file.arrayBuffer()),file.name)
  const map=mapper.newMap({score,edition,partId:reader.guessPart(score,edition)})
  const length=map.score.measures.length

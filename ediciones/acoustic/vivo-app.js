@@ -1,6 +1,6 @@
 // GuitAIr · Modo Vivo · página de directo (tablet) + editor del mapa + setlist.
 // Carga solo lo necesario para tocar: motor de audio, Worker del seguidor y esta pantalla (no el Estudio).
-import { parseScore, guessPart } from './vivo-score.js?v=vivo-4';
+import { parseScore, guessPart } from './vivo-score.js?v=midi327';
 import { newMap, newSection, validateMap, sectionRanges, Setlist, cumulativeTargets, chainOf, sceneSubtitle, eventLabel, REVERB_TYPES, DELAY_COLORS, MOD_TYPES, baseName, guessChord, noteName } from './vivo-map.js?v=vivo-4';
 import { buildReference } from './vivo-follower.js?v=vivo-4';
 import { ensayoValido } from './vivo-ensayo.js?v=vivo-4';

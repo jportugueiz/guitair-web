@@ -1,4 +1,4 @@
-import {reference,readAudio,readScore,excerpt,timeline,time} from './show-reference.js?v=show-follow-1'
+import {reference,readAudio,readScore,excerpt,timeline,time} from './show-reference.js?v=midi327'
 import {followShow} from './show-follow.js?v=pausa325'
 // Manual shows run in the pedalboard's own audio graph, without a score or second input.
 const fx={
@@ -97,7 +97,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
    (wav?btn('play','▶ Ensayar')+'<select id="sh-mode" aria-label="Reproducir"><option value="part">Esta sección</option><option value="loop">Repetir sección</option><option value="all">Desde aquí hasta el final</option></select>':'')+
    '</div>'+(!wav&&!g.score?.notes?.length?'<label>Vuelve a vincular la partitura original para usar el seguimiento en escena <input type="file" id="sh-link" accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.xml,.mxl,.mid,.midi"></label>':'')+timeline(s,cursor)+'<div class="sh-line">'+btn('addPart','Dividir aquí',true)+btn('shift','Mover inicio aquí',false,pi?'':'disabled')+
    (wav?btn('find','Buscar sonido'):'')+'</div><details><summary>'+(g.bpm?g.bpm+' BPM '+(wav?'estimados':'iniciales'):'Tempo sin confirmar')+' · Ajustar guía</summary>'+
-   '<p>'+(wav?'El tempo y los cambios de intensidad son aproximados. Escucha antes de decidir. La búsqueda usa hasta 30 s de la sección.':'Las marcas de ensayo se importan al abrir la partitura. Selecciona un compás para dividirla.')+
+   '<p>'+(wav?'El tempo y los cambios de intensidad son aproximados. Escucha antes de decidir. La búsqueda usa hasta 30 s de la sección.':'Las marcas de ensayo se importan al abrir la partitura. En MIDI, una marca a mitad de compás se aplica desde el inicio de ese compás.')+
    ' El tempo se aplica a los sonidos de esta canción solo al confirmar.</p><form data-form="tempo"><input type="number" aria-label="BPM" min="30" max="300" name="name" value="'+(g.bpm||'')+'" placeholder="BPM" required><button>Aplicar tempo</button></form>'+
    (g.suggestions?.length?'<p>Posibles cambios de intensidad. Pulsa para situar el cursor.</p>'+g.suggestions.map(t=>btn('seek:'+t,time(t))).join(' '):'')+'</details></div>'
  }
@@ -111,12 +111,34 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
  async function linkScore(file){
   const id=job,s=song()
   if(!file)return
-  const {guide}=await readScore(file,edition)
+  const {guide,sections}=await readScore(file,edition)
   if(id!==job||s!==song())return
   if(!guide.score.notes.length||guide.length!==s.guide.length||guide.track!==s.guide.track)throw Error('La pista o los compases no coinciden. Elige la partitura original.')
-  s.guide.score=guide.score
+  const previous=s.guide.score,score=guide.score
+  let added=0
+  if(score.format==='midi'){
+   if(previous?.notes?.length&&(previous.notes.length!==score.notes.length||previous.notes.some((n,i)=>{
+    const next=score.notes[i]
+    return n.q!==next.q||n.dur!==next.dur||n.pitch!==next.pitch
+   })||previous.measures.some((m,i)=>m.q!==score.measures[i]?.q||m.len!==score.measures[i]?.len)))
+    throw Error('Las notas o la métrica no coinciden. Elige el MIDI original.')
+   // Dar prioridad a cada inicio ya editado. Las nuevas secciones heredan
+   // una copia del sonido que estaba en uso en ese punto del show.
+   const selected=part(),merged=[]
+   let i=0
+   for(const section of sections){
+    while(i<s.parts.length&&s.parts[i].start<=section.start)merged.push(s.parts[i++])
+    const prior=merged[merged.length-1]
+    if(!prior||prior.start===section.start||!score.measures[section.start].marks.length)continue
+    merged.push({...copy(prior),...section})
+    added++
+   }
+   s.parts=merged.concat(s.parts.slice(i))
+   pi=s.parts.indexOf(selected)
+  }else if(previous?.format==='midi')throw Error('Elige el MIDI original.')
+  s.guide.score=score
   save()
-  draw('Partitura vinculada. Conservamos las secciones y los sonidos del show.')
+  draw(added?'Secciones recuperadas del MIDI · '+added+'. Se conservaron tus sonidos.':'Partitura vinculada. Conservamos las secciones y los sonidos del show.')
  }
  function checkSplit(move=false){
   const s=song(),t=cursor
@@ -242,7 +264,9 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
    '<div class="sh-songs">'+sh.songs.map((x,i)=>'<div draggable="true" data-index="'+i+'">'+btn('song:'+i,num(i)+'　'+x.name,i===si)+btn('up:'+i,'↑',false,'aria-label="Subir canción" '+(i?'':'disabled'))+btn('down:'+i,'↓',false,'aria-label="Bajar canción" '+(i+1===sh.songs.length?'disabled':''))+'</div>').join('')+'</div>'+
    form('song','Canción sin archivo','Añadir')+
    (s?'<div class="sh-go"><small>EN ESCENA</small><p>'+(s.guide?.score?.notes?.length?(edition==='bass'?'Bajo manual. Para seguir la partitura, calibra el bajo en Más opciones.':'Prueba «Seguir mi guitarra» en ensayo. Para el concierto, usa el modo manual.'):'Tú cambias de sección. La referencia queda en silencio.')+'</p>'+btn('start','Empezar show',true)+btn('here','Tocar desde aquí')+'</div>':'')+
-   '<details><summary>Más opciones</summary><p>El repertorio se guarda automáticamente en este equipo.</p>'+btn('renameShow','Renombrar show')+'<p>Para calibrar el bajo o grabar un ensayo de referencia, abre el seguimiento avanzado. Conserva sus propios ajustes.</p><a href="./vivo.html" target="_blank" rel="noopener">Seguimiento con partitura ↗</a></details></aside><section>'
+   '<details><summary>Más opciones</summary><p>El repertorio se guarda automáticamente en este equipo.</p>'+btn('renameShow','Renombrar show')+
+   (s?.guide?.score?.format==='midi'&&s.guide.score.notes?.length?'<p>Vuelve a elegir el archivo original para añadir las secciones que faltan sin cambiar tus sonidos.</p>'+btn('recoverMidi','Recuperar secciones del MIDI')+'<input hidden type="file" id="sh-link" accept=".mid,.midi">':'')+
+   '<p>Para calibrar el bajo o grabar un ensayo de referencia, abre el seguimiento avanzado. Conserva sus propios ajustes.</p><a href="./vivo.html" target="_blank" rel="noopener">Seguimiento con partitura ↗</a></details></aside><section>'
    if(!s)html+='<h2>Añade tu primera canción</h2><p>Elige una guía para preparar las secciones o crea la canción sin archivo.</p>'+options()+'<p>Admite audio WAV o MP3 y partituras Guitar Pro, MusicXML o MIDI. La grabación usa la entrada activa o el micrófono predeterminado.</p>'
    else{
     html+='<div class="sh-line"><h2>'+esc(s.name)+'</h2>'+btn('renameSong','Renombrar')+btn('removeSong','Quitar canción')+'</div>'+tools(s)+'<nav class="sh-tabs">'+tabs(s)+(s.guide?'':btn('addPart','+ Sección'))+'</nav>'
@@ -383,7 +407,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
  d.ondragend=()=>drag=-1
  d.ondrop=e=>{e.preventDefault();const row=e.target.closest('[data-index]');if(row&&drag>=0)safe(()=>{stop();reorder(drag,+row.dataset.index)});drag=-1}
  d.onchange=e=>safe(()=>{
-  if(e.target.id==='sh-link'){stop();run(()=>linkScore(e.target.files[0]));return}
+  if(e.target.id==='sh-link'){const file=e.target.files[0];e.target.value='';stop();run(()=>linkScore(file));return}
   if(e.target.id==='sh-mode'){stop();return}
   if(e.target.files){stop();run(()=>loadFile(e.target.files[0],e.target.id==='sh-score'));return}
   if(e.target.id==='sh-list'){stop();cursor=0;db.active=+e.target.value;si=pi=0;save();draw()}
@@ -419,6 +443,7 @@ export function mountShow({store,audio,orbit,rack,apply,notify}){
   switch(a){
    case 'sources':addSource();return
    case 'manual':draw();$('form[data-form=song] input').focus();return
+   case 'recoverMidi':$('#sh-link').click();return
    case 'audio':case 'score':$('#sh-'+a).click();return
    case 'record':run(record);return
    case 'play':if(!wasPlaying)run(play);return

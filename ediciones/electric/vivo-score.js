@@ -82,7 +82,8 @@ export function parseMidi(data, name = '') {
   const hlen = dv.getUint32(4), ntr = dv.getUint16(10), div = dv.getUint16(12);
   if (div & 0x8000) throw new ScoreError('MIDI con división SMPTE: no admitido');
   const ppq = div; let i = 8 + hlen;
-  const score = newScore(name, 'midi');
+  const score = newScore(name, 'midi'), markers = [];
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
   for (let t = 0; t < ntr; t++) {
     if (i + 8 > u8.length || tag(i) !== 'MTrk') break;
     const size = dv.getUint32(i + 4); const trk = u8.subarray(i + 8, i + 8 + size); i += 8 + size;
@@ -95,6 +96,15 @@ export function parseMidi(data, name = '') {
         if (typ === 0x51 && ln === 3) score.tempos.push([tick / ppq, 60e6 / ((body[0] << 16) | (body[1] << 8) | body[2])]);
         else if (typ === 0x58 && ln >= 2) score.sigs.push([tick / ppq, body[0], 2 ** body[1]]);
         else if ((typ === 0x03 || typ === 0x04) && !tname) tname = String.fromCharCode(...body).trim();
+        else if (typ === 0x06 && body.length) {
+          // Una pista de marcas puede venir separada de la guitarra y no contener notas.
+          let label;
+          try { label = utf8.decode(body); }
+          catch { label = new TextDecoder('windows-1252').decode(body); }
+          label = label.replace(/[\x00-\x1f\x7f]/g, ' ').trim().normalize('NFC');
+          if (label) markers.push({ q: tick / ppq, label });
+          if (markers.length > MAX_NOTES) throw new ScoreError('Demasiadas marcas en el MIDI');
+        }
         else if (typ === 0x2f) break;
         continue;
       }
@@ -114,9 +124,18 @@ export function parseMidi(data, name = '') {
     }
     if (notes.length) score.parts.push({ id: 'T' + (t + 1), name: tname || 'Pista ' + (t + 1), program, notes, tab: false });
   }
-  if (!score.sigs.length) score.sigs = [[0, 4, 4]];
+  if (!score.sigs.some(([q]) => q === 0)) score.sigs.unshift([0, 4, 4]);
   let end = 0; for (const p of score.parts) for (const n of p.notes) end = Math.max(end, n.q + n.dur);
   score.measures = measuresFromSigs(score.sigs, end);
+  // El mapa cambia por compases. Una marca intermedia pertenece al compás
+  // que la contiene. Conservar la primera etiqueta al duplicarla entre pistas.
+  const seen = new Set();
+  for (const { q, label } of markers.sort((a, b) => a.q - b.q)) {
+    const m = score.measures[measureAt(score, q)];
+    if (!m || q >= m.q + m.len) continue;
+    const key = m.n + ':' + label.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); (m.marks ??= []).push(label); }
+  }
   return finish(score);
 }
 
