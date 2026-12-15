@@ -19,6 +19,38 @@ export function detector(){
   };
 }
 
+// Medir ambos canales después del volumen de escucha y del limitador.
+// Una rama de análisis en paralelo conserva el recorrido de la señal.
+export function observeOutputLevel(output){
+  const ctx=output.context;
+  const split=ctx.createChannelSplitter(2);
+  output.connect(split);
+  const size=2**Math.ceil(Math.log2(ctx.sampleRate/15));
+  const channels=[0,1].map(index=>{
+    const meter=ctx.createAnalyser();
+    meter.fftSize=size;
+    split.connect(meter,index);
+    return meter;
+  });
+  const wave=new Float32Array(size);
+  return {
+    read(metrics){
+      let peak=0,energy=0;
+      for(const channel of channels){
+        channel.getFloatTimeDomainData(wave);
+        for(let i=0;i<size;i++){
+          const value=wave[i];
+          peak=Math.max(peak,Math.abs(value));
+          energy+=value*value;
+        }
+      }
+      metrics.output_peak=peak;
+      metrics.output_rms=Math.sqrt(energy/(2*size));
+    },
+    disconnect(){output.disconnect(split);split.disconnect();}
+  };
+}
+
 export function monitorOutput(){
   const detail=document.getElementById('engine-detail');
   if(!detail||document.getElementById('output-warning'))return;

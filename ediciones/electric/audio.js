@@ -105,6 +105,7 @@ export class PedalAudio {
       if (!live && outputId && outputId !== 'default') {
         if (context.setSinkId) { try { await bounded(context.setSinkId(outputId),8000,'E11 · La selección de salida no respondió.'); } catch (e) { if(e.message?.startsWith('E11'))throw e; this.outputNote = 'No se pudo elegir esa salida; suena por la salida del sistema.'; } }
         else this.outputNote = 'Este navegador usa la salida del sistema: elige tu interfaz en Ajustes del Sistema › Sonido › Salida.';
+        if (virtual && this.outputNote) throw Error('E11 · No se pudo abrir la salida elegida para el probador. Revisa la salida en Interfaz de audio.');
       }
       const track = stream?.getAudioTracks()[0];
       this.inputInfo = track ? { label: track.label, ...(track.getSettings?.() || {}) } : null;
@@ -115,7 +116,7 @@ export class PedalAudio {
         processorOptions: { module, channel, params: this.params },
       });
       let markReady,blocks=0,peakIn=0,peakOut=0,postPlayback
-      const flowing=stream&&new Promise(resolve=>{markReady=resolve})
+      const flowing=(stream||virtual)&&new Promise(resolve=>{markReady=resolve})
       const ready = new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('El motor de audio no respondió.')), 20000);
         this.cancelReady = () => { clearTimeout(timeout); reject(new Error('Inicio de audio cancelado.')); };
@@ -173,7 +174,7 @@ export class PedalAudio {
       });
       context.onstatechange = () => {
         if (this.stopping || this.epoch !== epoch) return;
-        if (this.starting && stream) return;
+        if (this.starting && (stream || virtual)) return;
         if (context.state === 'running') this.status('running', this.demoMode ? 'DEMO · guitarra Runway → DSP real' : 'Audio activo · C++ / WebAssembly');
         else if (context.state === 'suspended' || context.state === 'interrupted') {
           this.status(context.state, 'Audio interrumpido. Pulsa Iniciar para reconectar.');
@@ -200,13 +201,13 @@ export class PedalAudio {
       }
       // Ready only confirms module initialization. A silent input is valid,
       // but a stalled worklet must never be reported as running.
-      if(stream&&!live){
+      if(flowing&&!live){
         const start=context.currentTime
         await bounded(flowing,5000,()=>context.currentTime-start<.15
           ?'E12A · Reloj de audio detenido. Comprueba la salida y prueba frecuencia automática.'
           :'E12B · El motor no devuelve bloques de audio. Revisa la salida elegida y vuelve a iniciar.',capture.signal)
         if(this.epoch!==epoch)throw Error('Inicio de audio cancelado.')
-        if(track.readyState==='ended')throw Error('E4 · Se perdió la entrada mientras iniciaba el motor.')
+        if(track?.readyState==='ended')throw Error('E4 · Se perdió la entrada mientras iniciaba el motor.')
       }
       if (demoBuffer) this.source.start();
       const base = Number.isFinite(context.baseLatency) ? context.baseLatency * 1000 : null;

@@ -1,5 +1,5 @@
 // Una sesión efímera. El servidor de señalización no recibe el código privado,
-// el audio ni las notas. El canal WebRTC acepta únicamente gestos del instrumento.
+// el audio ni las notas. El canal autenticado transmite gestos y el selector.
 const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b=>b.toString(16).padStart(2,'0')).join('');
 const address = ()=>'gtr-'+hex(12);
 const options = {secure:true,host:'0.peerjs.com',port:443,path:'/',config:{
@@ -95,11 +95,14 @@ export function receivePhone({type,status,handle}){
       });
     });
   }).catch(()=>fail('No se pudo iniciar WebRTC en este navegador.'));
-  return {close};
+  return {close,send(message){return !stopped&&Boolean(active?.send(message));}};
 }
 
-export function connectPhone(status){
+export function connectPhone(status,onSelection){
   if(location.hash==='#teclado' && parent!==window){
+    window.addEventListener('message',e=>{
+      if(e.source===parent&&e.origin===location.origin&&e.data?.kind==='instruments')onSelection?.(e.data);
+    });
     status('connected','El sonido pasa por la pedalera abierta en este PC.');
     return {send(gesture){parent.postMessage({gesture},location.origin);return true;}};
   }
@@ -130,11 +133,11 @@ export function connectPhone(status){
       if(closed||link)return;
       const conn=p.connect(room,{serialization:'json',reliable:true});
       link=channel(conn,data=>{
-        if(data.kind==='ready'&&!closed){
+        if(data.kind==='ready'&&!closed&&!connected){
           clearTimeout(timer);
           connected=true;
           status('connected','El sonido sale por el PC. Cambia el ampli o los efectos en la pedalera.');
-        }
+        }else if(connected&&!closed&&data.kind==='instruments')onSelection?.(data);
       },fail);
       conn.on('open',()=>link.send({kind:'join',key}));
     });

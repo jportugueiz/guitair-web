@@ -2,7 +2,7 @@ import {ampLevel,ampMonitor} from '../amp-levels.js?v=level110';
 import {instrumentLed,instrumentKey} from './instrument-led.js?v=led83';
 import {mountComparison} from './guitar-comparison.js?v=level110';
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=es335-146';
+import {mountInputInstrument} from './instrument-input.js?v=317';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=amp148';
 import {mountToneFinder} from './tone-finder.js?v=voices82';
 import {layouts,assets} from './amp-editor-layouts.js?v=294';
@@ -581,6 +581,7 @@ q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
 const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
  edition,store,apply
 });
+api.audio.testerGallery=inputInstrument;
 comparison=mountComparison(q('.ae-listen'),{
  inputInstrument,bridge,stopPlayback,status,context:async()=>{await ensureAudio();return audio;},
  getParams:()=>previewParams(store.params,edition),getMic:()=>({...mic}),level:()=>Number(q('.ae-level').value)
@@ -598,7 +599,7 @@ guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery(api.aud
 let heardInstrument;
 function syncInstrumentLabel(){
  const profile=api.audio.touchProfile;
- const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+(profile?.model?'GuitAIr '+profile.model:inputInstrument.activeLabel());
+ const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+(profile?.label||(profile?.model?'GuitAIr '+profile.model:inputInstrument.activeLabel()));
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
  const id=store.params.amp_type;
  if(dialog.open&&type!==id&&supported(id))queueMicrotask(()=>{
@@ -607,6 +608,8 @@ function syncInstrumentLabel(){
  const signature=instrumentKey(profile?api.audio.params:store.params);
  if(signature===heardInstrument)return;
  heardInstrument=signature;
+ if(profile&&document.querySelector('.ii-gallery[aria-labelledby="ii-gallery-name"][open]'))inputInstrument.openGallery(profile);
+ window.dispatchEvent(new Event('guitair-gallery-state'));
  schedulePreview();
  refreshLed();
 }

@@ -197,12 +197,14 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
    if(enabled)signal.textContent='Activo · Power Strat → '+active;
   }
   if(preview?.values){
-   const current=String(preview.values.instrument_voice);
+   const v=Number(preview.values.instrument_voice);
+   const current=String(v>16&&v<=32?v-16:v);
    direct.setAttribute('aria-pressed','false');
    for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
-   signal.textContent='Probador · GuitAIr '+preview.model+' · elige un modelo para comparar.';
+   signal.textContent='Probador · '+(preview.label||'GuitAIr '+preview.model)+' · elige un modelo para comparar.';
    resume.hidden=true;
    refreshFactory.hidden=true;
+   powerButton.hidden=true;
   }
   if(!gallery.open)gallery.showModal();
   gallery.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});

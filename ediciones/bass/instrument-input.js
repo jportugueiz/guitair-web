@@ -157,10 +157,11 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   signal.textContent=voice===0?'Señal original · emulación desactivada':(voice>=7&&voice<=16?'EQ de 8 bandas · ':voice===40||voice===41?'Recreación tonal · ':voice>=33?'Diseño propio · ':isVoicing?'Perfil tonal · ':'Emulación activa · ')+(active||voice);
   showCapture(voice,active);
   if(preview?.values){
-   const current=String(preview.values.instrument_voice);
+   const v=Number(preview.values.instrument_voice);
+   const current=String(v>16&&v<=32?v-16:v);
    direct.setAttribute('aria-pressed','false');
    for(const card of gallery.querySelectorAll('[data-id]'))card.setAttribute('aria-pressed',String(card.dataset.id===current));
-   signal.textContent='Probador · GuitAIr '+preview.model+' · elige un modelo para comparar.';
+   signal.textContent='Probador · '+(preview.label||'GuitAIr '+preview.model)+' · elige un modelo para comparar.';
    resume.hidden=true;
    showCapture(0,'');
   }
@@ -254,5 +255,12 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   const id=voice===1?2:voice>16&&voice<=32?voice-16:voice;
   return targets[edition].find(([key])=>key===id)?.[1]||'Original';
  }
- return {openGallery,activeLabel,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
+ // La prueba temporal reutiliza las ocho bandas del modelo sin grabar un preset.
+ function comparisonVoice(id){
+  if(!targets[edition].some(([n])=>n===id))throw Error('Instrumento no disponible.');
+  const values={instrument_voice:id,instrument_source:0};
+  centers.forEach((hz,i)=>values['instrument_'+hz+'_db']=voicings[id][i]);
+  return values;
+ }
+ return {comparisonVoice,choices:targets[edition],openGallery,activeLabel,openPanel:()=>{syncActiveTarget();box.open=true;box.scrollIntoView({block:'center'});}};
 }

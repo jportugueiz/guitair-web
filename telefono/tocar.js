@@ -1,10 +1,13 @@
-import {connectPhone} from './conexion.js';
+import {connectPhone} from './conexion.js?v=312';
 import {createInstrument} from './instrumento.js?v=151';
 
 const get = id => document.getElementById(id);
 const guitar = get('guitar'), select = get('instrument'), neck = get('neck'), pick = get('pick');
 const portrait = matchMedia('(orientation: portrait)');
 const types = ['electric','acoustic','nylon','bass'];
+const familyOptions = [...select.options];
+const gallery = new Map();
+let selected = null;
 const initial = new URLSearchParams(location.search).get('tipo');
 let type = types.includes(initial) ? initial : 'electric';
 let state = 'connecting', ctx, synth;
@@ -19,9 +22,50 @@ const link = connectPhone((next,message) => {
   if (next === 'connected') {
     synth?.stop();
     // The connection may report its initial state before connectPhone returns.
-    queueMicrotask(() => { if (state === 'connected') link.send({kind:'type',type}); });
+    queueMicrotask(() => { if (state === 'connected') link.send({kind:'type',type,query:true}); });
+  } else if (next === 'error' || next === 'local') {
+    gallery.clear();
+    selected=null;
+    select.replaceChildren(...familyOptions);
+    select.value=type;
+    synth?.setType(type);
   }
-});
+}, receiveSelection);
+
+// The PC supplies display names and IDs only. The DSP profile stays on the PC.
+function receiveSelection(data) {
+  if (state !== 'connected' || !types.includes(data.type) ||
+      !Array.isArray(data.choices) || data.choices.length > 32) return;
+  const group=document.createElement('optgroup');
+  group.label='Modelos de la pedalera';
+  gallery.clear();
+  for(const choice of data.choices){
+    if(!choice || !Number.isInteger(choice.id) || choice.id<1 || choice.id>99 ||
+       !types.includes(choice.type) || typeof choice.name!=='string' || choice.name.length>90)continue;
+    const key='model-'+choice.id;
+    if(gallery.has(key))continue;
+    gallery.set(key,choice);
+    group.append(new Option(choice.name,key));
+  }
+  select.replaceChildren(...familyOptions);
+  if(group.children.length)select.append(group);
+  const key='model-'+data.id;
+  selected=gallery.has(key)?key:data.type;
+  if(data.id===0){
+    selected='pc';
+    const current=new Option('Señal original del PC',selected);
+    current.disabled=true;
+    select.append(current);
+  }
+  // Do not echo a remote change, silence notes a second time or lose a chord.
+  if(type!==data.type){
+    sweep++;
+    hands.clear();
+    type=data.type;
+    drawStrings();
+  }
+  select.value=selected;
+}
 
 function prepareAudio() {
   if (state === 'connected') return;
@@ -112,7 +156,8 @@ function choose(name) {
   drawFrets();
 }
 function drawStrings() {
-  select.value = guitar.dataset.type = type;
+  guitar.dataset.type=type;
+  select.value=selected||type;
   count = type === 'bass' ? 4 : 6;
   const gauges = count === 4 ? [7,6,5,4] : [5,4.5,4,3,2.5,2];
   for (const container of [get('neck-strings'),get('pick-strings')]) {
@@ -211,10 +256,16 @@ get('lefty').addEventListener('click',() => {
   guitar.classList.toggle('lefty',lefty);
 });
 select.addEventListener('change',() => {
+  const model=gallery.get(select.value);
+  if(!model&&!types.includes(select.value))return;
   silence();
-  type = select.value;
-  emit({kind:'type',type});
-  drawStrings();
+  const next=model?.type||select.value;
+  selected=select.value;
+  const changed=type!==next;
+  type=next;
+  if(model)link.send({kind:'model',id:model.id});
+  else emit({kind:'type',type,chosen:true});
+  if(changed)drawStrings();
 });
 get('mute').addEventListener('click',silence);
 for (const id of ['help','link']) get(id).addEventListener('click',() => {

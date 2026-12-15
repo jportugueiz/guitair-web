@@ -1,7 +1,7 @@
 import {ampLevel,ampMonitor} from '../amp-levels.js?v=level110';
 import {instrumentLed,instrumentKey} from './instrument-led.js?v=led83';
 import {previewLoop} from './amp-preview-loop.js';
-import {mountInputInstrument} from './instrument-input.js?v=312';
+import {mountInputInstrument} from './instrument-input.js?v=317';
 import {mountAmpSwitches,switchedGainKey} from './amp-editor-switches.js?v=236';
 import {mountToneFinder} from './tone-finder.js?v=acoustic-56';
 import {layouts,assets} from './amp-editor-layouts.js?v=236';
@@ -541,6 +541,7 @@ q('.ae-rec').onclick=protect(async()=>{if(exporting)return;
 const inputInstrument=mountInputInstrument(q('.ae-finder-anchor'),{
  edition,store,apply
 });
+api.audio.testerGallery=inputInstrument;
 const instrumentButton=q('.ae-instruments');
 const refreshLed=instrumentLed([guitars,instrumentButton],()=>({
  node:playing?livePreview?.node:api.audio.node,
@@ -552,11 +553,13 @@ guitars.onclick=instrumentButton.onclick=()=>inputInstrument.openGallery(api.aud
 let heardInstrument;
 function syncInstrumentLabel(){
  const profile=api.audio.touchProfile;
- const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+(profile?.model?'GuitAIr '+profile.model:inputInstrument.activeLabel());
+ const label=(edition==='bass'?'Bajos':'Guitarras')+' · '+(profile?.label||(profile?.model?'GuitAIr '+profile.model:inputInstrument.activeLabel()));
  if(instrumentButton.textContent!==label)guitars.textContent=instrumentButton.textContent=label;
  const signature=instrumentKey(profile?api.audio.params:store.params);
  if(signature===heardInstrument)return;
  heardInstrument=signature;
+ if(profile&&document.querySelector('.ii-gallery[aria-labelledby="ii-gallery-name"][open]'))inputInstrument.openGallery(profile);
+ window.dispatchEvent(new Event('guitair-gallery-state'));
  schedulePreview();
  refreshLed();
 }

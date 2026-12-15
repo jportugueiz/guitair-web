@@ -11,11 +11,11 @@ window.fetch=(input,init)=>{const url=typeof input==='string'?input:input?.url||
   return realFetch(input,init);};
 window.guitairWeb=true;
 window.desktopBridge=new WebBridge(bootstrap,edition);
-await import('./desktop-main.js?v=314');
+await import('./desktop-main.js?v=317');
 
-await import('./amp-editor.js?v=294');
+await import('./amp-editor.js?v=317');
 
 if(!location.pathname.endsWith('vista99.html'))await import('../inicio.js?v=228');
 
-import {monitorOutput} from '../output238.mjs';
+import {monitorOutput} from '../output238.mjs?v=317';
 monitorOutput();

@@ -5,12 +5,17 @@ import {ampLevel} from '../amp-levels.js?v=level110'
 const edition=document.documentElement.dataset.edition
 import {bounded,stopTracks} from './capture-io.js?v=154';
 import {routeOutput} from './fx-routing.js?v=route146';
+import {observeOutputLevel} from '../output238.mjs?v=317';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=292';
+import {PedalAudio as BrowserAudio} from './audio.js?v=317';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
-    super({onMetrics:m=>{onMetrics?.(m);window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));},onStatus});
+    super({onMetrics:m=>{
+      this.outputMeter?.read(m);
+      onMetrics?.(m);
+      window.dispatchEvent(new CustomEvent('guitair-web-metrics',{detail:m}));
+    },onStatus});
     this.isNative=false;this.latency=this.latency||{};this.nativeStatus={backend:'Web Audio'};
   }
   // La caja 1960AX medida del motor ya viene grabada con un SM57: en ese caso el micro elegido solo aporta su diferencia con el SM57.
@@ -48,6 +53,7 @@ export class PedalAudio extends BrowserAudio{
     if(ctx!==this.context)throw Error('Audio detenido')
     const guard=this.monitorGuard=new AudioWorkletNode(ctx,'guitair-monitor-199',{outputChannelCount:[2]})
     guard.connect(this.monitor)
+    this.outputMeter=observeOutputLevel(this.monitor)
     let output=guard
     this.testerLevel=null
     if(this.inputInfo?.label==='Guitarra táctil'){
@@ -102,6 +108,7 @@ export class PedalAudio extends BrowserAudio{
     stopTracks(this.playbackBus?.stream);this.playbackBus=null
     this.silentClock?.disconnect();this.silentClock=null
     this.monitorGuard?.disconnect();this.monitorGuard=null
+    this.outputMeter?.disconnect();this.outputMeter=null
     this.unwatchMask?.()
     this.unwatchMask=null
     this.updateAmpMonitor=null
