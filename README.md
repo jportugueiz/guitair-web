@@ -15,7 +15,9 @@ El 16 de diciembre de 2026, GitHub Actions compiló el motor desde la rama princ
 | Windows | Compilación del ejecutable nativo. Pruebas de procesamiento de audio (DSP), grabación de sesión y complemento VST3. | **3 de 3 aprobadas** |
 | macOS | Compilación del núcleo de audio. Pruebas de procesamiento de audio (DSP) y grabación de sesión. | **2 de 2 aprobadas** |
 
-**Pendiente de validación:** instalar y probar la aplicación completa en macOS, comprobar los instaladores de Windows y macOS, completar los recorridos de navegación y hacer la prueba física con guitarra e interfaz de audio.
+**Prueba de uso en Mac.** El equipo de GuitAIr probó la aplicación de escritorio en un Mac y confirmó que funcionó.
+
+**Verificaciones pendientes.** Quedan por comprobar los instaladores de Windows y macOS, completar los recorridos de navegación y probar la consola con guitarra e interfaz de audio físicas.
 
 El informe de la ejecución en `main` (commit `a12aac8`) está disponible para quienes tengan acceso al repositorio privado del motor. [Ver ejecución n.º 5 en GitHub Actions](https://github.com/jportugueiz/guitair/actions/runs/49936399936)
 
