@@ -1,4 +1,4 @@
-export function rehearse(audio,register){
+export function rehearse(audio,register,options={}){
  const d=document.createElement('dialog')
  d.id='ga-take'
  d.setAttribute('aria-label','Grabar ensayo')
@@ -32,6 +32,9 @@ export function rehearse(audio,register){
  d.showModal()
  const $=s=>d.querySelector(s),ctx=new AudioContext(),g=$('canvas').getContext('2d')
  let stream,an,rec,buffer,file,player,timer,frame,start=0,offset=0,next=0,beat=0,click=false,phase='ready',bars=[],done
+ if(options.name){d.setAttribute('aria-label',options.name);$('strong').textContent=options.name;$('#name').placeholder='Nombre de la toma';$('#commit').textContent=options.commit}
+ const guideUrl=options.guide?URL.createObjectURL(options.guide):null,guide=guideUrl?new Audio(guideUrl):null
+ if(guide){guide.volume=.4;guide.ontimeupdate=()=>{if(phase==='record'&&guide.currentTime>=options.to)halt()};guide.onended=()=>{if(phase==='record')halt()}}
  const result=new Promise(r=>done=r)
  const msg=t=>$('p').textContent=t
  function state(p,t){
@@ -49,7 +52,7 @@ export function rehearse(audio,register){
  function silence(){clearInterval(timer);if(player){player.onended=null;player.stop();player=null}}
  function close(value){
   if(!d.open)return
-  d.close();silence();cancelAnimationFrame(frame)
+  d.close();guide?.pause();if(guideUrl)URL.revokeObjectURL(guideUrl);silence();cancelAnimationFrame(frame)
   if(rec?.state==='recording'){rec.onstop=null;rec.stop()}
   release();ctx.close();d.remove();done(value)
  }
@@ -136,12 +139,14 @@ export function rehearse(audio,register){
     if(!d.open||phase!=='count')return
     if(!keepClick)toggle(false)
    }
+   if(guide){guide.currentTime=options.from||0;await guide.play()}
    rec.start(1000);start=ctx.currentTime;offset=0;bars=[];buffer=file=null
    if(click)metro()
    state('record','● Grabando ensayo · Pulsa Detener para revisar la toma.')
   }catch(e){toggle(false);state(file?'review':'ready',e.message)}
  }
  function halt(){
+  guide?.pause()
   if(phase==='play')offset+=ctx.currentTime-start
   toggle(false)
   if(phase==='record'){state('decode','Procesando…');rec.stop()}

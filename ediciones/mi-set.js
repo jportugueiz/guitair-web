@@ -6,7 +6,7 @@ const groups=[
  ['Dinámica','#6df0be','gate:Gate:50 comp:Compresor:23 boost:Boost:51'],
  ['Wah y afinación','#71dbff','wah:Wah:20 r4:Barrido:61 pitch:Pitch:21 r5:Drop:62 r6:Expresión:63'],
  ['Modulación','#bb9aff','mod:Modulación:30'],
- ['Ambiente','#78a9ff','delay:Delay:40 reverb:Reverb:41 orbit:Órbita:43'],
+ ['Ambiente','#78a9ff','delay:Delay:40 reverb:Reverb:41'],
  ['Tono y equipo','#e5c083','eq:Ecualizador:22 amp:Ampli:42 cab:Cabina:42 loop:Looper:52 tuner:Afinador:53']
 ]
 const initial=['delay','reverb','wah','pitch']
@@ -17,6 +17,7 @@ export function mountFamilies(nav){
  for(const [family,color,items] of groups)for(const item of items.split(' ')){
   const [id,name,pic]=item.split(':')
   if(!electric&&/^r\d/.test(id))continue
+  if(/^r\d/.test(id)&&!document.querySelector('[data-rack="'+id+'"]'))continue
   catalog.set(id,{name,family,color,pic:+pic})
  }
  let chosen=initial.slice()
@@ -140,6 +141,10 @@ export function mountFamilies(nav){
  }
  // A show owns a copy of the visible pedal order. Preserve the user's main set.
  window.guitairPedalLayout={
+  artwork(id,params){
+   const item=catalog.get(id)
+   return item ? picture(id==="mod" ? 30+Number(params.mod_type||0) : item.pic) : ""
+  },
   read:()=>chosen.slice(),
   apply(ids){
    if(!Array.isArray(ids))return
