@@ -1,11 +1,12 @@
-import {ampLevel} from '../amp-levels.js?v=329'
+import {tempo,stopOrbit,connectOrbit} from '../orbita.js?v=orbit307'
+import {ampLevel} from '../amp-levels.js?v=level110'
 const edition=document.documentElement.dataset.edition
 import {bounded,stopTracks} from './capture-io.js?v=154';
 import {routeOutput} from './fx-routing.js?v=route146';
 import {observeOutputLevel} from '../output238.mjs?v=317';
 import {micChain,micDefaults} from './amp-editor-mic.js?v=mic-2';
 // Versión web: el audio usa el mismo DSP C++ compilado a WebAssembly dentro de un AudioWorklet.
-import {PedalAudio as BrowserAudio} from './audio.js?v=331';
+import {PedalAudio as BrowserAudio} from './audio.js?v=321';
 export class PedalAudio extends BrowserAudio{
   constructor({onMetrics,onStatus}={}){
     super({onMetrics:m=>{
@@ -27,12 +28,12 @@ export class PedalAudio extends BrowserAudio{
     this.set(params);
     window.dispatchEvent(new Event('guitair-touch-profile'));
   }
-  monitorParams(params){return {...params,ampMonitorGain:ampLevel(params,edition)}}
   set(params,options){
     if(this.touchProfile)params={...params,...this.touchProfile.values};
     const res=super.set(params,options);this.lastParams=this.params;
-    
+    tempo(this.params)
     this.updateAmpMonitor?.(this.params)
+    if(this.ampOutput)this.ampOutput.gain.setTargetAtTime(ampLevel(this.params,edition),this.context.currentTime,.018)
     const c=this.cabinetMic();if(c!==this.appliedCabinetMic){this.appliedCabinetMic=c;this.updateAmpMic?.(this.micSettings());}
     return res;
   }
@@ -43,7 +44,7 @@ export class PedalAudio extends BrowserAudio{
   async connectOutput(node,ctx,live){
     this.ampOutput=ctx.createGain();
     this.appliedCabinetMic=this.cabinetMic();this.updateAmpMic=micChain(ctx,node,this.ampOutput,this.micSettings());
-    this.monitor=ctx.createGain()
+    this.monitor=ctx.createGain();this.ampOutput.gain.value=ampLevel(this.params,edition)
     const postFX=ctx.createGain()
     // Protect the complete stereo mix, including Órbita and the phone.
     await ctx.audioWorklet.addModule(new URL('../monitor-199.js?v=318',import.meta.url).href)
@@ -63,7 +64,7 @@ export class PedalAudio extends BrowserAudio{
     trim.gain.value=level(this.params)
     postFX.connect(trim).connect(output)
     this.updateAmpMonitor=p=>trim.gain.setTargetAtTime(level(p),ctx.currentTime,.008)
-    this.ampOutput.connect(postFX)
+    await connectOrbit(ctx,this.ampOutput,postFX)
     if(ctx!==this.context)throw Error('Audio detenido')
     if(this.outputNote&&this.pair!=='stereo')throw Error(this.outputNote)
     if(!live){routeOutput(ctx,this.monitor,this.pair);return}
@@ -105,6 +106,7 @@ export class PedalAudio extends BrowserAudio{
     this.monitorGuard?.disconnect();this.monitorGuard=null
     this.outputMeter?.disconnect();this.outputMeter=null
     this.updateAmpMonitor=null
+    stopOrbit()
     this.monitor?.disconnect();this.monitor=null;
     this.ampOutput?.disconnect();
     this.ampOutput=null;this.updateAmpMic=null;

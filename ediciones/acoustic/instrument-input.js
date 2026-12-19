@@ -1,8 +1,4 @@
 import {centers,calibrate} from './instrument-fit.js?v=acoustic-56';
-// Captador magnético → micrófono medido en GuitarSet (CC BY 4.0): 1986 notas aisladas, 6 intérpretes, misma guitarra
-// acústica con captador hexafónico Ubertar y Neumann U87 simultáneos. Sesgo en notas reservadas 4,59 → 2,07 dB
-// (oráculo 2,03); intérpretes no vistos 4,87 → 1,80 dB. Se suma al perfil del modelo elegido (opcional).
-const magneticToMicGuitarSet=[0.2,1.0,2.7,-2.4,-0.3,3.7,6.1,7.1];
 const targets={
  electric:[[33,'GuitAIr Vesper'],[34,'GuitAIr Ion'],[2,'6120 · 1959'],[3,'Stratocaster SSS'],[4,'Les Paul Standard · 1959'],[5,'Telecaster · primeros años 50'],[6,'ES-335']],
  acoustic:[[39,'GuitAIr Lumbre'],[40,'Concierto · 1937'],[41,'Negra · 1975'],[35,'GuitAIr Ámbar'],[36,'GuitAIr Nácar'],[7,'D-28'],[8,'J-45'],[9,'SJ-200'],[10,'D-18'],[11,'814ce']],
@@ -77,7 +73,6 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   '<label>Instrumento objetivo <select></select></label><button type="button" class="ii-portrait" aria-haspopup="dialog"><img alt="" decoding="async"><span>Ampliar imagen ↗</span></button><p class="ii-description"></p>'+
   '<button class="ii-nominal" hidden>Activar ProBucker 3 → TV Classic</button>'+
   '<button type="button" class="ii-rick" hidden>Activar Fashionbass → 4001 de 1974</button><small class="ii-rick-note" hidden>Para un bajo como el Fashionbass de Karoryfer (Killer KB, pastilla de mástil). Objetivo: 4001 de Project16, pastilla de puente, tocado con dedos. Medido en 9 notas; en tomas no usadas en el ajuste, el error espectral hasta 2,6 kHz baja de 6,9 dB (directo) a 2,6 dB.</small>'+
-  '<button type="button" class="ii-gs" hidden>Mi acústica tiene captador magnético: añadir paso captador → micro</button><small class="ii-gs-note" hidden>Perfil medido con captador magnético y micrófono simultáneos (GuitarSet, CC BY 4.0). En notas reservadas, la desviación baja de 4,6 a 2,1 dB; con intérpretes no usados en el ajuste, de 4,9 a 1,8 dB. No es para piezo bajo el puente.</small>'+
   '<label>Tu toma de entrada <input class="ii-source" type="file" accept="audio/*"></label>'+
   '<label>Toma de referencia <input class="ii-target" type="file" accept="audio/*"></label>'+
   '<button class="ii-fit">Calibrar y comprobar</button><button class="ii-apply" disabled>Activar emulación calibrada</button>'+
@@ -255,7 +250,6 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   portrait.setAttribute('aria-label','Ampliar imagen de '+target.textContent);
   q('.ii-nominal').hidden=Number(select.value)!==2;
   q('.ii-rick').hidden=q('.ii-rick-note').hidden=Number(select.value)!==15;
-  q('.ii-gs').hidden=q('.ii-gs-note').hidden=edition!=='acoustic';
   q('.ii-description').textContent=Number(select.value)>=33?instrumentReference[select.value]:(instrumentReference[select.value]?instrumentReference[select.value]+' ':'')+'Carga la misma frase seca en '+sources+' y '+(edition==='acoustic'?'en la guitarra objetivo con micrófono.':'en la DI del instrumento objetivo.')+' El ajuste se calcula con la primera mitad y se comprueba con la segunda.';
   if([39,40,41].includes(Number(select.value))){
    const source=document.createElement('a');
@@ -281,8 +275,6 @@ export function mountInputInstrument(anchor,{edition,store,apply}){
   if(voice&&store.params.bypass)changes.bypass=false;
   try{apply(changes,label);status(d18Profile(voice,gains)?.status||label);return true;}catch(err){status(err.message);signal.textContent=err.message;return false;}
  }
- q('.ii-gs').onclick=()=>{const v=Number(select.value),base=voicings[v]||centers.map(()=>0);
-  commit(v,base.map((g,i)=>Math.max(-9,Math.min(9,Math.round((g+magneticToMicGuitarSet[i])*10)/10))),'Activo · '+select.selectedOptions[0].textContent+' + captador magnético → micro (GuitarSet).');};
  q('.ii-bypass').onclick=useOriginal;
  q('.ii-nominal').onclick=()=>commit(1,null,'ProBucker 3 → TV Classic · transferencia eléctrica experimental');
  q('.ii-rick').onclick=()=>commit(15,fashionTo4001,'Activo · Fashionbass hacia 4001 de 1974, ajuste espectral experimental.');

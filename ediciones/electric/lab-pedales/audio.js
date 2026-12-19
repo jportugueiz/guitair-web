@@ -31,7 +31,7 @@ class Banco extends AudioWorkletProcessor {
     this.driveSlew=-Math.expm1(-1/(.004*sampleRate))
     this.pauseFrames=Math.ceil(.016*sampleRate)
     this.driveQuiet=-Math.expm1(-1/(.012*sampleRate))
-    this.driveDc=this.driveReserve=this.driveBody=0
+    this.driveReserve=this.driveBody=0
     // El FIR aporta las primeras 24 muestras de la confirmación.
     this.dropHold=Math.max(0,Math.ceil(.00125*sampleRate)-24)
     this.dropRamp=Math.ceil(.0005*sampleRate)
@@ -59,13 +59,12 @@ class Banco extends AudioWorkletProcessor {
     this.stackMix=0;this.useStack=false
     this.target=0;this.smooth=rc(31,sampleRate)
     this.delay=new Float64Array(24);this.warm=0;this.idx=0;this.peak=0;this.tick=0
-    const unavailableMask=options?.processorOptions?.unavailableMask??8
     this.port.onmessage=({data})=>{
       if(data.type==='diagnostics'){
         this.port.postMessage({kernel:this.kernel?'WASM':'JS',mask:this.target,stack:this.useStack,pitch:this.fx[5].kernel&&this.fx[6].kernel?"WASM":"JS"})
         return
       }
-      this.want=data.level;this.target=(data.mask??(data.selected>=0?1<<data.selected:0))&127&~unavailableMask
+      this.want=data.level;this.target=data.mask??(data.selected>=0?1<<data.selected:0)
       data.controls.forEach((knobs,k)=>{
         if(k===3)this.metalEq.set(knobs[3],knobs[4],knobs[5],knobs[6])
         this.fx[k].set(...knobs)
@@ -224,8 +223,6 @@ class Banco extends AudioWorkletProcessor {
     const ramp=paused?Math.min(1,1.33*this.pauseLeft/this.pauseFrames):0
     const rate=this.driveTime+ramp*ramp*ramp*(this.driveQuick-this.driveTime)
     if(!fixed||drop)this.dryLong+=rate*(dry2-this.dryLong)
-    this.driveDc+=rate*(ref-this.driveDc)
-    if(Math.abs(this.driveDc)<1e-15)this.driveDc=0
     this.wetLong+=rate*(wet2-this.wetLong)
     // Un volumen de salida superior al centro sigue funcionando en la nota,
     // sin trasladar ese refuerzo a las pausas silenciosas.
@@ -259,17 +256,6 @@ class Banco extends AudioWorkletProcessor {
       }
     }
     let target=loud>allowed&&loud>1e-24?Math.sqrt(allowed/loud):1
-    // Misma ley que BenzaiRack. Medir antes del volumen manual, sin
-    // levantar las pausas ni una salida cerrada.
-    if(loud<this.dryLong&&this.dryLong>1e-6&&loud>1e-10&&level>.01){
-      const aim=Math.min(this.dryLong,.04/Math.max(1,level*level))
-      if(aim>loud){
-        const boost=Math.min(3.5,Math.sqrt((aim+1e-6)/(loud+1e-6)))
-        const u=Math.max(0,Math.min(1,(this.dryShort-1e-7)/9e-7))
-        const a=Math.max(0,1-2*this.driveDc*this.driveDc/this.dryLong)
-        target=1+u*u*(3-2*u)*a*a*(3-2*a)*(boost-1)
-      }
-    }
     let speed=this.dryLong<1e-6&&target<this.driveGain*.5?1:
       paused||(!fixed&&this.dryShort>this.dryLong*4)?this.driveQuick:
       this.driveSlew+quiet*(this.driveQuiet-this.driveSlew)
@@ -304,11 +290,6 @@ class Banco extends AudioWorkletProcessor {
   }
   process(inputs,outputs){
     const src=inputs[0][0],dst=outputs[0][0]
-    // Después de la última nota, los integradores del barrido conservan
-    // residuos menores que el mínimo de Float32. Limpiarlos por bloque.
-    const sweepState=this.fx[4]
-    if(Math.abs(sweepState.s1)<1e-100)sweepState.s1=0
-    if(Math.abs(sweepState.s2)<1e-100)sweepState.s2=0
     // During fades process sample by sample. Once fully engaged the dry
     // contribution is zero and both pitch stages can run in whole blocks.
     const d=this.fx[5],w=this.fx[6],nFrames=dst.length
@@ -369,7 +350,7 @@ class Banco extends AudioWorkletProcessor {
       if(this.blend[3])out+=this.blend[3]*(this.metalEq.tick(out)-out)
       if(remaining<1)out=this.balanceDrive(x,dry,out,remaining)
       else if(this.driveActive){
-        this.dropLeft=this.driveAhead=this.driveDc=this.driveReserve=this.driveBody=0
+        this.dropLeft=this.driveAhead=this.driveReserve=this.driveBody=0
         this.driveActive=false
         this.driveArmed=true
         this.pauseLeft=0

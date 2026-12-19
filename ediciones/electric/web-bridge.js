@@ -1,4 +1,3 @@
-import {ampLevel as ampMonitorLevel} from '../amp-levels.js?v=329';
 import {recordedInput} from './electric-profiles.js?v=es335-146';
 import {previewLoop} from './amp-preview-loop.js';
 // GuitAIr web · reemplaza al motor nativo de Windows por el motor C++ en WebAssembly del navegador.
@@ -48,9 +47,9 @@ async function renderPreview(bridge,seconds,params,asBuffer=false){
   params=recordedInput(params);
   const rate=48000,ctx=new OfflineAudioContext(2,seconds*rate,rate);
   if(!ctx.audioWorklet)throw Error('La escucha procesada necesita AudioWorklet y una conexión HTTPS o localhost.');
-  bridge.module??=bytes(asset('./pedal-dsp-331electric.wasm?v=331')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
+  bridge.module??=bytes(asset('./pedal-dsp-324electric.wasm?v=324')).then(data=>WebAssembly.compile(data)).catch(e=>{bridge.module=null;throw e;});
   bridge.di??=bytes(asset('./assets/amp-editor/'+bridge.edition+'-di-78.wav')).then(data=>ctx.decodeAudioData(data)).catch(e=>{bridge.di=null;throw e;});
-  const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-331amp.js?v=331'))]);
+  const [module,di]=await Promise.all([bridge.module,bridge.di,ctx.audioWorklet.addModule(asset('./worklet-224margin.js?v=224'))]);
   if(di.duration+.0001<seconds)throw Error('La pista DI está incompleta.');
   const src=ctx.createBufferSource();src.buffer=previewLoop(ctx,di,seconds,0);
   const dsp=new AudioWorkletNode(ctx,'pedalera-dsp',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{module,channel:0,params,loopSeconds:1}});
@@ -109,23 +108,22 @@ export class WebBridge{
     window.addEventListener('guitair-web-metrics',({detail})=>window.dispatchEvent(new CustomEvent('benzai-meters',{detail:{...detail,running:Boolean(window.guitairDesktop?.audio?.running)}})));}
   comparePhrase(params){return renderPreview(this,4,params,true);}
   async makeAmpPreview(context,params){
-    const monitorParams=p=>({...recordedInput(p),ampMonitorGain:ampMonitorLevel(p,'electric')});
     if(!context.audioWorklet)throw Error('La escucha en vivo necesita AudioWorklet.');
     this.previewContexts??=new WeakMap();
     if(!this.previewContexts.has(context)){
-      const loaded=context.audioWorklet.addModule(asset('./worklet-331amp.js?v=331')).catch(error=>{
+      const loaded=context.audioWorklet.addModule(asset('./worklet-224margin.js?v=224')).catch(error=>{
         this.previewContexts.delete(context);
         throw error;
       });
       this.previewContexts.set(context,loaded);
     }
-    this.module??=bytes(asset('./pedal-dsp-331electric.wasm?v=331')).then(data=>WebAssembly.compile(data)).catch(error=>{
+    this.module??=bytes(asset('./pedal-dsp-324electric.wasm?v=324')).then(data=>WebAssembly.compile(data)).catch(error=>{
       this.module=null;throw error;
     });
     const [module]=await Promise.all([this.module,this.previewContexts.get(context)]);
     const node=new AudioWorkletNode(context,'pedalera-dsp',{
       numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
-      processorOptions:{module,channel:0,params:monitorParams(params)}
+      processorOptions:{module,channel:0,params:recordedInput(params)}
     });
     let closed=false,timeout;
     function close(){
@@ -141,7 +139,7 @@ export class WebBridge{
     }catch(error){close();throw error;}
     finally{clearTimeout(timeout);}
     return {node,close,update(values){
-      if(!closed)node.port.postMessage({type:'params',params:monitorParams(values),transitionMs:25});
+      if(!closed)node.port.postMessage({type:'params',params:recordedInput(values),transitionMs:25});
     }};
   }
   storage(){
