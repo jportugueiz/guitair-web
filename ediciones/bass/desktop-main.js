@@ -1,5 +1,6 @@
-import {mountShow} from '../show.js?v=331';
+import {mountShow} from '../show.js?v=midi327';
 import {blackCards,organizeBanks} from '../black.js?v=314';import {mountExtras} from '../extra-black.js?v=310';
+import {mountOrbit} from '../orbita.js?v=orbit307';
 import {captureError} from './capture-io.js?v=154';
 import {inputCheck} from './input-check.js?v=231';
 import {setupRouting} from './fx-routing.js?v=route146';
@@ -9,8 +10,8 @@ import {createLedEQ} from './led-eq.js?v=eq81';
 import {mountMaster31} from './master-geq31.js?v=fx96';
 import {renderGuitarModules} from './guitar-modules.js';
 import {ampFace} from './amp-faces.js';
-import { StateStore, loadCatalog } from './state.js?v=331';
-import { PedalAudio } from './desktop-audio.js?v=331';
+import { StateStore, loadCatalog } from './state.js?v=237';
+import { PedalAudio } from './desktop-audio.js?v=321';
 import {mountNativeExtras,mountNativeVoice,mountNativePluginLab} from './desktop-extras.js';
 import { createHardwareControls, formatHardwareValue } from './hardware.js?v=230';
 import { mountSoundcheck } from './soundcheck-ui.js?v=0.4.0';
@@ -329,7 +330,7 @@ function createInspector() {
     if(group==='Amplificador'){
       const face=document.createElement('div');face.id='selected-amp-face';face.hidden=true;fields.append(face);
     }
-    const notes={'Ecualizador':'Ajusta el EQ de 3 bandas aquí y el gráfico de 8 en el centro. Si el realce total con el compresor supera +6 dB, se reduce el nivel conservando la curva.','Compresor':'La salida compensa hasta +6 dB. Comparte ese margen con el realce de los dos ecualizadores del pedal.','Smart Delay':'Dry / wet: 0 = señal seca, 1 = sólo repeticiones. Las figuras usan el BPM de TAP TEMPO.','Reverb':'Los cortes filtran la cola de reverb; la señal seca conserva su sonido.','Metrónomo':'Comparte el BPM de TAP TEMPO y del delay. Pulsos por compás, subdivisión, acento, tono y volumen independientes.'};
+    const notes={'Ecualizador':'EQ clásico de 3 bandas y notch. El EQ gráfico de 8 bandas se ajusta en el panel central; ambos pertenecen al bloque EQ.','Smart Delay':'Dry / wet: 0 = señal seca, 1 = sólo repeticiones. Las figuras usan el BPM de TAP TEMPO.','Reverb':'Los cortes filtran la cola de reverb; la señal seca conserva su sonido.','Metrónomo':'Comparte el BPM de TAP TEMPO y del delay. Pulsos por compás, subdivisión, acento, tono y volumen independientes.'};
     if(group==='Amplificador'&&catalog.specs.amp_type.choices)notes[group]='Los modelos de referencia de esta edición están pendientes de calibración con equipos físicos.';
     if(notes[group]){const note=document.createElement('p');note.className='parameter-note';note.textContent=notes[group];fields.append(note);}
     keys.filter(key=>key in catalog.specs).forEach(key=>{
@@ -473,8 +474,7 @@ function commit(changes,reason){
   return run(()=>{
     if(Object.keys(changes).length===1 && Object.hasOwn(changes,'amp_type')){
       const setup=window.guitairDesktop?.ampControls?.start(changes.amp_type);
-      if(changes.amp_type===store.params.amp_type)return;
-      if(setup)changes={...setup,...changes,amp_enabled:true};
+      if(setup)changes={...setup,...changes};
     }
     const keys=Object.keys(changes);
     if(keys.length===1&&pedalKey(keys[0])){
@@ -865,7 +865,7 @@ async function initialize(){
     mountDemoAccess();mountDemo({store,audio,catalog,notify,soundcheck});
     mountNativePluginLab({store,notify});
     mountNativeExtras({store,audio,catalog,notify,selectGroup,showDialog});
-    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();
+    mountSceneControls({store,audio,notify});mountLoopLibrary({store,audio,notify});window.guitairLiveWorkspace=mountLiveWorkspace();const orbit=mountOrbit();
     fxDetails=fxPanel({store,audio,commit});setupRouting(audio,store);inputCheck(audio,refreshDevices,startAudio);
     $('a[href="#graphic-eq-panel"]').addEventListener('click',e=>{
       e.preventDefault();
@@ -894,15 +894,16 @@ async function initialize(){
       read(){
         const saved=null?.read();
         const {model,position,distance,angle}=audio.micSettings();
-        return {mic:{model,position,distance,angle},layout:window.guitairPedalLayout?.read()||[],rack:saved?{mask:saved.mask,controls:saved.controls}:null};
+        return {mic:{model,position,distance,angle},layout:window.guitairPedalLayout?.read()||[],orbit:orbit.read(),rack:saved?{mask:saved.mask,controls:saved.controls}:null};
       },
       write(board){
         if(board.rack)null?.write(board.rack);
         if(board.mic)audio.setAmpMic(board.mic);
+        orbit.write(board.orbit);
         window.guitairPedalLayout?.apply(board.layout);
       }
     };
-    mountShow({store,audio,apply(params,transitionMs){recallingShow=transitionMs||true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:null,notify});
+    mountShow({store,audio,orbit,apply(params,transitionMs){recallingShow=transitionMs||true;try{store.apply(params,"Sección del show")}finally{recallingShow=false}},rack:null,notify});
     // El probador es opcional. Si falta, la pedalera física sigue operativa.
     import('../../telefono/probador.js?v=vector321').then(({mountTester})=>mountTester({audio,store,updateLatency,notify}))
       .catch(()=>notify('El probador táctil no pudo cargar. Recarga para volver a intentarlo.','warning'));

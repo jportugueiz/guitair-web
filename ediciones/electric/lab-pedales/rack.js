@@ -17,43 +17,7 @@ let bypass=false
 export function bypassPedals(value){
  if(bypass!==!!value){bypass=!!value;send()}
 }
-// Solo probador eléctrico. El bit y la fila de mandos de Metal quedan
-// reservados para las memorias anteriores y para el motor de Windows.
-const unavailableMask=8
 let mask=0,nodes=[],status
-// La misma decisión pasa por el interruptor, el pedal momentáneo, las
-// memorias y el show. No se alteran la biblioteca ni los mandos guardados.
-let heavy=false,recheck,notice='',rateNote=''
-const namesOf=m=>models.filter((_,i)=>m&(1<<i)).map(m=>m[0]).join(', ')
-function refreshNotice(){
- const panel=globalThis.document?.getElementById('rack-limit')
- if(!panel)return
- const message=[rateNote,notice].filter(Boolean).join(' ')
- panel.hidden=!message
- if(panel.textContent!==message)panel.textContent=message
-}
-export function rackRateNotice(message){
- rateNote=message
- refreshNotice()
-}
-export function heavyChain(p){
- return !!(p.amp_enabled&&p.amp_type===26&&p.pitch_enabled&&p.wah_enabled&&
-   p.saturation_enabled&&p.comp_enabled&&p.reverb_enabled&&p.delay_enabled&&
-   p.mod_enabled&&(p.eq_enabled||p.eq8_enabled))
-}
-export function rackLoad(p){
- const next=heavyChain(p)
- if(next===heavy)return
- heavy=next
- recheck?.()
-}
-function allowed(requested){
- requested&=~unavailableMask
- if(!heavy)return requested
- // Con el E2 y las ocho etapas activas, conservar solo las ramas
- // probadas de barrido y afinación. Los ajustes de saturación se guardan.
- return requested&112
-}
 const controls=defaults.map(row=>row.slice())
 // Exceso RMS con Barrido detrás de saturaciones, indexado por los
 // cuatro bits inferiores (DI eléctrica 48 kHz, 0–4 s, niveles al centro).
@@ -89,7 +53,7 @@ export async function wirePedals(ctx,src,dst,channel){
    status?.('Error de pedales · señal directa')
  }
  try{
-   for(const file of ['circuitos','audio'])await ctx.audioWorklet.addModule(new URL('./'+file+'.js?v=331c',import.meta.url))
+   for(const file of ['circuitos','audio'])await ctx.audioWorklet.addModule(new URL('./'+file+'.js?v=324',import.meta.url))
    // Si el navegador no admite el módulo, conservar el procesador JS.
    const optionalModule=async file=>{
      try{
@@ -97,10 +61,10 @@ export async function wirePedals(ctx,src,dst,channel){
        if(response.ok)return await WebAssembly.compile(await response.arrayBuffer())
      }catch{}
    }
-   const [stack,pitch]=await Promise.all([optionalModule('./stack-331c.wasm?v=331c'),optionalModule('./pitch.wasm?v=184')])
+   const [stack,pitch]=await Promise.all([optionalModule('./stack.wasm?v=eq147'),optionalModule('./pitch.wasm?v=184')])
    src.connect(split)
    for(const i of channel===2?[0,1]:[channel]){
-     const n=new AudioWorkletNode(ctx,'guitair-pedals-01',{processorOptions:{stack,pitch,unavailableMask},outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'})
+     const n=new AudioWorkletNode(ctx,'guitair-pedals-01',{processorOptions:{stack,pitch},outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'})
      nodes.push(n)
      split.connect(n,i)
      n.connect(merge,0,i)
@@ -116,13 +80,6 @@ export async function wirePedals(ctx,src,dst,channel){
 }
 export function mountPedals(){
  const cards=[]
- const panel=document.createElement('div')
- panel.id='rack-limit';panel.setAttribute('role','status');panel.hidden=true
- panel.style.cssText='margin:.5rem 0;padding:.7rem .9rem;border-inline-start:3px solid #ffc067;color:#ffe1ae;background:#241f1b;border-radius:6px;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere'
- const board=document.querySelector('#families')
- if(board)board.before(panel)
- else document.querySelector('.chain-section').prepend(panel)
- refreshNotice()
  const sheet=document.createElement('style')
  sheet.textContent=`*{box-sizing:border-box}h2{margin:2px 0}header,footer,nav,.bar,.cap,aside{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header{padding:8px 0;border-bottom:1px solid #33434e}
@@ -243,17 +200,7 @@ button[aria-pressed=true]:not(.foot){background:var(--bz-on);box-shadow:var(--bz
    },true)
  }
 function choose(id,toggle=true){
-  const requested=toggle?(id<0?0:mask^(1<<id)):id&127
-  const safe=allowed(requested)
-  mask=safe===requested||!toggle?safe:mask
-  panel.dataset.requestedMask=String(requested)
-  panel.dataset.activeMask=String(mask)
-  const off=requested&~mask
-  const excluded=off&unavailableMask
-  const blocked=off&~unavailableMask
-  notice=(excluded?'Metal no está disponible en el probador eléctrico.':'')
-  if(blocked)notice+=(notice?' ':'')+('E2 con la cadena completa admite Barrido, Drop y Expresión. En uso en el rack · '+(namesOf(mask)||'ninguno')+'. Sin activar · '+namesOf(blocked)+'. Para combinar más pedales, apaga el EQ o cambia de ampli.')
-  refreshNotice()
+  mask=toggle?(id<0?0:mask^(1<<id)):id&127
   cards.forEach((card,i)=>{
     const on=!!(mask&(1<<i))
     card.classList.toggle('on',on);card.getRootNode().host.dataset.on=String(on)
@@ -279,7 +226,7 @@ models.forEach(([name,reference,labels],id)=>{
   const shadow=host.attachShadow({mode:'open'})
   shadow.append(sheet.cloneNode(true),card)
   cards.push(card)
-  if(!(unavailableMask&(1<<id)))document.querySelector('.chain-section').append(host)
+  document.querySelector('.chain-section').append(host)
   const face=card.querySelector('.pedal')
   face.style.setProperty('--r',w/h)
 
@@ -388,16 +335,8 @@ models.forEach(([name,reference,labels],id)=>{
     set(defaults[id][i])
   })
 })
-recheck=()=>{if(held!==null)releaseDrop();if(mask!==allowed(mask)||notice)choose(mask,false)}
 choose(-1)
  return {
-  unavailableMask,
-  limitNotice:()=>notice,
-  toggleAt(i){
-   if(!Number.isInteger(i)||i<0||i>=models.length)return
-   releaseDrop()
-   choose(i,true)
-  },
   names:models.map(m=>m[0]),
   read:()=>({mask:stableMask(),dropMomentary:momentary,expressionSteps:intervals.length,selected:31-Math.clz32(stableMask()),controls:controls.map(row=>row.slice())}),
   write(v){

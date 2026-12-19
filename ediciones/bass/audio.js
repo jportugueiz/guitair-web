@@ -77,8 +77,8 @@ export class PedalAudio {
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
       const [response] = await Promise.all([
-        fetch(new URL('./pedal-dsp-331bass.wasm?v=331', import.meta.url)),
-        context.audioWorklet.addModule(new URL('./worklet-331amp.js?v=331', import.meta.url)),
+        fetch(new URL('./pedal-dsp-321bass.wasm?v=321', import.meta.url)),
+        context.audioWorklet.addModule(new URL('./worklet-219space.js?v=220', import.meta.url)),
       ]);
       if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');
       const module = await WebAssembly.compile(await response.arrayBuffer());
@@ -112,7 +112,7 @@ export class PedalAudio {
       const node = this.node = new AudioWorkletNode(context, 'pedalera-dsp', {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
-        processorOptions: { module, channel, params: this.monitorParams?.(this.params)??this.params },
+        processorOptions: { module, channel, params: this.params },
       });
       let markReady,blocks=0,peakIn=0,peakOut=0,postPlayback
       const flowing=(stream||virtual)&&new Promise(resolve=>{markReady=resolve})
@@ -275,7 +275,7 @@ export class PedalAudio {
   }
   set(params,{transitionMs=0}={}) {
     const candidate = { ...this.params, ...params, ...(params.order ? { order: [...params.order] } : {}) };
-    this.node?.port.postMessage({ type: 'params', params: this.monitorParams?.(candidate)??candidate,...(transitionMs>0?{transitionMs}:{} )});
+    this.node?.port.postMessage({ type: 'params', params: candidate,...(transitionMs>0?{transitionMs}:{} )});
     this.params = candidate;
   }
   action(name) {

@@ -1,10 +1,10 @@
-// Ajuste posterior al previo, contra bypass a -25 dBFS RMS en la DI de
-// cada edición con sus controles al centro. El monitor de la cadena aplica
-// +6.02 dB tras los efectos y protege los picos en la salida final.
+// Ganancia fija posterior al motor 208v. DI de 60 s a 48 kHz, controles centrales,
+// entrada original y micrófono directo. Referencia antes del refuerzo final de salida: -32.7 LUFS integrados.
+// Una entrada por pedalera porque Clean no utiliza el mismo material en las tres.
 const trimDb={
- acoustic:{0:0.0587, 8:-2.9463, 9:-1.6620, 10:-2.9803, 14:-2.4845, 19:-0.1675, 20:-1.9026, 21:-1.7645, 29:3.1182},
- bass:{0:0.0434, 11:-9.2869, 12:-2.4223, 13:-2.9800, 15:-1.2007, 22:-2.1750, 23:-3.4798, 24:-11.5152, 25:-6.3683, 28:8.6577},
- electric:{0:0.0224, 1:-17.6850, 2:-17.4610, 3:-12.9953, 4:0.5468, 5:-2.2647, 6:-4.6480, 7:1.6690, 16:-3.7517, 17:-8.5894, 18:-11.4422, 26:-3.6155, 27:-9.1492},
+ acoustic:{0:-4.322, 8:-7.432, 9:-6.43, 10:-7.458, 14:-7.445, 19:-4.614, 20:-6.001, 21:-5.96, 29:-1.272},
+ bass:{0:-8.353, 11:-9.25, 12:-9.281, 13:-11.712, 15:-7.723, 22:-10.007, 23:-11.911, 24:-18.153, 25:-11.987, 28:-0.066},
+ electric:{0:-5.53, 1:-17.685, 2:-17.461, 3:-13.36, 4:-6.556, 5:-0.923, 6:-0.886, 7:-9.583, 16:-4.276, 17:-11.455, 18:-13.896, 26:-4.832, 27:-11.749},
 };
 export function ampLevel(params,edition){
  if(!params?.amp_enabled||params.bypass)return 1;

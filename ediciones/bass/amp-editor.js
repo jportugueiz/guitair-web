@@ -1,4 +1,4 @@
-import {ampLevel,ampMonitor} from '../amp-levels.js?v=329';
+import {ampLevel,ampMonitor} from '../amp-levels.js?v=level110';
 import {instrumentLed,instrumentKey} from './instrument-led.js?v=led83';
 import {previewLoop} from './amp-preview-loop.js';
 import {mountInputInstrument} from './instrument-input.js?v=317';
@@ -171,7 +171,7 @@ function previewParams(params,edition){
 }
 function listenGain(){
  updateListeningLevel?.(store.params);
- return 10**(Number(q('.ae-level').value)/20)*(bridge.makeAmpPreview?1:ampLevel(store.params,edition));
+ return 10**(Number(q('.ae-level').value)/20)*ampLevel(store.params,edition);
 }
 function schedulePreview(){
  if(stream)stream.gain.setTargetAtTime(listenGain(),audio.currentTime,.018);
@@ -183,7 +183,7 @@ async function ensureAudio(){if(!audio)audio=new AudioContext();await audio.resu
 let previewGuard=null,guardReady;
 async function ensurePreviewGuard(){
  if(!audio.audioWorklet)return;
- if(!guardReady)guardReady=audio.audioWorklet.addModule(new URL('../monitor-199.js?v=318',import.meta.url).href).then(()=>{
+ if(!guardReady)guardReady=audio.audioWorklet.addModule(new URL('../monitor-199.js?v=199',import.meta.url).href).then(()=>{
   previewGuard=new AudioWorkletNode(audio,'guitair-monitor-199',{outputChannelCount:[2]});
 
  }).catch(error=>console.warn('Protección de escucha alternativa',error));
@@ -314,7 +314,7 @@ function attachDial([x,y,r,role]){
 // A two-section taper puts the calibrated operating point at noon. Pulsar
 // leaves one native step below noon so that the lower half also works.
 const gainCenters={
- electric:{0:2,3:2,4:2,5:6.5,6:6.5,7:2,16:3,17:1.7,18:1.1,26:4.3,27:6.5},
+ electric:{0:3,3:2,4:2,5:6.5,6:6.5,7:2,16:3,17:1.7,18:1.1,26:4.3,27:6.5},
  acoustic:{0:2,8:2,9:2,10:2,14:2,19:2,20:2,21:2,29:2},
  bass:{0:2,11:2,12:2,13:2,15:2,22:2,23:2,24:2.5,25:2,28:6.5}
 };
@@ -336,16 +336,17 @@ function gainDial(id){
  };
 }
 function centeredLevels(id){
- const out={},specs=catalog.specs,current=store.params;
+ const out={},specs=catalog.specs;
  const put=(key,value)=>{if(specs[key])out[key]=value;};
  const middle=key=>{if(specs[key])put(key,(specs[key].min+specs[key].max)/2);};
  // Resolve only the knobs actually mounted on this amplifier. Discrete
  // selectors (FAC, channels, pickup, etc.) have no continuous midpoint.
  const roles=new Set([...(layouts[assets[id]]?.k||rowsGeneric()).map(k=>k[3]),
                       ...(PANELS[id]?.k||[]).map(k=>k[1])]);
- const previous=Number(current.amp_type);
+ const previous=Number(store.params.amp_type);
  if(previous!==id){
-  // Input attenuation belongs to the selected amplifier, not the whole rig.
+  // The pad belongs to the selected input. Preset loading and reopening
+  // the current model preserve its explicit value.
   put('amp_input_pad',false);
   const oldRoles=new Set([...(layouts[assets[previous]]?.k||[]).map(k=>k[3]),
                           ...(PANELS[previous]?.k||[]).map(k=>k[1])]);
@@ -355,14 +356,9 @@ function centeredLevels(id){
    if(/^(low|mid|high|eq8_(250|2000|4000))_db$/.test(key))middle(key);
   }
  }
- // Match the DSP topology to the visible dials before the first gesture.
- // Keep pedal EQ, cabinet and effects independent of amp tone circuits.
- const circuits=new Set(['amp_eq3_enabled','orange_controls_enabled','svt_controls_enabled','b15_controls_enabled','b15_interstage_enabled']);
- for(const flag of circuits)put(flag,false);
  for(const role of roles){
   if(!map[role]||role==='fac'||role==='reverb'||role==='blend')continue;
-  const {key,on}=param(role,id);
-  if(circuits.has(on))put(on,true);
+  const {key}=param(role,id);
   middle(key);
  }
  // The preamp and tone macro may also be internal (no extra knobs).
@@ -372,12 +368,8 @@ function centeredLevels(id){
  if(id===5)put('vox_tremolo',0);
  if(id===6){put('twin_speed',0);put('twin_intensity',0);put('twin_reverb',0);}
  if(id===10)put('roland_space',false);
- // Los medios y la presencia de algunos amplis comparten bandas de los
- // pedales EQ. No centrar una banda que ya forma parte de la mezcla activa.
- if(current.eq_enabled)for(const key of ['low_db','mid_db','high_db'])delete out[key];
- if(current.eq8_enabled)for(const key of ['eq8_250_db','eq8_2000_db','eq8_4000_db'])delete out[key];
- // Cambiar de ampli conserva los pedales incluso apagados. Al volver a
- // encenderlos deben recuperar su mezcla, intervalo y nivel anteriores.
+ if(roles.has('blend'))put('cab_mix',0);
+ // Keep the active pedal chain when opening or changing amps.
  return out;
 }
 // Quick selector and inspector use exactly the same initial state as the editor.

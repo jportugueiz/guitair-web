@@ -147,11 +147,6 @@ export function validateParams(values, specs, complete = true) {
   const result = {};
   for (const [key, value] of Object.entries(values)) {
     const spec = specs[key];
-    // Versiones anteriores permitían hasta +12 dB. Conservar el resto del sonido al pasar a +6 dB.
-    if (key === 'comp_makeup_db' && spec.max === 6 && typeof value === 'number' && value > 6 && value <= 12) {
-      result[key] = 6;
-      continue;
-    }
     if (spec.kind === 'boolean') boolean(value, key);
     else if (spec.kind === 'order') {
       if (!Array.isArray(value) || value.length !== 5 || value.some(v => !Number.isInteger(v)) ||
@@ -177,9 +172,7 @@ function validateHierarchy(value) {
 
 function validateBoard(board) {
   const hasMic=isObject(board)&&Object.hasOwn(board,'mic');
-  // El guardado actual omite Órbita. Una copia antigua aún puede traer sus controles.
-  const hasOrbit=isObject(board)&&Object.hasOwn(board,'orbit');
-  exactKeys(board,['layout','rack',...(hasMic?['mic']:[]),...(hasOrbit?['orbit']:[])],'pedalera');
+  exactKeys(board,hasMic?['layout','orbit','rack','mic']:['layout','orbit','rack'],'pedalera');
   if(hasMic){
     const m=board.mic;
     exactKeys(m,['model','position','distance','angle'],'micrófono');
@@ -192,11 +185,9 @@ function validateBoard(board) {
   if(!Array.isArray(layout)||layout.length>64||layout.some(id=>typeof id!=='string'||!/^[a-z0-9_-]{1,40}$/i.test(id))||new Set(layout).size!==layout.length)
     throw new ValidationError('Orden de pedalera inválido.');
   const unit=v=>Number.isFinite(v)&&v>=0&&v<=1;
-  if(hasOrbit){
-    const keys=['mix','drive','pitch','space','feedback'];
-    exactKeys(orbit,[...keys,'enabled'],'Órbita');
-    if(!keys.every(k=>unit(orbit[k]))||typeof orbit.enabled!=='boolean')throw new ValidationError('Ajustes de Órbita inválidos.');
-  }
+  const keys=['mix','drive','pitch','space','feedback'];
+  exactKeys(orbit,[...keys,'enabled'],'Órbita');
+  if(!keys.every(k=>unit(orbit[k]))||typeof orbit.enabled!=='boolean')throw new ValidationError('Ajustes de Órbita inválidos.');
   if(rack!==null){
     const fields=['mask','controls']
     if(rack.expressionSteps===10)fields.push('expressionSteps')
