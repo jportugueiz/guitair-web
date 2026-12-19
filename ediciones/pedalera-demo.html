@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GuitAIr · Pedalera continua</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08090b;color:#f4f6f8;font:15px system-ui,sans-serif}
+main{max-width:1090px;margin:auto;padding:0 16px 24px}
+header,nav,.rail,.foot,footer{display:flex;align-items:center;gap:10px}
+header{padding:16px 2px 12px}header img{width:154px}header strong{margin-left:auto}
+small,.rail,footer,nav button{font:700 11px Consolas,monospace;letter-spacing:.09em;text-transform:uppercase}
+small{color:#9ba8b1}
+nav{flex-wrap:wrap;gap:6px;padding-bottom:12px}button{cursor:pointer;color:inherit;font:inherit}
+nav button{border:1px solid #393c40;background:linear-gradient(#24272b,#121416);padding:10px;border-radius:5px}
+nav button:before,.foot i{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
+nav button:hover,button:focus-visible{outline:2px solid var(--c)}
+#board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 5px;padding:10px;border:1px solid #42454a;border-radius:12px;box-shadow:inset 0 0 0 4px #101113,0 12px 24px #000b;background:repeating-linear-gradient(0deg,#101114 0px,#121417 2px,#07080a 4px,#090a0c 5px)}
+.unit{background:radial-gradient(ellipse at center,#212328,#08090a 78%);padding:0;border:0;min-width:0;position:relative;border-radius:5px;overflow:hidden}
+.rail{border-top:3px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 13%,#17191d),#111216);color:var(--c);padding:7px 10px;justify-content:space-between;gap:3px}
+.rail span{color:#b1b6be;letter-spacing:0}
+.face{display:block;width:85%;aspect-ratio:3/4;margin:6px auto;background-size:400% 200%;background-repeat:no-repeat;position:relative;filter:drop-shadow(0 5px 4px black)}
+.foot{padding:9px 10px;justify-content:center;letter-spacing:.02em;font-weight:650;background:linear-gradient(#242529,#101113);border-top:1px solid #44454a}
+.foot i{background:#363a40;box-shadow:inset 0 1px 3px black,0 1px #68696a;margin:0;width:10px;height:10px}
+[aria-pressed=true] .foot i{background:white;box-shadow:0 0 3px 2px #49ffac,0 0 11px #00ffa6}
+[aria-pressed=true] .foot{color:#8bffcf}
+.custom{background-size:500% 100%;width:72%;aspect-ratio:2.54/4}
+.custom strong{position:absolute;top:42%;left:8%;width:84%;font:italic 900 clamp(10px,1.6vw,20px) Arial;letter-spacing:.05em;border:1px solid #5a595c;background:linear-gradient(#292a2d,#101012);color:#eee;padding:4% 0;box-shadow:0 3px 5px black;border-radius:6px}
+.dial,.switch{position:absolute;top:15%;width:23%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px black,0 0 0 3px #696c74,0 6px 7px black;background:conic-gradient(#16171a,#68696c,#111,#444,#111,#555,#16171a)}
+.dial:before{content:"";position:absolute;left:47%;width:6%;height:42%;top:0;background:#79faff;box-shadow:0 0 5px cyan}
+.switch{top:73%;left:39%;background:radial-gradient(circle,#93939a 22%,#e1e1e4 52%,#111 57%,#bcbec0 63%,#474848)}
+.custom em{position:absolute;top:62%;width:6%;aspect-ratio:1;border-radius:50%;background:var(--c);left:47%;box-shadow:0 0 10px var(--c)}
+footer{justify-content:space-between;padding:15px 0;color:#a4aeb6}
+@media(max-width:760px){.rail{font-size:9px;padding:6px 3px}.foot{font-size:12px;gap:4px}.rail span,header small{display:none}}
+@media(max-width:560px){#board{grid-template-columns:repeat(2,minmax(0,1fr))}header img{width:110px}nav button{font-size:9px;padding:7px}}
+</style>
+<main><header><img src="electric/assets/benzai/guitair-logo.svg" alt="GuitAIr"><small>Black Edition</small><strong>Pedalera eléctrica</strong><small>Demo visual</small></header>
+<nav aria-label="Ir a familia"></nav><div id="board"></div><footer><span>Vista previa · sin audio</span><span>BENZAI / 24</span></footer></main>
+<script>
+const families=[
+['Saturación','#ff866d','Drive|Overdrive|Distorsión|Fuzz|Metal',[10,11,12,13,-3]],
+['Dinámica','#76e8ae','Gate|Compresor|Boost',[50,23,51]],
+['Wah y tono','#5bd9ff','Wah|Barrido|Pitch|Drop|Expresión',[20,-1,21,-5,-6]],
+['Modulación','#b69aff','Chorus|Flanger|Phaser|Tremolo',[30,31,32,33]],
+['Espacio','#66a8ff','Delay|Reverb|Órbita',[40,41,43]],
+['Equipo','#e1c488','EQ|Cabina|Looper|Afinador',[22,42,52,53]]]
+let n=0
+for(const [family,color,titles,items] of families){
+ const jump=document.createElement('button')
+ jump.style.setProperty('--c',color);jump.textContent=family
+ document.querySelector('nav').append(jump)
+ items.forEach((id,i)=>{
+  const a=document.createElement('button'),name=titles.split('|')[i]
+  a.className='unit';a.style.setProperty('--c',color)
+  a.setAttribute('aria-pressed',String([10,23,40,42].includes(id)))
+  a.innerHTML='<div class="rail">'+family+'<span>'+String(++n).padStart(2,'0')+'</span></div><div class="face"></div><div class="foot"><i></i>'+name+'</div>'
+  const f=a.children[1]
+  if(id>0){
+   f.style.backgroundImage='url(black-'+Math.floor(id/10)+'.png)'
+   f.style.backgroundPosition=(id%10*100/3)+'% 100%'
+  }else{
+   f.classList.add('custom')
+   f.style.backgroundImage='url('+(id<-4?'espacio':'entrada')+'99.png)'
+   f.style.backgroundPosition=(-id%5*25)+'% 50%'
+   f.innerHTML='<b class="dial" style="left:8%"></b><b class="dial" style="left:38%"></b><b class="dial" style="left:68%"></b><strong>'+name.toUpperCase()+'</strong><em></em><b class="switch"></b>'
+  }
+  if(!i)jump.onclick=()=>{a.scrollIntoView({behavior:'smooth',block:'start'});a.focus({preventScroll:true})}
+  a.onclick=()=>a.setAttribute('aria-pressed',String(a.getAttribute('aria-pressed')!=='true'))
+  document.querySelector('#board').append(a)
+ })
+}
+</script></html>

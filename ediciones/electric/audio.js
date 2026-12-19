@@ -1,9 +1,14 @@
-import {wirePedals,disconnectPedals,pedalMask,watchPedalMask} from './lab-pedales/rack.js?v=324';
+import {wirePedals,disconnectPedals,pedalMask,watchPedalMask,rackLoad,rackRateNotice,heavyChain} from './lab-pedales/rack.js?v=331c';
 import {listDevices,openInput,bounded} from './capture-io.js?v=154';
 import {BapSpectrum} from './vendor/bap/spectrum.js';
 const ACTIONS = ['SoloOn', 'SoloOff', 'SoloToggle', 'Record', 'Play', 'Overdub', 'Undo', 'Redo', 'Stop', 'Clear'];
 const normalizeAction = name => String(name).replace(/[_ -]/g, '').toLowerCase();
 
+// La entrada puede funcionar a otra frecuencia. Importa el reloj real del procesador.
+function requireRoom(ctx,params){
+  if(ctx?.sampleRate>48000&&heavyChain(params))
+    throw Error('E2 con la cadena completa requiere 44,1 o 48 kHz. Elige 48 kHz en Interfaz de audio y vuelve a iniciar el motor.');
+}
 export class PedalAudio {
   constructor({ onMetrics = null, onStatus = null } = {}) {
     this.onMetrics = onMetrics;
@@ -45,6 +50,9 @@ export class PedalAudio {
     if (![0, 1, 2].includes(channel)) throw new Error('Canal inválido: selecciona 1, 2 o estéreo.');
     const latencyHint=options.latencyHint??'interactive';
     if(!['interactive','balanced','playback'].includes(latencyHint))throw new Error('Selecciona un modo de latencia válido.');
+    // Una entrada ya comprobada pertenece al asistente hasta que se acepta.
+    // Rechazar la combinación antes de tomar posesión del dispositivo.
+    requireRoom(options.liveInput?.ctx,this.params);
     this.starting = true;
     const disposing = this.stop();
     const epoch = this.epoch;
@@ -56,17 +64,30 @@ export class PedalAudio {
       if (!Context) throw new Error('Tu navegador no admite Web Audio.');
       // Usar la frecuencia real del dispositivo (p. ej. Scarlett a 44,1 kHz en el Mac). Forzar otra puede dejar la entrada muda en Safari.
       // Keep automatic negotiation by default. A user-selected engine rate is explicit.
-      const fixed=options.rate!=null
+      const fixed=options.rate!=null||options.sampleRate!=null
       const live=options.liveInput
       // The explicit PreSonus connection transfers the very same source,
       // stream and running clock used to measure the input. No second open.
-      let context=live?.ctx??new Context(fixed?{sampleRate:rate,latencyHint}:{latencyHint})
-      if(fixed&&context.sampleRate!==rate){
+      const prefer48=virtual||!!demoUrl||heavyChain(this.params)
+      let reduced=!live&&prefer48&&fixed&&rate>48000
+      let context=live?.ctx??new Context(fixed?{sampleRate:reduced?48000:rate,latencyHint}:{latencyHint})
+      if(!fixed&&!live&&prefer48&&context.sampleRate>48000){
+        await context.close()
+        reduced=true
+        context=new Context({sampleRate:48000,latencyHint})
+      }
+      if(reduced&&context.sampleRate!==48000){
+        await context.close()
+        throw Error('El motor no pudo abrir 48 kHz. Ajusta la salida a 48 kHz en el sistema.')
+      }
+      if(fixed&&!reduced&&context.sampleRate!==rate){
         await context.close()
         throw Error('El navegador no aceptó la frecuencia elegida. Prueba Automática.')
       }
       if (!live && ![44100, 48000, 96000].includes(context.sampleRate)) { await context.close(); context = new Context({ sampleRate: 48000, latencyHint }); }
+      requireRoom(context,this.params);
       this.context = context;
+      rackRateNotice(reduced?'Motor a 48 kHz para evitar cortes con la pedalera eléctrica. La frecuencia de la interfaz se conserva.':'');
       if(live){
         this.stream=live.stream;
         const track=this.stream.getAudioTracks()[0];
@@ -78,8 +99,8 @@ export class PedalAudio {
       if (!context.audioWorklet) throw new Error('Tu navegador no admite AudioWorklet. Usa Chrome, Edge o Firefox actualizados.');
       if (![44100, 48000, 96000].includes(context.sampleRate)) throw new Error('Frecuencia del navegador no compatible con este motor.');
       const [response] = await Promise.all([
-        fetch(new URL('./pedal-dsp-324electric.wasm?v=324', import.meta.url)),
-        context.audioWorklet.addModule(new URL('./worklet-224margin.js?v=224', import.meta.url)),
+        fetch(new URL('./pedal-dsp-331electric.wasm?v=331', import.meta.url)),
+        context.audioWorklet.addModule(new URL('./worklet-331amp.js?v=331', import.meta.url)),
       ]);
       if (!response.ok) throw new Error('No se pudo descargar el motor de audio.');
       const module = await WebAssembly.compile(await response.arrayBuffer());
@@ -110,10 +131,11 @@ export class PedalAudio {
       const track = stream?.getAudioTracks()[0];
       this.inputInfo = track ? { label: track.label, ...(track.getSettings?.() || {}) } : null;
       if (this.epoch !== epoch) throw new Error('Inicio de audio cancelado.');
+      requireRoom(context,this.params);
       const node = this.node = new AudioWorkletNode(context, 'pedalera-dsp', {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
-        processorOptions: { module, channel, params: this.params },
+        processorOptions: { module, channel, params: this.monitorParams?.(this.params)??this.params },
       });
       let markReady,blocks=0,peakIn=0,peakOut=0,postPlayback
       const flowing=(stream||virtual)&&new Promise(resolve=>{markReady=resolve})
@@ -234,6 +256,7 @@ export class PedalAudio {
   async stop() {
     for(const p of this.loopRequests.values()){clearTimeout(p.timer);p.reject(new Error('El audio se detuvo durante la transferencia.'));}this.loopRequests.clear();
     this.soundcheckTap?.close();
+    rackRateNotice('');
     this.stopping = true;
     this.captureController?.abort();this.captureController=null;
     ++this.epoch;
@@ -282,7 +305,9 @@ export class PedalAudio {
   }
   set(params,{transitionMs=0}={}) {
     const candidate = { ...this.params, ...params, ...(params.order ? { order: [...params.order] } : {}) };
-    this.node?.port.postMessage({ type: 'params', params: candidate,...(transitionMs>0?{transitionMs}:{} )});
+    requireRoom(this.context,candidate);
+    rackLoad(candidate);
+    this.node?.port.postMessage({ type: 'params', params: this.monitorParams?.(candidate)??candidate,...(transitionMs>0?{transitionMs}:{} )});
     this.params = candidate;
   }
   action(name) {

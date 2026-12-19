@@ -1,4 +1,4 @@
-import {mountFamilies} from './mi-set.js?v=314'
+import {mountFamilies} from './mi-set.js?v=331c'
 export function blackCards(){
  for(const card of document.querySelectorAll('.effect-card[data-pedal]')){
   const toggle=card.querySelector('.effect-toggle')
@@ -20,7 +20,7 @@ export function organizeBanks(){
  const guitar=nav.querySelector('[data-bank=guitar]'),space=nav.querySelector('[data-bank=space]')
  guitar.textContent='Ampli y pedales'
  space.textContent='Tono, eco y ambiente'
- const rack=document.querySelector('[data-rack]'),orbit=find('orbit-open'),extras=find('black-extras-open')
+ const rack=document.querySelector('[data-rack]'),extras=find('black-extras-open')
  const add=(label,items)=>{
   const group=document.createElement('div')
   group.className='bank-section'
@@ -31,8 +31,6 @@ export function organizeBanks(){
   group.append(tag,...items.filter(Boolean))
   nav.append(group)
  }
- orbit.setAttribute('aria-controls','orbit')
- orbit.title='Después del ampli · eco, armonía y ambiente'
  if(extras)extras.textContent='Más herramientas'
  const tools=[...nav.querySelectorAll('.guitar-tool')]
  if(extras)for(const tool of tools)tool.hidden=['AFINADOR','GATE'].includes(tool.textContent)
@@ -48,14 +46,13 @@ export function organizeBanks(){
  '<p><b>2 · Elige un pedal</b> Añade Drive desde «Elige tus efectos» y pulsa el interruptor redondo de Drive para darle fuerza. Prueba Delay para repetir las notas.</p>'+
  '<p><b>3 · Ajusta y compara</b> Arrastra una perilla hacia arriba o abajo. Pulsa el nombre para ver más ajustes. Vuelve a pulsar el interruptor para apagar el efecto. BYPASS te permite comparar con la señal sin procesar.</p>'+
  (rack?'<p><b>Pedales de entrada</b> Puedes combinarlos antes del ampli. Overdrive da un toque de saturación, Distorsión aporta más intensidad y Fuzz da una textura áspera. Metal añade alta ganancia. En «Wah y afinación» puedes mover el filtro, bajar la afinación o deslizar una nota. Para comparar, apaga primero Drive.</p>':'')+
- '<p><b>Órbita</b> Combina eco, ambiente y armonías después del ampli. Actívalo y pulsa «Sostener» para tocar encima del eco.</p>'+
  '<p><b>Elige tus efectos</b> Afinador, puerta de ruido, refuerzo de volumen y grabador de bucles.</p>'
  document.body.append(dlg)
  help.onclick=()=>dlg.showModal()
  const ir=tools.find(b=>!b.hidden)
  if(ir){ir.classList.add('advanced-ir');ir.textContent='Cargar IR';ir.title='Cargar la respuesta de una cabina o instrumento'}
  add('Escucha',[take,help])
- add('Elige',[guitar,space,orbit])
+ add('Elige',[guitar,space])
  add('Opciones',[extras,ir]);extras.hidden=false
  nav.querySelectorAll('button[hidden]').forEach(b=>b.remove());guitar.parentElement.hidden=true
  const hint=document.createElement('span')

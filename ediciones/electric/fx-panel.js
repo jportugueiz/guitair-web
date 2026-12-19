@@ -18,6 +18,16 @@ export function fxPanel({store,audio,commit}){
  '#fx-state[aria-pressed=true]{color:#7fffd6;background:#0d392f;border-color:#3cb994}#fx-details button{min-height:40px}',
  '@media(max-width:550px){#fx-details header{padding:9px;gap:7px}#fx-details header div{width:100%}#fx-controls{padding:6px}#fx-status{padding:9px}#fx-details small{display:none}#fx-details h2{font-size:18px}}'
  ].join('\n')
+ css.textContent += `
+ #fx-details{background:#111214;border-color:#49494b;scrollbar-color:#56585a #141517}
+ #fx-details header{background:linear-gradient(#303133,#17181a);border-color:#48494c}
+ #fx-details #fx-status{background:#191a1c;color:#c0edef}
+ #fx-details #fx-controls{background:#111214}
+ #fx-details #fx-controls .parameter-row:not([hidden]){background:linear-gradient(150deg,#252628,#151618);border-color:#414245}
+ #fx-details :is(button,select,input[type=number]){background:linear-gradient(#303134,#17181a);color:#f3f3f2;border:1px solid #515355;border-radius:7px;box-shadow:inset 0 1px #ffffff14,0 2px 4px #0008}
+ #fx-details #fx-close,#fx-details #fx-state[aria-pressed=true]{border-bottom:2px solid #24d7e5}
+ #fx-details :focus-visible{outline:2px solid #58e2e9;outline-offset:2px}
+ `
  document.head.append(css);document.body.append(dialog)
  const state=dialog.querySelector('#fx-state'),slot=dialog.querySelector('#fx-controls')
  let moved,marker,enable,back
