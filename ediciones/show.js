@@ -219,10 +219,10 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
    el.style.left=100*(a-left)/span+'%';el.style.width=100*Math.max(0,b-a)/span+'%'
   })
   wave.querySelector('b').style.left=100*(t-left)/span+'%'
+  paintLane(left,span,t)
   const read=$('.sh-window')
   if(read)read.textContent=formatShowTime(left)+' – '+formatShowTime(right)
-  if(span===g.length)return
-  const path=wave.querySelector('path')
+  const path=wave.querySelector('.sh-pk')||wave.querySelector('path')
   const svg=wave.querySelector('svg')
   svg.setAttribute('viewBox',[600*left/g.length,0,600*span/g.length,200].join(' '))
   if(decodedGuide!==g){
@@ -233,16 +233,17 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
   decodedAudio.then(buffer=>{
    if(!wave.isConnected||wave.frameToken!==token)return
    const samples=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i))
-   const columns=Math.min(1800,Math.max(600,Math.ceil(wave.clientWidth)))
-   const rate=buffer.sampleRate,lines=[]
+   const columns=Math.min(2400,Math.max(600,Math.ceil(wave.clientWidth*(devicePixelRatio||1))))
+   const rate=buffer.sampleRate,pk=new Float32Array(columns),rm=new Float32Array(columns)
+   if(!buffer.guitairMax){let m=0;for(const ch of samples)for(let j=0;j<ch.length;j+=7)m=Math.max(m,Math.abs(ch[j]));buffer.guitairMax=m||1}
    for(let x=0;x<columns;x++){
     const a=Math.floor((left+x*span/columns)*rate),b=Math.min(buffer.length,Math.max(a+1,Math.floor((left+(x+1)*span/columns)*rate)))
-    let peak=0
-    for(const ch of samples)for(let j=a;j<b;j++)peak=Math.max(peak,Math.abs(ch[j]))
-    const h=Math.min(100,Math.sqrt(peak)*100)
-    lines.push('M'+x+' '+(100-h)+'v'+2*h)
+    let peak=0,e=0
+    for(const ch of samples)for(let j=a;j<b;j++){const v=Math.abs(ch[j]);if(v>peak)peak=v;e+=v*v}
+    pk[x]=Math.min(1,peak/buffer.guitairMax);rm[x]=Math.min(1,Math.sqrt(e/Math.max(1,(b-a)*samples.length))/buffer.guitairMax)
    }
-   svg.setAttribute('viewBox','0 0 '+columns+' 200');path.setAttribute('d',lines.join(''))
+   const [pa,pr]=waveAreas(pk,rm)
+   svg.setAttribute('viewBox','0 0 '+columns+' 200');path.setAttribute('d',pa);wave.querySelector('.sh-rm')?.setAttribute('d',pr)
   }).catch(()=>{if(wave.isConnected&&wave.frameToken===token){decodedGuide=null;info('No se pudo cargar el detalle de la onda.')}})
  }
  function position(t){
@@ -252,8 +253,59 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
   if(t<+slider.min||t>+slider.max)frameWave(song(),t)
   slider.value=t
   $('.sh-wave b').style.left=100*(t-Number(slider.min))/(song().guide.type==='audio'?Number(slider.max)-Number(slider.min):song().guide.length)+'%'
+  if(song().guide.type==='audio')paintLane(+slider.min,+slider.max-+slider.min,t)
   $('.sh-read').textContent=clock(song().guide,t)
   if($('#sh-cursor')&&document.activeElement!==$('#sh-cursor'))$('#sh-cursor').value=formatShowTime(t)
+ }
+ // Onda profesional: envolvente de picos y, dentro, el nivel medio (RMS), rellenas y simétricas.
+ // pk y rm: valores 0..1 por columna. Devuelve [pathPicos, pathMedio] en un lienzo de columnas × 200.
+ function waveAreas(pk,rm,a=0,b=pk.length){
+  const sc=v=>Math.min(96,v*96),top=(arr)=>{let d='M'+a+' 100';for(let i=a;i<b;i++)d+='L'+i+' '+(100-sc(arr[i])).toFixed(1);d+='L'+b+' 100';for(let i=b-1;i>=a;i--)d+='L'+i+' '+(100+sc(arr[i])).toFixed(1);return d+'Z'}
+  return [top(pk),rm?top(rm):'']
+ }
+ // Audio de cada toma, medido una vez: picos y RMS a 100 columnas por segundo
+ const takeWaves=new Map()
+ function takeWave(t){
+  if(!takeWaves.has(t.id))takeWaves.set(t.id,reference(t.id).then(async f=>{if(!f)return null
+   const buf=await new OfflineAudioContext(1,1,24000).decodeAudioData(await f.arrayBuffer())
+   const n=Math.max(1,Math.min(8000,Math.ceil(buf.duration*100))),pk=new Float32Array(n),rm=new Float32Array(n),ch=[...Array(buf.numberOfChannels)].map((_,i)=>buf.getChannelData(i)),per=buf.length/n
+   for(let k=0;k<n;k++){const a=Math.floor(k*per),b=Math.max(a+1,Math.floor((k+1)*per));let p=0,e=0;for(const c of ch)for(let j=a;j<b;j++){const v=Math.abs(c[j]);if(v>p)p=v;e+=v*v}pk[k]=p;rm[k]=Math.sqrt(e/((b-a)*ch.length))}
+   let m=0;for(const v of pk)m=Math.max(m,v);if(m>0)for(let k=0;k<n;k++){pk[k]/=m;rm[k]/=m}
+   return {pk,rm,n}}).catch(()=>null))
+  return takeWaves.get(t.id)
+ }
+ // Pista de guitarra: las tomas de «Grabar guitarra» de cada sección, en su propio carril debajo de la secuencia,
+ // en el mismo tiempo que la onda (sigue el zoom y el cursor). Pulsar una toma abre su sección.
+ function guitarClips(s){
+  return s.parts.map((p,i)=>{const t=p.backing;if(!t)return null
+   const sec=end(s,i)-p.start,len=t.length||sec,c=clipPlan(t,len,sec)
+   return {i,p,t,len,from:c.from,t0:p.start+c.pos,t1:p.start+c.pos+c.span,hue:Math.round(i*137.508)%360}}).filter(Boolean)
+ }
+ function guitarLane(s){
+  const g=s.guide,clips=guitarClips(s)
+  const body=clips.map(c=>{
+   const pk=(c.t.peaks||[]).map(Number),[a,b]=waveAreas(pk,null)
+   const off=c.t.level===0?' sh-gtr-off':''
+   return '<button type="button" class="sh-gtr-clip'+off+'" data-id="'+esc(c.t.id)+'" data-n="'+Math.max(1,pk.length)+'" data-act="part:'+c.i+'" data-t0="'+c.t0+'" data-t1="'+c.t1+'" data-from="'+c.from+'" data-len="'+c.len+'" title="'+esc(c.p.name+' · '+c.t.name)+'" style="--section-hue:'+c.hue+';left:'+100*c.t0/g.length+'%;width:'+100*(c.t1-c.t0)/g.length+'%">'+
+    '<span>'+esc(c.p.name)+'</span><svg viewBox="'+Math.max(1,pk.length)*c.from/c.len+' 0 '+Math.max(.001,Math.max(1,pk.length)*(c.t1-c.t0)/c.len)+' 200" preserveAspectRatio="none"><path class="sh-pk" d="'+a+'"/><path class="sh-rm" d=""/></svg></button>'}).join('')
+  return '<div class="sh-gtr" role="group" aria-label="Pista de guitarra grabada"><small>GUITARRA</small>'+body+
+   (clips.length?'':'<em>Sin guitarra grabada. Usa «Grabar guitarra» en una sección y la toma aparecerá aquí, alineada con la secuencia.</em>')+
+   '<b style="left:'+100*cursor/g.length+'%"></b></div>'
+ }
+ let laneFrame=null
+ function paintLane(left,span,t){
+  laneFrame=[left,span,t]
+  const lane=$('.sh-gtr');if(!lane)return
+  lane.querySelectorAll('.sh-gtr-clip:not([data-real])').forEach(el=>{el.dataset.real='1';const t=song()?.parts.find(p=>p.backing?.id===el.dataset.id)?.backing;if(!t)return
+   takeWave(t).then(w=>{if(!w||!el.isConnected)return;const [a,b]=waveAreas(w.pk,w.rm);el.dataset.n=w.n;el.querySelector('.sh-pk').setAttribute('d',a);el.querySelector('.sh-rm').setAttribute('d',b);if(laneFrame)paintLane(...laneFrame)})})
+  lane.querySelectorAll('.sh-gtr-clip').forEach(el=>{
+   const t0=+el.dataset.t0,t1=+el.dataset.t1,from=+el.dataset.from,len=+el.dataset.len
+   const a=Math.max(left,t0),b=Math.min(left+span,t1)
+   el.hidden=b<=a;if(b<=a)return
+   el.style.left=100*(a-left)/span+'%';el.style.width=100*(b-a)/span+'%'
+   const n=+el.dataset.n;el.querySelector('svg').setAttribute('viewBox',[n*(from+a-t0)/len,0,Math.max(.001,n*(b-a)/len),200].join(' '))
+  })
+  lane.querySelector('b').style.left=100*(t-left)/span+'%'
  }
  function tools(s){
   const g=s.guide
@@ -261,7 +313,7 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
   const wav=g.type==='audio',pos=clock(g,cursor)
   return '<div class="sh-guide"><div class="sh-line"><small>'+(wav?'REFERENCIA · SOLO ENSAYO':'PARTITURA · '+esc(g.track||'Compases'))+'</small><output class="sh-read">'+pos+'</output> / '+(wav?time(g.length):g.length)+
    (wav?btn('play','▶ Ensayar')+'<select id="sh-mode" aria-label="Reproducir"><option value="all">Desde el cursor</option><option value="part">Revisar tramo</option><option value="loop">Repetir tramo</option></select>':'')+
-   '</div>'+(!wav&&!g.score?.notes?.length?'<label>Vuelve a vincular la partitura original para usar el seguimiento en escena <input type="file" id="sh-link" accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.xml,.mxl,.mid,.midi"></label>':'')+timeline(s,cursor)+(wav?'<div class="sh-line"><label>Zoom de la onda <select id="sh-zoom">'+[[0,'Canción completa'],[10,'10 segundos'],[1,'1 segundo'],[.1,'100 ms']].map(([n,label])=>'<option value="'+n+'" '+((zoomSpans.get(s)||0)===n?'selected':'')+'>'+label+'</option>').join('')+'</select></label><output class="sh-window"></output></div>'+rangeEditor(s):'')+'<div class="sh-line">'+(wav?'<label>Cursor <input id="sh-cursor" aria-label="Tiempo exacto del cursor" value="'+pos+'"></label>'+btn('nudge:-1','−1 ms')+btn('nudge:1','+1 ms'):'')+btn('addPart',wav?'Marcar cambio aquí':'Dividir aquí',true)+btn('shift','Mover inicio aquí',false,pi?'':'disabled')+
+   '</div>'+(!wav&&!g.score?.notes?.length?'<label>Vuelve a vincular la partitura original para usar el seguimiento en escena <input type="file" id="sh-link" accept=".gp,.gpx,.gp3,.gp4,.gp5,.musicxml,.xml,.mxl,.mid,.midi"></label>':'')+timeline(s,cursor)+(wav?guitarLane(s):'')+(wav?'<div class="sh-line"><label>Zoom de la onda <select id="sh-zoom">'+[[0,'Canción completa'],[10,'10 segundos'],[1,'1 segundo'],[.1,'100 ms']].map(([n,label])=>'<option value="'+n+'" '+((zoomSpans.get(s)||0)===n?'selected':'')+'>'+label+'</option>').join('')+'</select></label><output class="sh-window"></output></div>'+rangeEditor(s):'')+'<div class="sh-line">'+(wav?'<label>Cursor <input id="sh-cursor" aria-label="Tiempo exacto del cursor" value="'+pos+'"></label>'+btn('nudge:-1','−1 ms')+btn('nudge:1','+1 ms'):'')+btn('addPart',wav?'Marcar cambio aquí':'Dividir aquí',true)+btn('shift','Mover inicio aquí',false,pi?'':'disabled')+
    (wav?btn('find','Buscar sonido'):'')+'</div><details><summary>'+(g.bpm?g.bpm+' BPM '+(wav?'estimados':'iniciales'):'Tempo sin confirmar')+' · Ajustar guía</summary>'+
    '<p>'+(wav?'El tempo y los cambios de intensidad son aproximados. Escucha antes de decidir. La búsqueda usa hasta 30 s de la sección.':'Las marcas de ensayo se importan al abrir la partitura. En MIDI, una marca a mitad de compás se aplica desde el inicio de ese compás.')+
    ' El tempo se aplica a los sonidos de esta canción solo al confirmar.</p><form data-form="tempo"><input type="number" aria-label="BPM" min="30" max="300" name="name" value="'+(g.bpm||'')+'" placeholder="BPM" required><button>Aplicar tempo</button></form>'+

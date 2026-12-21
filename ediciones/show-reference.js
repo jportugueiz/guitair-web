@@ -77,7 +77,8 @@ export function time(t){
 export function timeline(s,position){
  const {guide:g,parts}=s
  const audio=g.type==='audio'
- const peaks=g.peaks?.map((p,i)=>'M'+i+' '+(100-p)+'v'+(p*2)).join('')||''
+ // onda rellena y simétrica (estilo editor de audio); la vista detallada la redibuja show.js con el audio real
+ const peaks=g.peaks?.length?'M0 100'+g.peaks.map((p,i)=>'L'+i+' '+(100-p*.96)).join('')+g.peaks.map((_,i)=>g.peaks.length-1-i).map(i=>'L'+i+' '+(100+g.peaks[i]*.96)).join('')+'Z':''
  const bars=audio?'':Array.from({length:Math.min(100,g.length)},(_,i)=>'M'+Math.round(i*g.length/Math.min(100,g.length))*600/g.length+' 5v190').join('')
  const marks=parts.map((part,index)=>{
   const finish=parts[index+1]?.start??g.length
@@ -87,7 +88,7 @@ export function timeline(s,position){
   return '<div class="sh-region" style="'+geometry+'"><button type="button" data-act="part:'+index+'" title="'+name+'" aria-label="'+name+'">'+name+'</button></div>'
  }).join('')
 
- return '<div class="sh-wave"><svg viewBox="0 0 600 200" preserveAspectRatio="none"><path d="'+(peaks||bars)+'"/></svg>'+marks+
+ return '<div class="sh-wave"><svg viewBox="0 0 600 200" preserveAspectRatio="none"><path class="'+(audio?'sh-pk':'')+'" d="'+(peaks||bars)+'"/>'+(audio?'<path class="sh-rm" d=""/>':'')+'</svg>'+marks+
  '<b style="left:'+100*position/g.length+'%"></b><input aria-label="Posición de la guía" type="range" min="0" max="'+(audio?g.length:g.length-1)+'" step="'+(audio?.01:1)+'" value="'+position+'"></div>'
 }
 // Pass only the selected audio to the existing finder. Never start playback or apply a result.

@@ -191,3 +191,19 @@ body #app#app#app #prepare-show,body #app#app#app #sh-return{min-height:32px!imp
 #bz-show .sh-dialface:focus-within{outline:2px solid #57e7ef;outline-offset:2px}
 #bz-show .sh-mixdial output{color:#acebf0;font-variant-numeric:tabular-nums}
 
+/* Ondas estilo editor de audio: envolvente de picos tenue y nivel medio (RMS) más claro, rellenas */
+#bz-show .sh-wave path.sh-pk{fill:#5f8f99;fill-opacity:.55;stroke:none}
+#bz-show .sh-wave path.sh-rm{fill:#cfeff4;fill-opacity:.8;stroke:none}
+/* Pista de guitarra debajo de la secuencia (tomas de «Grabar guitarra» por sección) */
+#bz-show .sh-gtr{position:relative;height:clamp(48px,7vh,76px);margin-top:3px;background:#0b0d10;border:1px solid #1f2329;border-radius:4px;overflow:hidden}
+#bz-show .sh-gtr>small{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:1;font:600 10px/1 system-ui;letter-spacing:2px;color:#5d6670;pointer-events:none}
+#bz-show .sh-gtr>em{position:absolute;inset:0;display:flex;align-items:center;padding:0 92px 0 12px;color:#5d6670;font:400 12px system-ui;font-style:normal}
+#bz-show .sh-gtr-clip{position:absolute;top:2px;bottom:2px;min-width:0;min-height:0;padding:0;overflow:hidden;border-radius:2px;border:0;border-left:1px solid hsl(var(--section-hue) 45% 58%);background:#161a1f;box-shadow:inset 0 0 0 1px #2a3037;cursor:pointer;z-index:2}
+#bz-show .sh-gtr-clip>span{position:absolute;left:0;right:0;top:0;height:14px;padding:0 6px;background:hsl(var(--section-hue) 28% 24%);font:600 10px/14px system-ui;letter-spacing:.3px;color:#d7dde3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#bz-show .sh-gtr-clip svg{position:absolute;left:0;right:0;top:14px;bottom:0;width:100%;height:calc(100% - 14px);pointer-events:none}
+#bz-show .sh-gtr-clip path.sh-pk{fill:#8f9aa6;fill-opacity:.45;stroke:none}
+#bz-show .sh-gtr-clip path.sh-rm{fill:#dfe6ec;fill-opacity:.9;stroke:none}
+#bz-show .sh-gtr-clip:hover{box-shadow:inset 0 0 0 1px hsl(var(--section-hue) 45% 58%)}
+#bz-show .sh-gtr-clip.sh-gtr-off{opacity:.35}
+#bz-show .sh-gtr-clip:focus-visible{outline:1px solid #fff;outline-offset:-1px}
+#bz-show .sh-gtr b{position:absolute;top:0;height:100%;border-left:1px solid #fff;z-index:3;pointer-events:none}
