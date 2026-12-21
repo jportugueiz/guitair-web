@@ -65,6 +65,27 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
   const display=key==='pan'?panName(value):value+' %'
   return '<label class="sh-mixdial" style="--rotation:'+deg+'deg">'+label+'<span class="sh-dialface"><input type="range" data-mix="'+key+'" min="'+min+'" max="100" value="'+value+'" aria-label="'+label+' de acompañamiento" aria-valuetext="'+display+'"></span><output>'+display+'</output></label>'
  }
+ // Zoom con la rueda: Ctrl (o ⌘) + rueda, o pellizco en el touchpad, sobre la secuencia o la pista de guitarra.
+ // Acerca alrededor del punto que está bajo el mouse, sin mover el cursor de reproducción.
+ let wheelBusy=false
+ d.addEventListener('wheel',e=>{
+  const area=e.target.closest('.sh-wave,.sh-gtr');if(!area||!(e.ctrlKey||e.metaKey))return
+  const s=song(),g=s?.guide;if(!g||g.type!=='audio')return
+  e.preventDefault();if(wheelBusy)return;wheelBusy=true
+  requestAnimationFrame(()=>{wheelBusy=false
+   const slider=$('.sh-wave input');if(!slider)return
+   const left=+slider.min,span=+slider.max-left,r=area.getBoundingClientRect(),frac=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))
+   const at=left+frac*span,next=Math.max(.05,Math.min(g.length,span*Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.012)))
+   const nl=Math.max(0,Math.min(g.length-next,at-frac*next))
+   zoomSpans.set(s,next>=g.length-1e-6?0:next)
+   const sel=$('#sh-zoom');if(sel){let o=[...sel.options].find(x=>Math.abs(+x.value-(zoomSpans.get(s)||0))<1e-6)
+    if(!o){o=sel.querySelector('option[data-libre]')||sel.appendChild(Object.assign(document.createElement('option'),{}));o.dataset.libre='1';o.value=String(next);o.textContent=next>=1?next.toFixed(1).replace('.',',')+' s':Math.round(next*1000)+' ms'}
+    sel.value=o.value}
+   frameWave(s,nl+next/2)
+   const sl=$('.sh-wave input'),L=+sl.min,S=+sl.max-L
+   $('.sh-wave b').style.left=100*(cursor-L)/S+'%';paintLane(L,S,cursor)
+  })
+ },{passive:false})
  d.addEventListener('pointerdown',e=>{
   const input=e.target.closest('input[data-mix]')
   if(!input||e.button!==0)return
@@ -296,6 +317,7 @@ export function mountShow({store,audio,rack,apply,notify,syncFactory}){
  function paintLane(left,span,t){
   laneFrame=[left,span,t]
   const lane=$('.sh-gtr');if(!lane)return
+  lane.style.height=span<(song()?.guide?.length||span)-1e-6?'clamp(110px,17vh,240px)':''
   lane.querySelectorAll('.sh-gtr-clip:not([data-real])').forEach(el=>{el.dataset.real='1';const t=song()?.parts.find(p=>p.backing?.id===el.dataset.id)?.backing;if(!t)return
    takeWave(t).then(w=>{if(!w||!el.isConnected)return;const [a,b]=waveAreas(w.pk,w.rm);el.dataset.n=w.n;el.querySelector('.sh-pk').setAttribute('d',a);el.querySelector('.sh-rm').setAttribute('d',b);if(laneFrame)paintLane(...laneFrame)})})
   lane.querySelectorAll('.sh-gtr-clip').forEach(el=>{
