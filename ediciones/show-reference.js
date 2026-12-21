@@ -79,7 +79,14 @@ export function timeline(s,position){
  const audio=g.type==='audio'
  const peaks=g.peaks?.map((p,i)=>'M'+i+' '+(100-p)+'v'+(p*2)).join('')||''
  const bars=audio?'':Array.from({length:Math.min(100,g.length)},(_,i)=>'M'+Math.round(i*g.length/Math.min(100,g.length))*600/g.length+' 5v190').join('')
- const marks=parts.map((p,i)=>'<i style="left:'+100*p.start/g.length+'%">'+(i+1)+'</i>').join('')
+ const marks=parts.map((part,index)=>{
+  const finish=parts[index+1]?.start??g.length
+  const name=String(part.name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const hue=Math.round(index*137.508)%360
+  const geometry='left:'+100*part.start/g.length+'%;width:'+100*(finish-part.start)/g.length+'%;--section-hue:'+hue
+  return '<div class="sh-region" style="'+geometry+'"><button type="button" data-act="part:'+index+'" title="'+name+'" aria-label="'+name+'">'+name+'</button></div>'
+ }).join('')
+
  return '<div class="sh-wave"><svg viewBox="0 0 600 200" preserveAspectRatio="none"><path d="'+(peaks||bars)+'"/></svg>'+marks+
  '<b style="left:'+100*position/g.length+'%"></b><input aria-label="Posición de la guía" type="range" min="0" max="'+(audio?g.length:g.length-1)+'" step="'+(audio?.01:1)+'" value="'+position+'"></div>'
 }
